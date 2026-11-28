@@ -22,7 +22,7 @@
 
 #define RAVEN_VERSION_MAJOR 0
 #define RAVEN_VERSION_MINOR 3
-#define RAVEN_VERSION_PATCH 0
+#define RAVEN_VERSION_PATCH 1
 #define RAVEN_API_VERSION "0.3"
 
 #ifdef __cplusplus
