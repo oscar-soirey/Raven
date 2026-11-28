@@ -35549,7 +35549,7 @@ typedef struct rl_constant {
 static const rl_constant rl_constants[] = {
 	{"RAVEN_VERSION_MAJOR", 0.0},
 	{"RAVEN_VERSION_MINOR", 3.0},
-	{"RAVEN_VERSION_PATCH", 0.0},
+	{"RAVEN_VERSION_PATCH", 1.0},
 	{"R_FALSE", 0.0},
 	{"R_TRUE", 1.0},
 	{"R_INVALID_ID", 4294967295.0},

@@ -21,7 +21,7 @@ alias Ruint = uint;
 
 enum int RAVEN_VERSION_MAJOR = 0;
 enum int RAVEN_VERSION_MINOR = 3;
-enum int RAVEN_VERSION_PATCH = 0;
+enum int RAVEN_VERSION_PATCH = 1;
 enum string RAVEN_API_VERSION = "0.3";
 enum int R_FALSE = 0;
 enum int R_TRUE = 1;

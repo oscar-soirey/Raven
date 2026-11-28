@@ -1178,7 +1178,7 @@ type
 const
   RAVEN_VERSION_MAJOR*: cint = 0
   RAVEN_VERSION_MINOR*: cint = 3
-  RAVEN_VERSION_PATCH*: cint = 0
+  RAVEN_VERSION_PATCH*: cint = 1
   RAVEN_API_VERSION* = "0.3"
   R_FALSE*: cint = 0
   R_TRUE*: cint = 1

@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1179 of the 1631 functions of the C API are here, 32 are written by hand (the other files of this
+// 1181 of the 1633 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 420 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //

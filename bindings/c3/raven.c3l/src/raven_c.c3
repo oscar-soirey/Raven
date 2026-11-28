@@ -23,7 +23,7 @@ alias Ruint = uint;
 
 const CInt RAVEN_VERSION_MAJOR = 0;
 const CInt RAVEN_VERSION_MINOR = 3;
-const CInt RAVEN_VERSION_PATCH = 0;
+const CInt RAVEN_VERSION_PATCH = 1;
 const char* RAVEN_API_VERSION = "0.3";
 const CInt R_FALSE = 0;
 const CInt R_TRUE = 1;

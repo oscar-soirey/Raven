@@ -1809,7 +1809,7 @@ const _lib = _load();
 
 export const RAVEN_VERSION_MAJOR = 0;
 export const RAVEN_VERSION_MINOR = 3;
-export const RAVEN_VERSION_PATCH = 0;
+export const RAVEN_VERSION_PATCH = 1;
 export const RAVEN_API_VERSION = "0.3";
 export const R_FALSE = 0;
 export const R_TRUE = 1;
