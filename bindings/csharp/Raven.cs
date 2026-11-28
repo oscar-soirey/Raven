@@ -4421,7 +4421,7 @@ namespace Raven
 
         public const int RAVEN_VERSION_MAJOR = 0;
         public const int RAVEN_VERSION_MINOR = 3;
-        public const int RAVEN_VERSION_PATCH = 0;
+        public const int RAVEN_VERSION_PATCH = 1;
         public const string RAVEN_API_VERSION = "0.3";
         public const int R_FALSE = 0;
         public const int R_TRUE = 1;
