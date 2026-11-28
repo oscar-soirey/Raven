@@ -8,7 +8,7 @@ One UI written in C, `shared/showcase.c` with its layout in
 | `shared/` | The showcase: a bottom tab bar with List (1,000 rows and a detail page), Controls (counter, switch, slider, progress, dialog, toast), Glass (blur over a picture), Form (text fields with keyboard types) and Device (permissions, camera, pickers, haptics, links, sharing, clipboard, an image from the network) |
 | `shared/assets/` | The files the app reads at run time: the layout and the picture |
 | `ios/` | The iOS app: `src/main.m` (UIKit scene, `CADisplayLink` that drives `Rdraw_frame`), `Info.plist`, `build.sh` |
-| `android/` | The Android app: `main.c` (`android_main`, NativeActivity), `AndroidManifest.xml`, `build.sh` |
+| `android/` | The Android app: `main.c` (`android_main`, NativeActivity), `AndroidManifest.xml`, `build.sh`, `smoke.sh` |
 | `ios-swift/` | Another iOS app, in Swift: a label and a button, with the Swift binding over Raven.xcframework (see [Swift](#swift)) |
 | `desktop/` | The same UI in a desktop window (`raven_mobile`, built with the other examples): to work on it without a phone; `raven_mobile --check` runs the Device tab without a window |
 
@@ -76,6 +76,33 @@ them, is in `docs/device-services.md`.
 This is an early stage port: see the platform sources
 (`src/platform/uikit/uikit_platform.m`, `src/platform/android/`) and grep for
 `SHORTCUT` for the places that are known to be simplified.
+
+## Text selected with a finger
+
+The Form tab has fields and a Message (a `TextEditor`) to try it on. A long
+press selects the word under the finger (keep the finger down and move it to
+select more), a double tap selects a word, the handles at both ends move the
+selection, and the edit menu of the system offers Cut, Copy, Paste and Select
+All. A tap places the caret: on iOS the caret itself can then be dragged, on
+Android its drop (which goes after a few seconds) can; a tap on the caret (iOS)
+or on its drop (Android) shows Paste and Select All.
+
+How it is split:
+
+- The core (`src/widget/text_touch.c`) decides what a finger does to text
+  and draws the selection and its handles in the look of the system: a bar
+  with a dot at each end on iOS, drops on Android. Neither system draws
+  handles for a view that is not its own text view (UIKit only with
+  `UITextInteraction`, whose gestures would take every touch of Raven's
+  single view and which needs the text and its geometry from the system's
+  side; Android only in `TextView`).
+- The menu is the system's: `UIEditMenuInteraction` on iOS 16+
+  (`UIMenuController` on iOS 15), a floating `ActionMode` on Android, through
+  `edit_menu_show` of the platform. Its entries come back as the keys of the
+  widget (Ctrl+X, C, V, A): Raven's clipboard, the undo of the widget, its
+  changed callbacks.
+- Nothing of it runs where the platform has no edit menu (the desktops): a
+  finger there is still a mouse and a long press a right click.
 
 ## iOS (Simulator)
 
@@ -146,7 +173,10 @@ newest NDK, build tools and platform it finds in `$ANDROID_HOME` (default
 
 `cd android && ./build.sh install` builds `raven-hello.apk` (arm64-v8a,
 signed with a debug key made on the first build) and starts it on the device
-`adb` sees (`ANDROID_SERIAL` picks one).
+`adb` sees (`ANDROID_SERIAL` picks one). `ABI=x86_64 ./build.sh` builds it for
+the emulator of an x86_64 computer instead. `./smoke.sh` (what CI runs on an
+emulator) installs and launches the APK, then checks that the app keeps
+running and that the screen is not blank, and prints the app's log when not.
 
 The script builds Raven as `libraven.so` and its AAR with CMake
 (`RAVEN_BUILD_SHARED=ON`, target `raven_aar`), then makes the APK from it: the
