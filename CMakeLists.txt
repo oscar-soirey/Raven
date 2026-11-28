@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(raven VERSION 0.3.0 DESCRIPTION "Raven - lightweight multithreaded GUI library in C" LANGUAGES C)
+project(raven VERSION 0.3.1 DESCRIPTION "Raven - lightweight multithreaded GUI library in C" LANGUAGES C)
 
 if(APPLE)
 	# Cocoa is the native macOS window API; almost all Raven code remains C.
@@ -231,6 +231,7 @@ set(RAVEN_WIDGET_SOURCES
 	src/widget/anim.c
 	src/widget/events.c
 	src/widget/touch.c
+	src/widget/text_touch.c
 	src/widget/layout.c
 	src/widget/direction.c
 	src/widget/paint.c
