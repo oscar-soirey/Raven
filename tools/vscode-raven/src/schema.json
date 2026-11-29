@@ -226,6 +226,18 @@
 				"name": "AccessibleHidden",
 				"kind": "bool",
 				"description": "Hidden from screen readers, with what it contains (decoration)."
+			},
+			{
+				"name": "Remember",
+				"kind": "choice",
+				"choices": [
+					"Default",
+					"Always",
+					"Never",
+					"true",
+					"false"
+				],
+				"description": "Whether the state of the widget (a named Splitter, TabView, Table, TreeView, DockArea...) comes back at the next launch with its remembered window; Never (false) leaves it and what it contains out, Always (true) also keeps the offset of a ScrollBox."
 			}
 		],
 		"Slot": [
@@ -865,6 +877,11 @@
 						"HighContrastLight"
 					],
 					"description": "Theme of this window only (its content, island, menus and background): a name, or a theme file; the other windows keep the one of the application. Default: the one of the application."
+				},
+				{
+					"name": "Remember",
+					"kind": "text",
+					"description": "A key: the window comes back at the next launch with the size, place and maximized state the user left it in, and its named widgets as they were (Rwindow_set_remember)."
 				}
 			],
 			"accepted": []

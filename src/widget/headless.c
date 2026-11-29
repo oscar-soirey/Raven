@@ -1369,6 +1369,10 @@ int rvn_headless_busy(void) {
 	return g_run.phase == RVN_RUN_START || g_run.phase == RVN_RUN_STEPS;
 }
 
+int rvn_headless_driven(void) {
+	return g_env.read && g_env.driven;
+}
+
 /* ---------------------------------------------------------------------------
  *  Scripts from the application
  * ------------------------------------------------------------------------- */

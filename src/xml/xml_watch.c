@@ -515,6 +515,7 @@ static void rvn_live_reload_window(rvn_live_t* live, rvn_window_t* window, rvn_x
 		/* the theme of this window only */
 		rvn_window_set_theme(window, rvn_xml_window_theme(after.theme));
 	}
+	if (strcmp(before.remember ? before.remember : "", after.remember ? after.remember : "") != 0) Rwindow_set_remember(id, after.remember);
 	if (after.has_touch) {
 		if (!before.has_touch || memcmp(&before.touch, &after.touch, sizeof(after.touch)) != 0) Rwindow_set_touch_settings(id, &after.touch);
 	} else if (before.has_touch) {
