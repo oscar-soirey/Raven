@@ -35,7 +35,7 @@ pattern RAVEN_VERSION_MAJOR = 0
 pattern RAVEN_VERSION_MINOR :: CInt
 pattern RAVEN_VERSION_MINOR = 3
 pattern RAVEN_VERSION_PATCH :: CInt
-pattern RAVEN_VERSION_PATCH = 0
+pattern RAVEN_VERSION_PATCH = 1
 rAVEN_API_VERSION :: String
 rAVEN_API_VERSION = "0.3"
 pattern R_FALSE :: CInt
@@ -249,6 +249,21 @@ pattern R_WINDOW_SYSTEM_ANDROID :: RWindowSystem
 pattern R_WINDOW_SYSTEM_ANDROID = RWindowSystem 150
 pattern R_WINDOW_SYSTEM_UIKIT :: RWindowSystem
 pattern R_WINDOW_SYSTEM_UIKIT = RWindowSystem 151
+
+-- | Whether the state of a widget is remembered with the window it is in
+-- (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+newtype RRemember = RRemember CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not.
+pattern R_REMEMBER_DEFAULT :: RRemember
+pattern R_REMEMBER_DEFAULT = RRemember 3344
+-- | Remembered when it has a name, a ScrollBox (its scroll offset) too.
+pattern R_REMEMBER_ALWAYS :: RRemember
+pattern R_REMEMBER_ALWAYS = RRemember 3345
+-- | Neither the widget nor what it contains is remembered.
+pattern R_REMEMBER_NEVER :: RRemember
+pattern R_REMEMBER_NEVER = RRemember 3346
 
 -- | What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
 newtype RTextInputType = RTextInputType CInt
@@ -5637,6 +5652,78 @@ foreign import ccall safe "Rdrag_external_is_active" rdrag_external_is_active ::
 foreign import ccall safe "Rwindow_register_shortcut" rwindow_register_shortcut :: Rid -> RKey -> Word32 -> CString -> IO ()
 
 foreign import ccall safe "Rwindow_unregister_shortcut" rwindow_unregister_shortcut :: Rid -> RKey -> Word32 -> IO ()
+
+-- | The name of the application, as a reverse domain name
+-- ("com.example.notes"): the folder of its remembered state. May be
+-- called before Rinit. Without it, RInitDesc::app_name is used, else
+-- "raven". Characters other than letters, digits, '.', '-' and '_'
+-- become '_'.
+foreign import ccall safe "Rapp_set_id" rapp_set_id :: CString -> IO ()
+
+-- | Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+foreign import ccall safe "Rapp_get_id" rapp_get_id :: IO CString
+
+-- | Remembers the window under `key` (several windows take
+-- different keys): what was saved under that key is put back now, the
+-- size and place at once and the state of the widgets at the next
+-- layout, then the window is saved as it changes. NULL stops remembering
+-- it (what was saved stays). To see no jump from the default size,
+-- create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+-- (XML does that for Remember="key").
+foreign import ccall safe "Rwindow_set_remember" rwindow_set_remember :: Rid -> CString -> IO ()
+
+-- | Returns: The key given to Rwindow_set_remember, or NULL.
+foreign import ccall safe "Rwindow_get_remember" rwindow_get_remember :: Rid -> IO CString
+
+-- | Saves the window and its widgets now and writes the file.
+-- Returns: R_FALSE when the window is not remembered or the file cannot be written.
+foreign import ccall safe "Rwindow_save_state" rwindow_save_state :: Rid -> IO CInt
+
+-- | Puts back what was saved for the window now (its widgets
+-- included): after the application has built content that was not there
+-- at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it.
+foreign import ccall safe "Rwindow_restore_state" rwindow_restore_state :: Rid -> IO CInt
+
+-- | Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT.
+foreign import ccall safe "Rwidget_set_remember" rwidget_set_remember :: Rid -> RRemember -> IO ()
+
+foreign import ccall safe "Rwidget_get_remember" rwidget_get_remember :: Rid -> IO RRemember
+
+-- | Keeps a value of the application in the same file (the last
+-- file opened, a choice of the user): it is there at the next launch.
+-- NULL removes it. Written with the rest (Rstate_save to write now).
+foreign import ccall safe "Rstate_set_string" rstate_set_string :: CString -> CString -> IO ()
+
+-- | Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+foreign import ccall safe "Rstate_get_string" rstate_get_string :: CString -> CString -> IO CString
+
+-- | Forgets everything remembered (windows, widgets and values); the
+-- file is emptied at the next save. A window still remembered is saved
+-- again when it changes or closes: Rwindow_set_remember(window, NULL)
+-- first for a next launch that starts from the defaults.
+foreign import ccall safe "Rstate_clear" rstate_clear :: IO ()
+
+-- | Writes what changed now. Returns: R_FALSE when the file cannot be written.
+foreign import ccall safe "Rstate_save" rstate_save :: IO CInt
+
+-- | The file of the remembered state. NULL (the default): state.ini
+-- in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+-- variable is set, else in
+--   Windows   %APPDATA%
+--   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+--   Linux     $XDG_STATE_HOME, else ~/.local/state
+--   Android   the internal storage of the application
+--   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+-- A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+-- file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+-- memory only, and Rstate_get_path gives "".
+foreign import ccall safe "Rstate_set_path" rstate_set_path :: CString -> IO ()
+
+-- | Returns: The file of the remembered state (it may not exist yet).
+foreign import ccall safe "Rstate_get_path" rstate_get_path :: IO CString
+
+-- | Seconds a change has to settle before it is written. Default: 1.
+foreign import ccall safe "Rstate_set_save_delay" rstate_set_save_delay :: CDouble -> IO ()
 
 -- | The settings every window follows, unless it has its own.
 foreign import ccall safe "Rtouch_get_settings" rtouch_get_settings :: Ptr RTouchSettings -> IO ()
