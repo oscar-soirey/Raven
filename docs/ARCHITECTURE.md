@@ -442,6 +442,19 @@ pumped by `Rdraw_frame` from a test.
   child process (`zenity`, `kdialog`) on Linux during which input to the
   windows of Raven is blocked, and otherwise a dialog of Raven around the
   `FileBrowser` widget (`widgets/file_browser.c`, on `core/fs.c`).
+- **Remembered windows** (`widget/window_state.c`, `Rwindow_set_remember`).
+  One store per application: sorted entries by section (`app`,
+  `window <key>`, `widgets <key>`), read lazily, written as a versioned INI
+  file by `rvn_write_file_atomic` (a temporary file flushed, then renamed).
+  The geometry goes through optional entries of the platform: `monitors`
+  (work areas, scales, units of the positions), `window_get_normal_rect`
+  (the size a maximized window goes back to) and `window_get_frame` (its
+  title bar, kept on a work area by `rvn_window_state_fit`); a platform
+  without them still has its size and maximized state remembered. The
+  widgets are found by the path of their names and read through their
+  public functions. Releases of the mouse, keys, resizes and changes of
+  state arm one timer; when it fires, the remembered windows are captured
+  and the file written if something changed.
 
 ## Docking
 
