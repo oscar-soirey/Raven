@@ -1,6 +1,6 @@
 -- LuaRocks package of Raven for Lua 5.1 to 5.5 (and LuaJIT): the C module.
 --
---   luarocks upload bindings/lua/raven-gui-lua-0.3.0-1.rockspec --api-key=<key>
+--   luarocks upload bindings/lua/raven-gui-lua-0.3.1-1.rockspec --api-key=<key>
 --
 -- The rock compiles bindings/lua/raven_lua.c into the module raven
 -- (require("raven")): it needs a C compiler and the headers of Lua, and nothing
@@ -11,11 +11,11 @@
 
 rockspec_format = "3.0"
 package = "raven-gui-lua"
-version = "0.3.0-1"
+version = "0.3.1-1"
 
 source = {
    url = "git+https://github.com/oscar-soirey/Raven.git",
-   tag = "v0.3.0",
+   tag = "v0.3.1",
 }
 
 description = {
