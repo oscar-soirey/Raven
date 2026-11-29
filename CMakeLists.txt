@@ -309,7 +309,7 @@ set(RAVEN_WIDGETS_SOURCES
 	src/widgets/carousel.c
 	src/widgets/system_web_view.c
 	src/widgets/diff_view.c
-	src/widgets/mermaid_view.c,
+	src/widgets/mermaid_view.c
 	src/widgets/video_view.c
 	src/media/media.c
 	src/media/media.h
