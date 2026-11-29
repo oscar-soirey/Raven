@@ -24,7 +24,8 @@
 #   notifications    notifications of the system with a tag, buttons and an icon; a toast where there are none
 #   animated_images  animated GIF and APNG in Image widgets: play, pause, stop, seek, loop count
 #   diff_view        two versions of a file compared: side by side or unified, folds, changes, a note
-#   mermaid          a Markdown document with Mermaid diagrams, and a live editor of a diagram, #   date_range       a booking form: a range of nights in a two-month calendar, presets, the nights counted
+#   mermaid          a Markdown document with Mermaid diagrams, and a live editor of a diagram
+#   date_range       a booking form: a range of nights in a two-month calendar, presets, the nights counted
 #   browser          web pages in the interface, with the optional library raven_web
 #   music            a music player (no sound): an interface in several XML files,
 #                    tags made by the application, themes, the accent of the cover, an island
