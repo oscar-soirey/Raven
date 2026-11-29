@@ -46,6 +46,9 @@ struct rvn_pwindow_t {
     NSSize pip_aspect;
     /* its menus in the menu bar of the system (window_set_menu_bar), after the menu of the application; nil: none */
     NSMenu* menu_bar;
+    /* the frame it had before it was zoomed (windowShouldZoom:toFrame:), for window_get_normal_rect */
+    int has_normal_frame;
+    NSRect normal_frame;
 };
 
 static struct {
@@ -1293,6 +1296,12 @@ static void rvn_cocoa_tray_set_menu(rvn_ptray_t* tray, const rvn_pmenu_t* items,
 }
 @end
 @implementation RavenCocoaDelegate
+- (BOOL)windowShouldZoom:(NSWindow*)window toFrame:(NSRect)frame {
+    (void)frame;
+    /* what it comes back to (window_get_normal_rect) */
+    if (ravenWindow && ![window isZoomed]) { ravenWindow->normal_frame = [window frame]; ravenWindow->has_normal_frame = R_TRUE; }
+    return YES;
+}
 - (BOOL)windowShouldClose:(id)sender {
     (void)sender; rvn_pevent_t e; memset(&e, 0, sizeof(e)); e.type = RVN_PEVENT_CLOSE; rvn_cocoa_emit(ravenWindow, &e); return NO;
 }
@@ -1476,15 +1485,63 @@ static void rvn_cocoa_window_set_min_size(rvn_pwindow_t* window, int width, int 
     window->min_width = width; window->min_height = height;
     [window->handle setContentMinSize:NSMakeSize(width / scale, height / scale)];
 }
+/* Positions count from the top left of the primary screen (the one with the menu bar), downwards: the
+ * same on every screen, so that a window on a second screen keeps its place (AppKit counts upwards). */
+static CGFloat rvn_cocoa_primary_height(CGFloat fallback) {
+    NSArray<NSScreen*>* screens = [NSScreen screens];
+    return screens.count ? [screens[0] frame].size.height : fallback;
+}
 static void rvn_cocoa_window_set_position(rvn_pwindow_t* window, int x, int y) {
-    NSRect frame = [window->handle frame]; NSScreen* screen = [window->handle screen] ? [window->handle screen] : [NSScreen mainScreen];
-    CGFloat screen_h = screen ? [screen frame].size.height : frame.size.height;
+    NSRect frame = [window->handle frame];
+    CGFloat screen_h = rvn_cocoa_primary_height(frame.size.height);
     frame.origin = NSMakePoint(x, screen_h - y - frame.size.height); [window->handle setFrameOrigin:frame.origin];
 }
 static void rvn_cocoa_window_get_position(rvn_pwindow_t* window, int* x, int* y) {
-    NSRect frame = [window->handle frame]; NSScreen* screen = [window->handle screen] ? [window->handle screen] : [NSScreen mainScreen];
-    CGFloat screen_h = screen ? [screen frame].size.height : frame.size.height;
+    NSRect frame = [window->handle frame];
+    CGFloat screen_h = rvn_cocoa_primary_height(frame.size.height);
     *x = (int)lrint(frame.origin.x); *y = (int)lrint(screen_h - frame.origin.y - frame.size.height);
+}
+/* The screens, in the coordinates of the positions (points, from the top left of the primary screen). */
+static int rvn_cocoa_monitors(rvn_pmonitor_t* monitors, int max) {
+    NSArray<NSScreen*>* screens = [NSScreen screens];
+    CGFloat primary_h = rvn_cocoa_primary_height(0.0);
+    int count = 0;
+    for (NSScreen* screen in screens) {
+        NSRect frame = [screen frame], visible = [screen visibleFrame];
+        rvn_pmonitor_t* monitor;
+        if (count >= max) break;
+        monitor = &monitors[count++];
+        monitor->x = (int)lrint(frame.origin.x);
+        monitor->y = (int)lrint(primary_h - frame.origin.y - frame.size.height);
+        monitor->width = (int)lrint(frame.size.width);
+        monitor->height = (int)lrint(frame.size.height);
+        monitor->work_x = (int)lrint(visible.origin.x);
+        monitor->work_y = (int)lrint(primary_h - visible.origin.y - visible.size.height);
+        monitor->work_width = (int)lrint(visible.size.width);
+        monitor->work_height = (int)lrint(visible.size.height);
+        monitor->scale = [screen backingScaleFactor] > 0.0 ? (float)[screen backingScaleFactor] : 1.0f;
+        monitor->unit = 1.0f;
+    }
+    return (int)screens.count;
+}
+/* The position is the top left of the frame: the title bar is in it, below which the content goes. */
+static void rvn_cocoa_window_get_frame(rvn_pwindow_t* window, int frame[4]) {
+    NSRect outer = [window->handle frame];
+    NSRect content = [window->handle contentRectForFrameRect:outer];
+    frame[0] = frame[1] = frame[3] = 0;
+    frame[2] = (int)lrint(rvn_maxf((float)(outer.size.height - content.size.height), 0.0f));
+}
+static int rvn_cocoa_window_get_normal_rect(rvn_pwindow_t* window, int* x, int* y, int* width, int* height) {
+    NSRect content;
+    CGFloat scale;
+    if (![window->handle isZoomed] || !window->has_normal_frame) return R_FALSE;
+    content = [window->handle contentRectForFrameRect:window->normal_frame];
+    scale = rvn_cocoa_scale(window);
+    *x = (int)lrint(window->normal_frame.origin.x);
+    *y = (int)lrint(rvn_cocoa_primary_height(window->normal_frame.size.height) - window->normal_frame.origin.y - window->normal_frame.size.height);
+    *width = (int)lrint(content.size.width * scale);
+    *height = (int)lrint(content.size.height * scale);
+    return R_TRUE;
 }
 static float rvn_cocoa_window_get_scale(rvn_pwindow_t* window) { return rvn_cocoa_scale(window); }
 static void rvn_cocoa_window_show(rvn_pwindow_t* window, int visible) {
@@ -2399,6 +2456,7 @@ const rvn_platform_t* rvn_platform_cocoa(void) {
         .native_regions = R_FALSE, .window_set_backdrop = rvn_cocoa_window_set_backdrop,
         .window_set_opacity = rvn_cocoa_window_set_opacity, .window_set_cursor = rvn_cocoa_window_set_cursor,
         .window_set_topmost = rvn_cocoa_window_set_topmost, .window_center = rvn_cocoa_window_center,
+        .monitors = rvn_cocoa_monitors, .window_get_normal_rect = rvn_cocoa_window_get_normal_rect, .window_get_frame = rvn_cocoa_window_get_frame,
         .window_set_picture_in_picture = rvn_cocoa_window_set_picture_in_picture,
         .window_set_menu_bar = rvn_cocoa_window_set_menu_bar,
         .window_set_progress = rvn_cocoa_window_set_progress,
