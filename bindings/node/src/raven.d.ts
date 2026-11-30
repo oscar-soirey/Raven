@@ -251,6 +251,22 @@ export const R_WINDOW_SYSTEM_EMSCRIPTEN: RWindowSystem.R_WINDOW_SYSTEM_EMSCRIPTE
 export const R_WINDOW_SYSTEM_ANDROID: RWindowSystem.R_WINDOW_SYSTEM_ANDROID;
 export const R_WINDOW_SYSTEM_UIKIT: RWindowSystem.R_WINDOW_SYSTEM_UIKIT;
 
+/**
+ * Whether the state of a widget is remembered with the window it is in
+ * (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+ */
+export enum RRemember {
+	/** Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not. */
+	R_REMEMBER_DEFAULT = 0x0D10,
+	/** Remembered when it has a name, a ScrollBox (its scroll offset) too. */
+	R_REMEMBER_ALWAYS = 0x0D11,
+	/** Neither the widget nor what it contains is remembered. */
+	R_REMEMBER_NEVER = 0x0D12,
+}
+export const R_REMEMBER_DEFAULT: RRemember.R_REMEMBER_DEFAULT;
+export const R_REMEMBER_ALWAYS: RRemember.R_REMEMBER_ALWAYS;
+export const R_REMEMBER_NEVER: RRemember.R_REMEMBER_NEVER;
+
 /** What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...). */
 export enum RTextInputType {
 	R_TEXT_INPUT_TYPE_TEXT = 0x0B60,
@@ -4924,6 +4940,92 @@ export function Rdrag_external_is_active(): number;
 export function Rwindow_register_shortcut(window: Rid, key: RKey, modifiers: number, action: string | null): void;
 
 export function Rwindow_unregister_shortcut(window: Rid, key: RKey, modifiers: number): void;
+
+/**
+ * The name of the application, as a reverse domain name
+ * ("com.example.notes"): the folder of its remembered state. May be
+ * called before Rinit. Without it, RInitDesc::app_name is used, else
+ * "raven". Characters other than letters, digits, '.', '-' and '_'
+ * become '_'.
+ */
+export function Rapp_set_id(id: string | null): void;
+
+/** Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven". */
+export function Rapp_get_id(): string | null;
+
+/**
+ * Remembers the window under `key` (several windows take
+ * different keys): what was saved under that key is put back now, the
+ * size and place at once and the state of the widgets at the next
+ * layout, then the window is saved as it changes. NULL stops remembering
+ * it (what was saved stays). To see no jump from the default size,
+ * create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+ * (XML does that for Remember="key").
+ */
+export function Rwindow_set_remember(window: Rid, key: string | null): void;
+
+/** Returns: The key given to Rwindow_set_remember, or NULL. */
+export function Rwindow_get_remember(window: Rid): string | null;
+
+/**
+ * Saves the window and its widgets now and writes the file.
+ * Returns: R_FALSE when the window is not remembered or the file cannot be written.
+ */
+export function Rwindow_save_state(window: Rid): number;
+
+/**
+ * Puts back what was saved for the window now (its widgets
+ * included): after the application has built content that was not there
+ * at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it.
+ */
+export function Rwindow_restore_state(window: Rid): number;
+
+/** Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT. */
+export function Rwidget_set_remember(widget: Rid, mode: RRemember): void;
+
+export function Rwidget_get_remember(widget: Rid): RRemember;
+
+/**
+ * Keeps a value of the application in the same file (the last
+ * file opened, a choice of the user): it is there at the next launch.
+ * NULL removes it. Written with the rest (Rstate_save to write now).
+ */
+export function Rstate_set_string(key: string | null, value: string | null): void;
+
+/** Returns: The value kept under `key`, or `fallback`. Valid until that value changes. */
+export function Rstate_get_string(key: string | null, fallback: string | null): string | null;
+
+/**
+ * Forgets everything remembered (windows, widgets and values); the
+ * file is emptied at the next save. A window still remembered is saved
+ * again when it changes or closes: Rwindow_set_remember(window, NULL)
+ * first for a next launch that starts from the defaults.
+ */
+export function Rstate_clear(): void;
+
+/** Writes what changed now. Returns: R_FALSE when the file cannot be written. */
+export function Rstate_save(): number;
+
+/**
+ * The file of the remembered state. NULL (the default): state.ini
+ * in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+ * variable is set, else in
+ *   Windows   %APPDATA%
+ *   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+ *   Linux     $XDG_STATE_HOME, else ~/.local/state
+ *   Android   the internal storage of the application
+ *   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+ * A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+ * file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+ * memory only, and Rstate_get_path gives "".
+ */
+export function Rstate_set_path(path: string | null): void;
+
+/** Returns: The file of the remembered state (it may not exist yet). */
+export function Rstate_get_path(): string | null;
+
+/** Seconds a change has to settle before it is written. Default: 1. */
+export function Rstate_set_save_delay(seconds: number): void;
 
 /** The settings every window follows, unless it has its own. */
 export function Rtouch_get_settings(settings: RTouchSettings | null): void;

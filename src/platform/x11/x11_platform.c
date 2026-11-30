@@ -62,6 +62,9 @@ struct rvn_pwindow_t {
 	int is_child;
 	uint32_t flags;
 	int min_width, min_height;
+	/* mapped once (window_show): before that, a state is set on the window itself, a position given as the user's */
+	int shown_once;
+	int positioned;
 	/* without a window manager, maximizing is done here: what to restore */
 	int maximized;
 	int restore_x, restore_y, restore_width, restore_height;
@@ -211,6 +214,8 @@ static void rvn_x11_set_size_hints(rvn_pwindow_t* window, int width, int height)
 		hints->min_aspect.x = hints->max_aspect.x = window->pip_ratio_width;
 		hints->min_aspect.y = hints->max_aspect.y = window->pip_ratio_height;
 	}
+	/* placed by the application before it was mapped (a remembered window): the window manager keeps the place */
+	if (window->positioned) hints->flags |= USPosition | PPosition;
 	XSetWMNormalHints(g_x11.display, window->handle, hints);
 	XFree(hints);
 }
@@ -959,6 +964,45 @@ static int rvn_x11_window_set_progress(rvn_pwindow_t* window, int state, float v
 	return rvn_dbus_launcher_progress(state, value);
 }
 
+/* One monitor: the whole screen, with the work area of the desktop (Xinerama and RandR outputs are not looked at). */
+static int rvn_x11_monitors(rvn_pmonitor_t* monitors, int max) {
+	Screen* screen = DefaultScreenOfDisplay(g_x11.display);
+	if (max <= 0) return 1;
+	monitors->x = monitors->y = 0;
+	monitors->width = WidthOfScreen(screen);
+	monitors->height = HeightOfScreen(screen);
+	rvn_x11_work_area(&monitors->work_x, &monitors->work_y, &monitors->work_width, &monitors->work_height);
+	monitors->scale = monitors->unit = g_x11.scale > 0.0f ? g_x11.scale : 1.0f;
+	return 1;
+}
+
+/* What the window manager puts around the window (_NET_FRAME_EXTENTS: left, right, top, bottom). */
+static void rvn_x11_window_get_frame(rvn_pwindow_t* window, int frame[4]) {
+	Atom type;
+	int format;
+	unsigned long count;
+	unsigned char* data = rvn_x11_property(window->handle, XInternAtom(g_x11.display, "_NET_FRAME_EXTENTS", False), &type, &format, &count, False);
+	frame[0] = frame[1] = frame[2] = frame[3] = 0;
+	if (data && format == 32 && count >= 4) {
+		const unsigned long* extents = (const unsigned long*)data;
+		frame[3] = (int)extents[0];
+		frame[1] = (int)extents[1];
+		frame[0] = (int)extents[2];
+		frame[2] = (int)extents[3];
+	}
+	if (data) XFree(data);
+}
+
+/* Without a window manager, maximizing is done here, and what it goes back to is known. */
+static int rvn_x11_window_get_normal_rect(rvn_pwindow_t* window, int* x, int* y, int* width, int* height) {
+	if (!window->maximized) return R_FALSE;
+	*x = window->restore_x;
+	*y = window->restore_y;
+	*width = window->restore_width;
+	*height = window->restore_height;
+	return R_TRUE;
+}
+
 static void rvn_x11_window_center(rvn_pwindow_t* window) {
 	XWindowAttributes attributes;
 	Screen* screen = DefaultScreenOfDisplay(g_x11.display);
@@ -987,6 +1031,10 @@ static void rvn_x11_window_set_min_size(rvn_pwindow_t* window, int width, int he
 }
 
 static void rvn_x11_window_set_position(rvn_pwindow_t* window, int x, int y) {
+	if (!window->shown_once && !window->positioned) {
+		window->positioned = R_TRUE;
+		rvn_x11_set_size_hints(window, window->width, window->height);
+	}
 	XMoveWindow(g_x11.display, window->handle, x, y);
 	XFlush(g_x11.display);
 }
@@ -1006,6 +1054,7 @@ static void rvn_x11_process(XEvent* xevent);
 static int rvn_x11_wait_event(Window window, int type, XEvent* event, int timeout_ms);
 
 static void rvn_x11_window_show(rvn_pwindow_t* window, int visible) {
+	if (visible) window->shown_once = R_TRUE;
 	if (visible) {
 		XWindowAttributes attributes;
 		int was_mapped = XGetWindowAttributes(g_x11.display, window->handle, &attributes) && attributes.map_state != IsUnmapped;
@@ -1058,6 +1107,20 @@ static void rvn_x11_maximize_by_hand(rvn_pwindow_t* window, int maximize) {
 
 static void rvn_x11_window_set_state(rvn_pwindow_t* window, rvn_pwindow_state_t state) {
 	int managed = rvn_x11_has_window_manager();
+	if (!window->shown_once && state != RVN_PWINDOW_MINIMIZED && managed) {
+		/* not mapped yet: the state is set on the window itself, for the window manager to find when it is mapped */
+		if (state == RVN_PWINDOW_MAXIMIZED) {
+			Atom states[2];
+			states[0] = g_x11.net_wm_state_maximized_vert;
+			states[1] = g_x11.net_wm_state_maximized_horz;
+			XChangeProperty(g_x11.display, window->handle, g_x11.net_wm_state, XA_ATOM, 32, PropModeReplace,
+				(const unsigned char*)states, 2);
+		} else {
+			XDeleteProperty(g_x11.display, window->handle, g_x11.net_wm_state);
+		}
+		XFlush(g_x11.display);
+		return;
+	}
 	switch (state) {
 		case RVN_PWINDOW_MINIMIZED:
 			XIconifyWindow(g_x11.display, window->handle, g_x11.screen);
@@ -2154,6 +2217,9 @@ const rvn_platform_t* rvn_platform_x11(void) {
 		.window_set_owner = rvn_x11_window_set_owner,
 		.window_set_picture_in_picture = rvn_x11_window_set_picture_in_picture,
 		.window_center = rvn_x11_window_center,
+		.monitors = rvn_x11_monitors,
+		.window_get_frame = rvn_x11_window_get_frame,
+		.window_get_normal_rect = rvn_x11_window_get_normal_rect,
 		.window_set_cursor = rvn_x11_window_set_cursor,
 		.window_get_native = rvn_x11_window_get_native,
 		.child_create = rvn_x11_child_create,

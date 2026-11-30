@@ -213,6 +213,21 @@ static struct {
 	int (*Rdrag_external_is_active)(void);
 	void (*Rwindow_register_shortcut)(Rid, RKey, Ruint, const char*);
 	void (*Rwindow_unregister_shortcut)(Rid, RKey, Ruint);
+	void (*Rapp_set_id)(const char*);
+	const char* (*Rapp_get_id)(void);
+	void (*Rwindow_set_remember)(Rid, const char*);
+	const char* (*Rwindow_get_remember)(Rid);
+	int (*Rwindow_save_state)(Rid);
+	int (*Rwindow_restore_state)(Rid);
+	void (*Rwidget_set_remember)(Rid, RRemember);
+	RRemember (*Rwidget_get_remember)(Rid);
+	void (*Rstate_set_string)(const char*, const char*);
+	const char* (*Rstate_get_string)(const char*, const char*);
+	void (*Rstate_clear)(void);
+	int (*Rstate_save)(void);
+	void (*Rstate_set_path)(const char*);
+	const char* (*Rstate_get_path)(void);
+	void (*Rstate_set_save_delay)(double);
 	void (*Rtouch_get_settings)(RTouchSettings*);
 	void (*Rtouch_set_settings)(const RTouchSettings*);
 	void (*Rtouch_get_default_settings)(RTouchSettings*);
@@ -1850,6 +1865,21 @@ static const struct {
 	{"Rdrag_external_is_active", offsetof(__typeof__(rn), Rdrag_external_is_active)},
 	{"Rwindow_register_shortcut", offsetof(__typeof__(rn), Rwindow_register_shortcut)},
 	{"Rwindow_unregister_shortcut", offsetof(__typeof__(rn), Rwindow_unregister_shortcut)},
+	{"Rapp_set_id", offsetof(__typeof__(rn), Rapp_set_id)},
+	{"Rapp_get_id", offsetof(__typeof__(rn), Rapp_get_id)},
+	{"Rwindow_set_remember", offsetof(__typeof__(rn), Rwindow_set_remember)},
+	{"Rwindow_get_remember", offsetof(__typeof__(rn), Rwindow_get_remember)},
+	{"Rwindow_save_state", offsetof(__typeof__(rn), Rwindow_save_state)},
+	{"Rwindow_restore_state", offsetof(__typeof__(rn), Rwindow_restore_state)},
+	{"Rwidget_set_remember", offsetof(__typeof__(rn), Rwidget_set_remember)},
+	{"Rwidget_get_remember", offsetof(__typeof__(rn), Rwidget_get_remember)},
+	{"Rstate_set_string", offsetof(__typeof__(rn), Rstate_set_string)},
+	{"Rstate_get_string", offsetof(__typeof__(rn), Rstate_get_string)},
+	{"Rstate_clear", offsetof(__typeof__(rn), Rstate_clear)},
+	{"Rstate_save", offsetof(__typeof__(rn), Rstate_save)},
+	{"Rstate_set_path", offsetof(__typeof__(rn), Rstate_set_path)},
+	{"Rstate_get_path", offsetof(__typeof__(rn), Rstate_get_path)},
+	{"Rstate_set_save_delay", offsetof(__typeof__(rn), Rstate_set_save_delay)},
 	{"Rtouch_get_settings", offsetof(__typeof__(rn), Rtouch_get_settings)},
 	{"Rtouch_set_settings", offsetof(__typeof__(rn), Rtouch_set_settings)},
 	{"Rtouch_get_default_settings", offsetof(__typeof__(rn), Rtouch_get_default_settings)},
@@ -8723,6 +8753,203 @@ static napi_value rn_w_Rwindow_unregister_shortcut(napi_env env, napi_callback_i
 	if (!rn_get_int(env, argv[1], &a1)) return NULL;
 	if (!rn_get_uint32(env, argv[2], &a2)) return NULL;
 	rn.Rwindow_unregister_shortcut((Rid)a0, (RKey)a1, (Ruint)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rapp_set_id(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	rn.Rapp_set_id(a0.p);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rapp_get_id(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	result_ = rn_make_text(env, rn.Rapp_get_id());
+	return result_;
+}
+
+static napi_value rn_w_Rwindow_set_remember(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rwindow_set_remember((Rid)a0, a1.p);
+done:
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rwindow_get_remember(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rwindow_get_remember((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rwindow_save_state(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rwindow_save_state((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rwindow_restore_state(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rwindow_restore_state((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rwidget_set_remember(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rwidget_set_remember((Rid)a0, (RRemember)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rwidget_get_remember(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	{
+		int value_ = (int)rn.Rwidget_get_remember((Rid)a0);
+		napi_create_int32(env, value_, &result_);
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rstate_set_string(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	rn_str a1;
+	a0.heap = NULL;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	rn.Rstate_set_string(a0.p, a1.p);
+done:
+	free(a0.heap);
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rstate_get_string(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	rn_str a1;
+	a0.heap = NULL;
+	a1.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	result_ = rn_make_text(env, rn.Rstate_get_string(a0.p, a1.p));
+done:
+	free(a0.heap);
+	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rstate_clear(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	rn.Rstate_clear();
+	return result_;
+}
+
+static napi_value rn_w_Rstate_save(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rstate_save();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rstate_set_path(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	rn_str a0;
+	a0.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_str_get(env, argv[0], &a0)) goto done;
+	rn.Rstate_set_path(a0.p);
+done:
+	free(a0.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rstate_get_path(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	result_ = rn_make_text(env, rn.Rstate_get_path());
+	return result_;
+}
+
+static napi_value rn_w_Rstate_set_save_delay(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	double a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_double(env, argv[0], &a0)) return NULL;
+	rn.Rstate_set_save_delay((double)a0);
 	return result_;
 }
 
@@ -32967,6 +33194,21 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rdrag_external_is_active", NULL, rn_w_Rdrag_external_is_active, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_register_shortcut", NULL, rn_w_Rwindow_register_shortcut, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwindow_unregister_shortcut", NULL, rn_w_Rwindow_unregister_shortcut, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rapp_set_id", NULL, rn_w_Rapp_set_id, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rapp_get_id", NULL, rn_w_Rapp_get_id, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwindow_set_remember", NULL, rn_w_Rwindow_set_remember, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwindow_get_remember", NULL, rn_w_Rwindow_get_remember, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwindow_save_state", NULL, rn_w_Rwindow_save_state, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwindow_restore_state", NULL, rn_w_Rwindow_restore_state, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwidget_set_remember", NULL, rn_w_Rwidget_set_remember, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwidget_get_remember", NULL, rn_w_Rwidget_get_remember, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_set_string", NULL, rn_w_Rstate_set_string, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_get_string", NULL, rn_w_Rstate_get_string, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_clear", NULL, rn_w_Rstate_clear, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_save", NULL, rn_w_Rstate_save, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_set_path", NULL, rn_w_Rstate_set_path, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_get_path", NULL, rn_w_Rstate_get_path, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rstate_set_save_delay", NULL, rn_w_Rstate_set_save_delay, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtouch_get_settings", NULL, rn_w_Rtouch_get_settings, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtouch_set_settings", NULL, rn_w_Rtouch_set_settings, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtouch_get_default_settings", NULL, rn_w_Rtouch_get_default_settings, NULL, NULL, NULL, napi_enumerable, NULL},

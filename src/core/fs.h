@@ -61,6 +61,17 @@ char* rvn_env_get(const char* name);
 int  rvn_file_stamp(const char* path, uint64_t* modified, uint64_t* size);
 int  rvn_make_dir(const char* path);
 int  rvn_write_file(const char* path, const void* data, size_t size);
+/**
+ * Writes a file so that it is never seen half written, even when the
+ * process or the machine stops in the middle: the data goes to `path`.tmp,
+ * is flushed to the disk, then takes the place of `path` in one step.
+ */
+int  rvn_write_file_atomic(const char* path, const void* data, size_t size);
+/** Renames `from` to `to`, replacing `to` when it exists. */
+int  rvn_replace_file(const char* from, const char* to);
+int  rvn_remove_file(const char* path);
+/** Makes a folder and the folders above it that are missing. R_TRUE when it exists in the end. */
+int  rvn_make_dirs(const char* path);
 /** True when the address is an HTTP or HTTPS URL (case-insensitive scheme). */
 int  rvn_is_http_url(const char* value);
 /**

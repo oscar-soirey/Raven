@@ -259,6 +259,21 @@ typedef struct rl_table {
 	int (*Rdrag_external_is_active)(void);
 	void (*Rwindow_register_shortcut)(Rid, RKey, Ruint, const char*);
 	void (*Rwindow_unregister_shortcut)(Rid, RKey, Ruint);
+	void (*Rapp_set_id)(const char*);
+	const char* (*Rapp_get_id)(void);
+	void (*Rwindow_set_remember)(Rid, const char*);
+	const char* (*Rwindow_get_remember)(Rid);
+	int (*Rwindow_save_state)(Rid);
+	int (*Rwindow_restore_state)(Rid);
+	void (*Rwidget_set_remember)(Rid, RRemember);
+	RRemember (*Rwidget_get_remember)(Rid);
+	void (*Rstate_set_string)(const char*, const char*);
+	const char* (*Rstate_get_string)(const char*, const char*);
+	void (*Rstate_clear)(void);
+	int (*Rstate_save)(void);
+	void (*Rstate_set_path)(const char*);
+	const char* (*Rstate_get_path)(void);
+	void (*Rstate_set_save_delay)(double);
 	void (*Rtouch_get_settings)(RTouchSettings*);
 	void (*Rtouch_set_settings)(const RTouchSettings*);
 	void (*Rtouch_get_default_settings)(RTouchSettings*);
@@ -1898,6 +1913,21 @@ static const struct {
 	{"Rdrag_external_is_active", offsetof(rl_table, Rdrag_external_is_active)},
 	{"Rwindow_register_shortcut", offsetof(rl_table, Rwindow_register_shortcut)},
 	{"Rwindow_unregister_shortcut", offsetof(rl_table, Rwindow_unregister_shortcut)},
+	{"Rapp_set_id", offsetof(rl_table, Rapp_set_id)},
+	{"Rapp_get_id", offsetof(rl_table, Rapp_get_id)},
+	{"Rwindow_set_remember", offsetof(rl_table, Rwindow_set_remember)},
+	{"Rwindow_get_remember", offsetof(rl_table, Rwindow_get_remember)},
+	{"Rwindow_save_state", offsetof(rl_table, Rwindow_save_state)},
+	{"Rwindow_restore_state", offsetof(rl_table, Rwindow_restore_state)},
+	{"Rwidget_set_remember", offsetof(rl_table, Rwidget_set_remember)},
+	{"Rwidget_get_remember", offsetof(rl_table, Rwidget_get_remember)},
+	{"Rstate_set_string", offsetof(rl_table, Rstate_set_string)},
+	{"Rstate_get_string", offsetof(rl_table, Rstate_get_string)},
+	{"Rstate_clear", offsetof(rl_table, Rstate_clear)},
+	{"Rstate_save", offsetof(rl_table, Rstate_save)},
+	{"Rstate_set_path", offsetof(rl_table, Rstate_set_path)},
+	{"Rstate_get_path", offsetof(rl_table, Rstate_get_path)},
+	{"Rstate_set_save_delay", offsetof(rl_table, Rstate_set_save_delay)},
 	{"Rtouch_get_settings", offsetof(rl_table, Rtouch_get_settings)},
 	{"Rtouch_set_settings", offsetof(rl_table, Rtouch_set_settings)},
 	{"Rtouch_get_default_settings", offsetof(rl_table, Rtouch_get_default_settings)},
@@ -11662,6 +11692,184 @@ static int rl_w_Rwindow_unregister_shortcut(lua_State* L) {
 	a1 = rl_enum(L, 2, NULL);
 	a2 = rl_u32(L, 3, NULL);
 	RL(Rwindow_unregister_shortcut)((Rid)a0, (RKey)a1, (Ruint)a2);
+	return results_;
+}
+
+static int rl_w_Rapp_set_id(lua_State* L) {
+	const char* a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_str(L, 1, NULL);
+	RL(Rapp_set_id)(a0);
+	return results_;
+}
+
+static int rl_w_Rapp_get_id(lua_State* L) {
+	int results_ = 0;
+	(void)L;
+	{
+		const char* value_ = RL(Rapp_get_id)();
+		rl_push_text(L, value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rwindow_set_remember(lua_State* L) {
+	uint32_t a0;
+	const char* a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_str(L, 2, NULL);
+	RL(Rwindow_set_remember)((Rid)a0, a1);
+	return results_;
+}
+
+static int rl_w_Rwindow_get_remember(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		const char* value_ = RL(Rwindow_get_remember)((Rid)a0);
+		rl_push_text(L, value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rwindow_save_state(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		int value_ = RL(Rwindow_save_state)((Rid)a0);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rwindow_restore_state(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		int value_ = RL(Rwindow_restore_state)((Rid)a0);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rwidget_set_remember(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_enum(L, 2, NULL);
+	RL(Rwidget_set_remember)((Rid)a0, (RRemember)a1);
+	return results_;
+}
+
+static int rl_w_Rwidget_get_remember(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		RRemember value_ = RL(Rwidget_get_remember)((Rid)a0);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rstate_set_string(lua_State* L) {
+	const char* a0;
+	const char* a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_str(L, 1, NULL);
+	a1 = rl_str(L, 2, NULL);
+	RL(Rstate_set_string)(a0, a1);
+	return results_;
+}
+
+static int rl_w_Rstate_get_string(lua_State* L) {
+	const char* a0;
+	const char* a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_str(L, 1, NULL);
+	a1 = rl_str(L, 2, NULL);
+	{
+		const char* value_ = RL(Rstate_get_string)(a0, a1);
+		rl_push_text(L, value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rstate_clear(lua_State* L) {
+	int results_ = 0;
+	(void)L;
+	RL(Rstate_clear)();
+	return results_;
+}
+
+static int rl_w_Rstate_save(lua_State* L) {
+	int results_ = 0;
+	(void)L;
+	{
+		int value_ = RL(Rstate_save)();
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rstate_set_path(lua_State* L) {
+	const char* a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_str(L, 1, NULL);
+	RL(Rstate_set_path)(a0);
+	return results_;
+}
+
+static int rl_w_Rstate_get_path(lua_State* L) {
+	int results_ = 0;
+	(void)L;
+	{
+		const char* value_ = RL(Rstate_get_path)();
+		rl_push_text(L, value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rstate_set_save_delay(lua_State* L) {
+	double a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_number(L, 1, NULL);
+	RL(Rstate_set_save_delay)((double)a0);
 	return results_;
 }
 
@@ -33940,6 +34148,21 @@ static const luaL_Reg rl_functions[] = {
 	{"Rdrag_external_is_active", rl_w_Rdrag_external_is_active},
 	{"Rwindow_register_shortcut", rl_w_Rwindow_register_shortcut},
 	{"Rwindow_unregister_shortcut", rl_w_Rwindow_unregister_shortcut},
+	{"Rapp_set_id", rl_w_Rapp_set_id},
+	{"Rapp_get_id", rl_w_Rapp_get_id},
+	{"Rwindow_set_remember", rl_w_Rwindow_set_remember},
+	{"Rwindow_get_remember", rl_w_Rwindow_get_remember},
+	{"Rwindow_save_state", rl_w_Rwindow_save_state},
+	{"Rwindow_restore_state", rl_w_Rwindow_restore_state},
+	{"Rwidget_set_remember", rl_w_Rwidget_set_remember},
+	{"Rwidget_get_remember", rl_w_Rwidget_get_remember},
+	{"Rstate_set_string", rl_w_Rstate_set_string},
+	{"Rstate_get_string", rl_w_Rstate_get_string},
+	{"Rstate_clear", rl_w_Rstate_clear},
+	{"Rstate_save", rl_w_Rstate_save},
+	{"Rstate_set_path", rl_w_Rstate_set_path},
+	{"Rstate_get_path", rl_w_Rstate_get_path},
+	{"Rstate_set_save_delay", rl_w_Rstate_set_save_delay},
 	{"Rtouch_get_settings", rl_w_Rtouch_get_settings},
 	{"Rtouch_set_settings", rl_w_Rtouch_set_settings},
 	{"Rtouch_get_default_settings", rl_w_Rtouch_get_default_settings},
@@ -35576,6 +35799,9 @@ static const rl_constant rl_constants[] = {
 	{"R_WINDOW_SYSTEM_EMSCRIPTEN", 149.0},
 	{"R_WINDOW_SYSTEM_ANDROID", 150.0},
 	{"R_WINDOW_SYSTEM_UIKIT", 151.0},
+	{"R_REMEMBER_DEFAULT", 3344.0},
+	{"R_REMEMBER_ALWAYS", 3345.0},
+	{"R_REMEMBER_NEVER", 3346.0},
 	{"R_TEXT_INPUT_TYPE_TEXT", 2912.0},
 	{"R_TEXT_INPUT_TYPE_EMAIL", 2913.0},
 	{"R_TEXT_INPUT_TYPE_NUMBER", 2914.0},
