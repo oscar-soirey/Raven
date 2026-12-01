@@ -219,6 +219,16 @@ const (
 	R_WINDOW_SYSTEM_UIKIT      RWindowSystem = 0x0097
 )
 
+// RRemember: Whether the state of a widget is remembered with the window it is in (Rwidget_set_remember,
+// Remember="..." in XML). See Rwindow_set_remember.
+type RRemember int32
+
+const (
+	R_REMEMBER_DEFAULT RRemember = 0x0D10
+	R_REMEMBER_ALWAYS  RRemember = 0x0D11
+	R_REMEMBER_NEVER   RRemember = 0x0D12
+)
+
 // RTextInputType: What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
 type RTextInputType int32
 
@@ -2258,6 +2268,113 @@ func WindowRegisterShortcut(window ID, key RKey, modifiers uint32, action string
 
 func WindowUnregisterShortcut(window ID, key RKey, modifiers uint32) {
 	C.Rwindow_unregister_shortcut(C.Rid(window), C.RKey(key), C.Ruint(modifiers))
+}
+
+// AppSetId: The name of the application, as a reverse domain name ("com.example.notes"): the folder of its
+// remembered state. May be called before Rinit. Without it, RInitDesc::app_name is used, else "raven".
+// Characters other than letters, digits, '.', '-' and '_' become '_'.
+func AppSetId(id string) {
+	id_ := C.CString(id)
+	defer C.free(unsafe.Pointer(id_))
+	C.Rapp_set_id(id_)
+}
+
+// AppGetId: Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+func AppGetId() string {
+	return C.GoString(C.Rapp_get_id())
+}
+
+// WindowSetRemember: Remembers the window under `key` (several windows take different keys): what was saved
+// under that key is put back now, the size and place at once and the state of the widgets at the next layout,
+// then the window is saved as it changes. NULL stops remembering it (what was saved stays). To see no jump
+// from the default size, create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show (XML does that
+// for Remember="key").
+func WindowSetRemember(window ID, key string) {
+	key_ := C.CString(key)
+	defer C.free(unsafe.Pointer(key_))
+	C.Rwindow_set_remember(C.Rid(window), key_)
+}
+
+// WindowGetRemember: Returns: The key given to Rwindow_set_remember, or NULL.
+func WindowGetRemember(window ID) string {
+	return C.GoString(C.Rwindow_get_remember(C.Rid(window)))
+}
+
+// WindowSaveState: Saves the window and its widgets now and writes the file. Returns: R_FALSE when the window
+// is not remembered or the file cannot be written.
+func WindowSaveState(window ID) int {
+	return int(C.Rwindow_save_state(C.Rid(window)))
+}
+
+// WindowRestoreState: Puts back what was saved for the window now (its widgets included): after the
+// application has built content that was not there at Rwindow_set_remember. Returns: R_FALSE when nothing was
+// saved for it.
+func WindowRestoreState(window ID) int {
+	return int(C.Rwindow_restore_state(C.Rid(window)))
+}
+
+// WidgetSetRemember: Whether a widget, and what it contains, is remembered with its window. Default:
+// R_REMEMBER_DEFAULT.
+func WidgetSetRemember(widget ID, mode RRemember) {
+	C.Rwidget_set_remember(C.Rid(widget), C.RRemember(mode))
+}
+
+func WidgetGetRemember(widget ID) RRemember {
+	return RRemember(C.Rwidget_get_remember(C.Rid(widget)))
+}
+
+// StateSetString: Keeps a value of the application in the same file (the last file opened, a choice of the
+// user): it is there at the next launch. NULL removes it. Written with the rest (Rstate_save to write now).
+func StateSetString(key string, value string) {
+	key_ := C.CString(key)
+	defer C.free(unsafe.Pointer(key_))
+	value_ := C.CString(value)
+	defer C.free(unsafe.Pointer(value_))
+	C.Rstate_set_string(key_, value_)
+}
+
+// StateGetString: Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+func StateGetString(key string, fallback string) string {
+	key_ := C.CString(key)
+	defer C.free(unsafe.Pointer(key_))
+	fallback_ := C.CString(fallback)
+	defer C.free(unsafe.Pointer(fallback_))
+	return C.GoString(C.Rstate_get_string(key_, fallback_))
+}
+
+// StateClear: Forgets everything remembered (windows, widgets and values); the file is emptied at the next
+// save. A window still remembered is saved again when it changes or closes: Rwindow_set_remember(window,
+// NULL) first for a next launch that starts from the defaults.
+func StateClear() {
+	C.Rstate_clear()
+}
+
+// StateSave: Writes what changed now. Returns: R_FALSE when the file cannot be written.
+func StateSave() int {
+	return int(C.Rstate_save())
+}
+
+// StateSetPath: The file of the remembered state. NULL (the default): state.ini in a folder named after
+// Rapp_get_id in RAVEN_STATE_DIR when that variable is set, else in Windows %APPDATA% macOS
+// ~/Library/Application Support (iOS: in the sandbox of the application) Linux $XDG_STATE_HOME, else
+// ~/.local/state Android the internal storage of the application browsers /persistent when the application
+// mounted it (Rweb_mount_persistent): kept in IndexedDB A run driven by the environment (RAVEN_HEADLESS,
+// RAVEN_SCRIPT...) has no file unless RAVEN_STATE_DIR is set or a path given here: it remembers in memory
+// only, and Rstate_get_path gives "".
+func StateSetPath(path string) {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	C.Rstate_set_path(path_)
+}
+
+// StateGetPath: Returns: The file of the remembered state (it may not exist yet).
+func StateGetPath() string {
+	return C.GoString(C.Rstate_get_path())
+}
+
+// StateSetSaveDelay: Seconds a change has to settle before it is written. Default: 1.
+func StateSetSaveDelay(seconds float64) {
+	C.Rstate_set_save_delay(C.double(seconds))
 }
 
 // WidgetSetTouchMode: What a finger does on the widget and what it contains (default R_TOUCH_MODE_AUTO: as

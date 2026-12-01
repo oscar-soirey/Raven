@@ -171,6 +171,13 @@ is a plan, not a promise: issues and pull requests can change the order.
   found at run time (no SDK, nothing linked).
 - [ ] The system web view on Linux (WebKitGTK) and Android
   (`android.webkit.WebView`).
+- [x] Windows that come back as they were left (`Remember="main"`,
+  `Rwindow_set_remember`): size, place, monitor (pulled back onto a work area
+  when it is gone), maximized, and the named splitters, dock layouts, tabs,
+  table columns and sort, open tree nodes inside; values of the application
+  (`Rstate_set_string`) in the same versioned file, written atomically.
+- [ ] The same: the monitors of X11 one by one (RandR), full screen once Raven
+  windows have it.
 
 ### Rendering
 

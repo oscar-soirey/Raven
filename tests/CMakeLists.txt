@@ -6,7 +6,7 @@
 #   test_pdf, test_pdf_document, test_chart, test_carousel, test_animated_images, test_diff_view,
 #   test_diff_engine, test_mermaid, test_system_web_view, test_deep_trees, test_lifecycle, test_package,
 #   test_testing, test_table_edit, test_combo_search, test_transfer, test_device, test_preedit,
-#   test_icons, test_spell, test_headless, test_web_input, test_script
+#   test_icons, test_spell, test_headless, test_web_input, test_script, test_window_state
 #       run headless (null platform + null backend): no display and no GPU are
 #       needed, so they run on any build machine.
 #   headless_cli_tree, headless_cli_script, headless_cli_fail, headless_cli_syntax,
@@ -108,6 +108,10 @@ endif()
 raven_add_test(test_locale)
 # the clock of the locale, the TimePicker on 12 hours, time zones read from tests/data/zoneinfo
 raven_add_test(test_datetime)
+# remembered windows: size, place, monitors, maximized, the widgets inside, damaged files (widget/window_state.c)
+raven_add_test(test_window_state)
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test_window_state_output")
+target_compile_definitions(test_window_state PRIVATE "RAVEN_TEST_OUTPUT=\"${CMAKE_CURRENT_BINARY_DIR}/test_window_state_output\"")
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test_datetime_output")
 target_compile_definitions(test_datetime PRIVATE
 	"RAVEN_TEST_ZONEINFO=\"${CMAKE_CURRENT_SOURCE_DIR}/data/zoneinfo\""

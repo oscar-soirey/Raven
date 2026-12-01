@@ -93,6 +93,19 @@ typedef enum RWindowSystem{
 	R_WINDOW_SYSTEM_UIKIT
 }RWindowSystem;
 
+/**
+ * Whether the state of a widget is remembered with the window it is in
+ * (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+ */
+typedef enum RRemember {
+	/** Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not. */
+	R_REMEMBER_DEFAULT = 0x0D10,
+	/** Remembered when it has a name, a ScrollBox (its scroll offset) too. */
+	R_REMEMBER_ALWAYS,
+	/** Neither the widget nor what it contains is remembered. */
+	R_REMEMBER_NEVER
+} RRemember;
+
 /** Distances from the edges of a window, in logical units. */
 typedef struct RInsets {
 	float top, right, bottom, left;
@@ -851,6 +864,110 @@ extern "C" {
 
 	RAVEN_API void Rwindow_register_shortcut(Rid window, RKey key, Ruint modifiers, const char* action);
 	RAVEN_API void Rwindow_unregister_shortcut(Rid window, RKey key, Ruint modifiers);
+
+	/* ============================================================================
+	 *  REMEMBERING WINDOWS AND LAYOUT
+	 * ============================================================================
+	 *
+	 * A window given a key with Rwindow_set_remember (Remember="main" on the
+	 * <Window> in XML) comes back at the next launch as the user left it: its
+	 * size, its place and its monitor, maximized or not, and the state of the
+	 * named widgets inside it (the panes of Splitters, the arrangement of a
+	 * DockArea, the tab of a TabView, the page of a Switcher, the column
+	 * widths and the sort of a Table, the nodes open in a TreeView, Expanders;
+	 * ScrollBoxes with R_REMEMBER_ALWAYS). Widgets are found again by the path
+	 * of their names (Rwidget_set_name) from the window: unnamed ones are not
+	 * remembered.
+	 *
+	 * The state is written to one file per application (see Rstate_get_path),
+	 * after a change has settled (Rstate_set_save_delay), when the window
+	 * closes and at Rshutdown. A file that cannot be read, or that was written
+	 * by a later version of Raven, is reported and ignored, never fatal.
+	 *
+	 *   - A window that was on a monitor that is gone, or that would be off
+	 *     the screen, is put back on the work area of a monitor (made smaller
+	 *     when it does not fit there).
+	 *   - A maximized window comes back maximized, and its normal size is kept
+	 *     for when it is restored. A minimized window comes back as it was
+	 *     before it was minimized.
+	 *   - Wayland does not let applications place their windows: the size and
+	 *     the maximized state come back, not the place. Phones, tablets and
+	 *     browsers have no window geometry: only the state of the widgets.
+	 */
+
+	/**
+	 * @brief The name of the application, as a reverse domain name
+	 * ("com.example.notes"): the folder of its remembered state. May be
+	 * called before Rinit. Without it, RInitDesc::app_name is used, else
+	 * "raven". Characters other than letters, digits, '.', '-' and '_'
+	 * become '_'.
+	 */
+	RAVEN_API void Rapp_set_id(const char* id);
+	/** @return The id given to Rapp_set_id, else RInitDesc::app_name, else "raven". */
+	RAVEN_API const char* Rapp_get_id(void);
+
+	/**
+	 * @brief Remembers the window under `key` (several windows take
+	 * different keys): what was saved under that key is put back now, the
+	 * size and place at once and the state of the widgets at the next
+	 * layout, then the window is saved as it changes. NULL stops remembering
+	 * it (what was saved stays). To see no jump from the default size,
+	 * create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+	 * (XML does that for Remember="key").
+	 */
+	RAVEN_API void Rwindow_set_remember(Rid window, const char* key);
+	/** @return The key given to Rwindow_set_remember, or NULL. */
+	RAVEN_API const char* Rwindow_get_remember(Rid window);
+	/**
+	 * @brief Saves the window and its widgets now and writes the file.
+	 * @return R_FALSE when the window is not remembered or the file cannot be written.
+	 */
+	RAVEN_API int Rwindow_save_state(Rid window);
+	/**
+	 * @brief Puts back what was saved for the window now (its widgets
+	 * included): after the application has built content that was not there
+	 * at Rwindow_set_remember. @return R_FALSE when nothing was saved for it.
+	 */
+	RAVEN_API int Rwindow_restore_state(Rid window);
+	/** @brief Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT. */
+	RAVEN_API void Rwidget_set_remember(Rid widget, RRemember mode);
+	RAVEN_API RRemember Rwidget_get_remember(Rid widget);
+
+	/**
+	 * @brief Keeps a value of the application in the same file (the last
+	 * file opened, a choice of the user): it is there at the next launch.
+	 * NULL removes it. Written with the rest (Rstate_save to write now).
+	 */
+	RAVEN_API void Rstate_set_string(const char* key, const char* value);
+	/** @return The value kept under `key`, or `fallback`. Valid until that value changes. */
+	RAVEN_API const char* Rstate_get_string(const char* key, const char* fallback);
+	/**
+	 * @brief Forgets everything remembered (windows, widgets and values); the
+	 * file is emptied at the next save. A window still remembered is saved
+	 * again when it changes or closes: Rwindow_set_remember(window, NULL)
+	 * first for a next launch that starts from the defaults.
+	 */
+	RAVEN_API void Rstate_clear(void);
+	/** @brief Writes what changed now. @return R_FALSE when the file cannot be written. */
+	RAVEN_API int Rstate_save(void);
+	/**
+	 * @brief The file of the remembered state. NULL (the default): state.ini
+	 * in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+	 * variable is set, else in
+	 *   Windows   %APPDATA%
+	 *   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+	 *   Linux     $XDG_STATE_HOME, else ~/.local/state
+	 *   Android   the internal storage of the application
+	 *   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+	 * A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+	 * file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+	 * memory only, and Rstate_get_path gives "".
+	 */
+	RAVEN_API void Rstate_set_path(const char* path);
+	/** @return The file of the remembered state (it may not exist yet). */
+	RAVEN_API const char* Rstate_get_path(void);
+	/** @brief Seconds a change has to settle before it is written. Default: 1. */
+	RAVEN_API void Rstate_set_save_delay(double seconds);
 
 #ifdef __cplusplus
 } /* extern "C" */

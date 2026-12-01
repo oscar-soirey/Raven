@@ -234,6 +234,13 @@ export const RWindowSystem = _enum({
 });
 export const { R_WINDOW_SYSTEM_NONE, R_WINDOW_SYSTEM_WIN32, R_WINDOW_SYSTEM_X11, R_WINDOW_SYSTEM_WAYLAND, R_WINDOW_SYSTEM_COCOA, R_WINDOW_SYSTEM_EMSCRIPTEN, R_WINDOW_SYSTEM_ANDROID, R_WINDOW_SYSTEM_UIKIT } = RWindowSystem;
 
+export const RRemember = _enum({
+	R_REMEMBER_DEFAULT: 3344,
+	R_REMEMBER_ALWAYS: 3345,
+	R_REMEMBER_NEVER: 3346,
+});
+export const { R_REMEMBER_DEFAULT, R_REMEMBER_ALWAYS, R_REMEMBER_NEVER } = RRemember;
+
 export const RTextInputType = _enum({
 	R_TEXT_INPUT_TYPE_TEXT: 2912,
 	R_TEXT_INPUT_TYPE_EMAIL: 2913,
@@ -4153,6 +4160,21 @@ export const Rdrag_external_supported = _lib.Rdrag_external_supported;
 export const Rdrag_external_is_active = _lib.Rdrag_external_is_active;
 export const Rwindow_register_shortcut = _lib.Rwindow_register_shortcut;
 export const Rwindow_unregister_shortcut = _lib.Rwindow_unregister_shortcut;
+export const Rapp_set_id = _lib.Rapp_set_id;
+export const Rapp_get_id = _lib.Rapp_get_id;
+export const Rwindow_set_remember = _lib.Rwindow_set_remember;
+export const Rwindow_get_remember = _lib.Rwindow_get_remember;
+export const Rwindow_save_state = _lib.Rwindow_save_state;
+export const Rwindow_restore_state = _lib.Rwindow_restore_state;
+export const Rwidget_set_remember = _lib.Rwidget_set_remember;
+export const Rwidget_get_remember = _lib.Rwidget_get_remember;
+export const Rstate_set_string = _lib.Rstate_set_string;
+export const Rstate_get_string = _lib.Rstate_get_string;
+export const Rstate_clear = _lib.Rstate_clear;
+export const Rstate_save = _lib.Rstate_save;
+export const Rstate_set_path = _lib.Rstate_set_path;
+export const Rstate_get_path = _lib.Rstate_get_path;
+export const Rstate_set_save_delay = _lib.Rstate_set_save_delay;
 export function Rtouch_get_settings(settings) {
 	return _lib.Rtouch_get_settings(_p(settings));
 }

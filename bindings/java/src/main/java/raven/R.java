@@ -350,6 +350,20 @@ public final class R {
     public static final int R_WINDOW_SYSTEM_ANDROID = 0x0096;
     public static final int R_WINDOW_SYSTEM_UIKIT = 0x0097;
 
+    // RRemember: Whether the state of a widget is remembered with the window it is in
+    /**
+     * Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not.
+     */
+    public static final int R_REMEMBER_DEFAULT = 0x0D10;
+    /**
+     * Remembered when it has a name, a ScrollBox (its scroll offset) too.
+     */
+    public static final int R_REMEMBER_ALWAYS = 0x0D11;
+    /**
+     * Neither the widget nor what it contains is remembered.
+     */
+    public static final int R_REMEMBER_NEVER = 0x0D12;
+
     // RTextInputType: What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
     public static final int R_TEXT_INPUT_TYPE_TEXT = 0x0B60;
     public static final int R_TEXT_INPUT_TYPE_EMAIL = 0x0B61;
@@ -10690,6 +10704,271 @@ public final class R {
         if ($h == null) Rwindow_unregister_shortcut$ = $h = find("Rwindow_unregister_shortcut", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT));
         try {
             $h.invokeExact(window, key, modifiers);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rapp_set_id$;
+
+    /**
+     * The name of the application, as a reverse domain name
+     * ("com.example.notes"): the folder of its remembered state. May be
+     * called before Rinit. Without it, RInitDesc::app_name is used, else
+     * "raven". Characters other than letters, digits, '.', '-' and '_'
+     * become '_'.
+     */
+    public static void Rapp_set_id(String id) {
+        MethodHandle $h = Rapp_set_id$;
+        if ($h == null) Rapp_set_id$ = $h = find("Rapp_set_id", FunctionDescriptor.ofVoid(ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment id$ = id == null ? MemorySegment.NULL : utf8($a, id);
+            $h.invokeExact(id$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rapp_get_id$;
+
+    /**
+     * Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+     */
+    public static String Rapp_get_id() {
+        MethodHandle $h = Rapp_get_id$;
+        if ($h == null) Rapp_get_id$ = $h = find("Rapp_get_id", FunctionDescriptor.of(ADDRESS));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact();
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwindow_set_remember$;
+
+    /**
+     * Remembers the window under `key` (several windows take
+     * different keys): what was saved under that key is put back now, the
+     * size and place at once and the state of the widgets at the next
+     * layout, then the window is saved as it changes. NULL stops remembering
+     * it (what was saved stays). To see no jump from the default size,
+     * create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+     * (XML does that for Remember="key").
+     */
+    public static void Rwindow_set_remember(int window, String key) {
+        MethodHandle $h = Rwindow_set_remember$;
+        if ($h == null) Rwindow_set_remember$ = $h = find("Rwindow_set_remember", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment key$ = key == null ? MemorySegment.NULL : utf8($a, key);
+            $h.invokeExact(window, key$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwindow_get_remember$;
+
+    /**
+     * Returns: The key given to Rwindow_set_remember, or NULL.
+     */
+    public static String Rwindow_get_remember(int window) {
+        MethodHandle $h = Rwindow_get_remember$;
+        if ($h == null) Rwindow_get_remember$ = $h = find("Rwindow_get_remember", FunctionDescriptor.of(ADDRESS, JAVA_INT));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact(window);
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwindow_save_state$;
+
+    /**
+     * Saves the window and its widgets now and writes the file.
+     * Returns: R_FALSE when the window is not remembered or the file cannot be written.
+     */
+    public static int Rwindow_save_state(int window) {
+        MethodHandle $h = Rwindow_save_state$;
+        if ($h == null) Rwindow_save_state$ = $h = find("Rwindow_save_state", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(window);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwindow_restore_state$;
+
+    /**
+     * Puts back what was saved for the window now (its widgets
+     * included): after the application has built content that was not there
+     * at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it.
+     */
+    public static int Rwindow_restore_state(int window) {
+        MethodHandle $h = Rwindow_restore_state$;
+        if ($h == null) Rwindow_restore_state$ = $h = find("Rwindow_restore_state", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(window);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_set_remember$;
+
+    /**
+     * Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT.
+     */
+    public static void Rwidget_set_remember(int widget, int mode) {
+        MethodHandle $h = Rwidget_set_remember$;
+        if ($h == null) Rwidget_set_remember$ = $h = find("Rwidget_set_remember", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(widget, mode);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_get_remember$;
+
+    public static int Rwidget_get_remember(int widget) {
+        MethodHandle $h = Rwidget_get_remember$;
+        if ($h == null) Rwidget_get_remember$ = $h = find("Rwidget_get_remember", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(widget);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_set_string$;
+
+    /**
+     * Keeps a value of the application in the same file (the last
+     * file opened, a choice of the user): it is there at the next launch.
+     * NULL removes it. Written with the rest (Rstate_save to write now).
+     */
+    public static void Rstate_set_string(String key, String value) {
+        MethodHandle $h = Rstate_set_string$;
+        if ($h == null) Rstate_set_string$ = $h = find("Rstate_set_string", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment key$ = key == null ? MemorySegment.NULL : utf8($a, key);
+            MemorySegment value$ = value == null ? MemorySegment.NULL : utf8($a, value);
+            $h.invokeExact(key$, value$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_get_string$;
+
+    /**
+     * Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+     */
+    public static String Rstate_get_string(String key, String fallback) {
+        MethodHandle $h = Rstate_get_string$;
+        if ($h == null) Rstate_get_string$ = $h = find("Rstate_get_string", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment key$ = key == null ? MemorySegment.NULL : utf8($a, key);
+            MemorySegment fallback$ = fallback == null ? MemorySegment.NULL : utf8($a, fallback);
+            MemorySegment $r = (MemorySegment) $h.invokeExact(key$, fallback$);
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_clear$;
+
+    /**
+     * Forgets everything remembered (windows, widgets and values); the
+     * file is emptied at the next save. A window still remembered is saved
+     * again when it changes or closes: Rwindow_set_remember(window, NULL)
+     * first for a next launch that starts from the defaults.
+     */
+    public static void Rstate_clear() {
+        MethodHandle $h = Rstate_clear$;
+        if ($h == null) Rstate_clear$ = $h = find("Rstate_clear", FunctionDescriptor.ofVoid());
+        try {
+            $h.invokeExact();
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_save$;
+
+    /**
+     * Writes what changed now. Returns: R_FALSE when the file cannot be written.
+     */
+    public static int Rstate_save() {
+        MethodHandle $h = Rstate_save$;
+        if ($h == null) Rstate_save$ = $h = find("Rstate_save", FunctionDescriptor.of(JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact();
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_set_path$;
+
+    /**
+     * The file of the remembered state. NULL (the default): state.ini
+     * in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+     * variable is set, else in
+     *   Windows   %APPDATA%
+     *   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+     *   Linux     $XDG_STATE_HOME, else ~/.local/state
+     *   Android   the internal storage of the application
+     *   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+     * A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+     * file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+     * memory only, and Rstate_get_path gives "".
+     */
+    public static void Rstate_set_path(String path) {
+        MethodHandle $h = Rstate_set_path$;
+        if ($h == null) Rstate_set_path$ = $h = find("Rstate_set_path", FunctionDescriptor.ofVoid(ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment path$ = path == null ? MemorySegment.NULL : utf8($a, path);
+            $h.invokeExact(path$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_get_path$;
+
+    /**
+     * Returns: The file of the remembered state (it may not exist yet).
+     */
+    public static String Rstate_get_path() {
+        MethodHandle $h = Rstate_get_path$;
+        if ($h == null) Rstate_get_path$ = $h = find("Rstate_get_path", FunctionDescriptor.of(ADDRESS));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact();
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_set_save_delay$;
+
+    /**
+     * Seconds a change has to settle before it is written. Default: 1.
+     */
+    public static void Rstate_set_save_delay(double seconds) {
+        MethodHandle $h = Rstate_set_save_delay$;
+        if ($h == null) Rstate_set_save_delay$ = $h = find("Rstate_set_save_delay", FunctionDescriptor.ofVoid(JAVA_DOUBLE));
+        try {
+            $h.invokeExact(seconds);
         } catch (Throwable $t) {
             throw fail($t);
         }

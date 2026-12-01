@@ -895,6 +895,10 @@ void rvn_xml_window_read(const rvn_xml_node_t* root, rvn_xml_window_t* window, i
 			ok = window->background != R_INVALID_ID;
 		} else if (RVN_ATTR("Theme")) {
 			window->theme = value;
+		} else if (RVN_ATTR("Remember")) {
+			/* a key; "false" (or empty) remembers nothing */
+			int remember;
+			window->remember = value[0] && !(rvn_parse_bool(value, &remember) && !remember) ? value : NULL;
 		} else {
 			ok = R_FALSE;
 		}
@@ -969,7 +973,9 @@ static Rid rvn_xml_make_window_of(rvn_xml_document_t* document) {
 		}
 	}
 
-	window = Rwindow_create(description.title, description.width, description.height, description.flags);
+	/* remembered: made hidden, put back as it was left, then shown (no jump from the default size) */
+	window = Rwindow_create(description.title, description.width, description.height,
+		description.remember ? (description.flags | R_WINDOW_HIDDEN) : description.flags);
 	if (window == R_INVALID_ID) {
 		if (content) rvn_widget_destroy(content);
 		if (island) rvn_widget_destroy(island);
@@ -993,6 +999,10 @@ static Rid rvn_xml_make_window_of(rvn_xml_document_t* document) {
 	if (content) Rwindow_set_content(window, content->id);
 	if (island) Rwindow_set_island(window, island->id);
 	if (window_object) rvn_xml_window_shortcuts(window_object, root, R_TRUE);
+	if (description.remember) {
+		Rwindow_set_remember(window, description.remember);
+		if (!(description.flags & R_WINDOW_HIDDEN)) Rwindow_show(window);
+	}
 	return window;
 }
 

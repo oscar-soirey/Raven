@@ -103,6 +103,11 @@ typedef enum RWindowSystem {
 	R_WINDOW_SYSTEM_ANDROID = 150,
 	R_WINDOW_SYSTEM_UIKIT = 151,
 } RWindowSystem;
+typedef enum RRemember {
+	R_REMEMBER_DEFAULT = 3344,
+	R_REMEMBER_ALWAYS = 3345,
+	R_REMEMBER_NEVER = 3346,
+} RRemember;
 typedef enum RTextInputType {
 	R_TEXT_INPUT_TYPE_TEXT = 2912,
 	R_TEXT_INPUT_TYPE_EMAIL = 2913,
@@ -1661,6 +1666,21 @@ int Rdrag_external_supported(void);
 int Rdrag_external_is_active(void);
 void Rwindow_register_shortcut(Rid window, RKey key, Ruint modifiers, const char* action);
 void Rwindow_unregister_shortcut(Rid window, RKey key, Ruint modifiers);
+void Rapp_set_id(const char* id);
+const char* Rapp_get_id(void);
+void Rwindow_set_remember(Rid window, const char* key);
+const char* Rwindow_get_remember(Rid window);
+int Rwindow_save_state(Rid window);
+int Rwindow_restore_state(Rid window);
+void Rwidget_set_remember(Rid widget, RRemember mode);
+RRemember Rwidget_get_remember(Rid widget);
+void Rstate_set_string(const char* key, const char* value);
+const char* Rstate_get_string(const char* key, const char* fallback);
+void Rstate_clear(void);
+int Rstate_save(void);
+void Rstate_set_path(const char* path);
+const char* Rstate_get_path(void);
+void Rstate_set_save_delay(double seconds);
 void Rtouch_get_settings(RTouchSettings* settings);
 void Rtouch_set_settings(const RTouchSettings* settings);
 void Rtouch_get_default_settings(RTouchSettings* settings);

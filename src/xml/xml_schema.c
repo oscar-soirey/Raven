@@ -61,6 +61,7 @@ static const rvn_schema_attribute_t g_widget[] = {
 	T("AccessibleDescription", "A longer explanation, read after the name."),
 	C("AccessibleRole", "Auto|None|Group|Text|Heading|Link|Button|ToggleButton|CheckBox|RadioButton|Slider|ProgressBar|SpinButton|TextField|Document|ComboBox|List|ListItem|Tree|TreeItem|Table|MenuBar|Menu|MenuItem|TabList|Tab|TabPanel|Toolbar|StatusBar|Dialog|Alert|Image|Canvas|Separator|ScrollBar|Pane", "What the widget is for a screen reader."),
 	B("AccessibleHidden", "Hidden from screen readers, with what it contains (decoration)."),
+	C("Remember", "Default|Always|Never|true|false", "Whether the state of the widget (a named Splitter, TabView, Table, TreeView, DockArea...) comes back at the next launch with its remembered window; Never (false) leaves it and what it contains out, Always (true) also keeps the offset of a ScrollBox."),
 };
 
 /* ---- the place of a widget in its parent ---- */
@@ -156,6 +157,7 @@ static const rvn_schema_attribute_t g_window[] = {
 	B("Transparent", "The window can be seen through where nothing is drawn (needs a compositing window system)."),
 	C("Backdrop", "None|Transparent|Blur|Acrylic|Mica", "What the system shows behind a window that is seen through: the desktop as it is, blurred, or a material of Windows 11."),
 	C("Theme", "Default|Dark|Light|GlassDark|GlassLight|HighContrastDark|HighContrastLight", "Theme of this window only (its content, island, menus and background): a name, or a theme file; the other windows keep the one of the application. Default: the one of the application."),
+	T("Remember", "A key: the window comes back at the next launch with the size, place and maximized state the user left it in, and its named widgets as they were (Rwindow_set_remember)."),
 };
 
 static const rvn_schema_attribute_t g_box[] = { N("Spacing", "Space between the children.") };

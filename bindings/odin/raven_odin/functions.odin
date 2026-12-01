@@ -14,8 +14,8 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1192 of the 1645 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 421 are raw only: call them through the package `raven`, imported as `raw`.
+// 1194 of the 1646 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 420 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
 //   a handle that is not known (189):
@@ -952,6 +952,111 @@ window_register_shortcut :: proc(window: Window, key: Key, modifiers: u32, actio
 
 window_unregister_shortcut :: proc(window: Window, key: Key, modifiers: u32) {
 	raw.Rwindow_unregister_shortcut(raw.Rid(window), raw.RKey(key), modifiers)
+}
+
+// The name of the application, as a reverse domain name
+// ("com.example.notes"): the folder of its remembered state. May be
+// called before Rinit. Without it, RInitDesc::app_name is used, else
+// "raven". Characters other than letters, digits, '.', '-' and '_'
+// become '_'.
+app_set_id :: proc(id: string) {
+	buffer_id: [cstring_buffer_size]u8
+	raw.Rapp_set_id(to_cstring(id, &buffer_id))
+}
+
+// Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+app_get_id :: proc() -> string {
+	return string(raw.Rapp_get_id())
+}
+
+// Remembers the window under `key` (several windows take
+// different keys): what was saved under that key is put back now, the
+// size and place at once and the state of the widgets at the next
+// layout, then the window is saved as it changes. NULL stops remembering
+// it (what was saved stays). To see no jump from the default size,
+// create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+// (XML does that for Remember="key").
+window_set_remember :: proc(window: Window, key: cstring) {
+	raw.Rwindow_set_remember(raw.Rid(window), key)
+}
+
+// Returns: The key given to Rwindow_set_remember, or NULL.
+window_get_remember :: proc(window: Window) -> cstring {
+	return raw.Rwindow_get_remember(raw.Rid(window))
+}
+
+// Saves the window and its widgets now and writes the file.
+// Returns: R_FALSE when the window is not remembered or the file cannot be written.
+window_save_state :: proc(window: Window) -> bool {
+	return raw.Rwindow_save_state(raw.Rid(window)) != 0
+}
+
+// Puts back what was saved for the window now (its widgets
+// included): after the application has built content that was not there
+// at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it.
+window_restore_state :: proc(window: Window) -> bool {
+	return raw.Rwindow_restore_state(raw.Rid(window)) != 0
+}
+
+// Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT.
+widget_set_remember :: proc(widget: Widget, mode: Remember) {
+	raw.Rwidget_set_remember(raw.Rid(widget), raw.RRemember(mode))
+}
+
+widget_get_remember :: proc(widget: Widget) -> Remember {
+	return Remember(raw.Rwidget_get_remember(raw.Rid(widget)))
+}
+
+// Keeps a value of the application in the same file (the last
+// file opened, a choice of the user): it is there at the next launch.
+// NULL removes it. Written with the rest (Rstate_save to write now).
+state_set_string :: proc(key: cstring, value: cstring) {
+	raw.Rstate_set_string(key, value)
+}
+
+// Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+state_get_string :: proc(key: string, fallback: string) -> string {
+	buffer_key: [cstring_buffer_size]u8
+	buffer_fallback: [cstring_buffer_size]u8
+	return string(raw.Rstate_get_string(to_cstring(key, &buffer_key), to_cstring(fallback, &buffer_fallback)))
+}
+
+// Forgets everything remembered (windows, widgets and values); the
+// file is emptied at the next save. A window still remembered is saved
+// again when it changes or closes: Rwindow_set_remember(window, NULL)
+// first for a next launch that starts from the defaults.
+state_clear :: proc() {
+	raw.Rstate_clear()
+}
+
+// Writes what changed now. Returns: R_FALSE when the file cannot be written.
+state_save :: proc() -> bool {
+	return raw.Rstate_save() != 0
+}
+
+// The file of the remembered state. NULL (the default): state.ini
+// in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+// variable is set, else in
+//   Windows   %APPDATA%
+//   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+//   Linux     $XDG_STATE_HOME, else ~/.local/state
+//   Android   the internal storage of the application
+//   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+// A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+// file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+// memory only, and Rstate_get_path gives "".
+state_set_path :: proc(path: cstring) {
+	raw.Rstate_set_path(path)
+}
+
+// Returns: The file of the remembered state (it may not exist yet).
+state_get_path :: proc() -> string {
+	return string(raw.Rstate_get_path())
+}
+
+// Seconds a change has to settle before it is written. Default: 1.
+state_set_save_delay :: proc(seconds: f64) {
+	raw.Rstate_set_save_delay(seconds)
 }
 
 // What a finger does on the widget and what it contains (default R_TOUCH_MODE_AUTO: as its parent says).

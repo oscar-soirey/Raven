@@ -8,6 +8,7 @@
 #                    files dropped from the system
 #   animations       transitions, springs in a custom widget, an island
 #   workspace        panels that dock, a file browser, materials
+#   remember         a window that comes back as it was left: size, place, splitters, docks, tabs, table, tree
 #   components       tags declared in XML with <Widget>, documents built from C
 #   memory           an allocator given by the application, and the statistics
 #   studio           a graph of nodes, a timeline and a color picker; live reload of its XML
@@ -76,6 +77,7 @@ raven_add_example(glass glass/main.c glass/glass.xml)
 raven_add_example(notepad notepad/main.c notepad/notepad.xml)
 raven_add_example(animations animations/main.c animations/animations.xml)
 raven_add_example(workspace workspace/main.c workspace/workspace.xml)
+raven_add_example(remember remember/main.c remember/remember.xml)
 raven_add_example(components components/main.c components/components.xml components/widgets.xml)
 raven_add_example(memory memory/main.c)
 raven_add_example(studio studio/main.c studio/studio.xml studio/clock.svg)

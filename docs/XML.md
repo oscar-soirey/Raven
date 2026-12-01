@@ -81,6 +81,7 @@ number of `<Shortcut>` and `<Widget>` declarations.
 | `CustomHeader` | boolean: no title bar from the system; a `HeaderBar` in the content replaces it (see below). The window keeps its shadow, its resizing edges and its snapping |
 | `Transparent` | boolean: the window can be seen through. Where nothing is drawn, what is behind the window on the screen shows. Needs a window system that composes windows (Windows 10 and 11; X11 with a compositor) |
 | `Backdrop` | what the system does to what shows through a `Transparent` window: `Transparent` (nothing), `Blur`, `Acrylic`, `Mica` (Windows 11), `None`. Giving it implies `Transparent` |
+| `Remember` | a key (`main`): the window comes back at the next launch as the user left it (`Rwindow_set_remember`): its size, place, monitor and maximized state, and the state of its named widgets (see `Remember` on widgets below and [Remembering windows and layout](../README.md#remembering-windows-and-layout)). The window is created hidden, put back, then shown (unless `Hidden`). Several windows take different keys; `false` remembers nothing |
 | `Theme` | the theme of this window only (`Rwindow_set_theme`): a name (a look: `RavenDark`, `WindowsLight`, `MacOSDark`, `GnomeLight`, `NativeDark`..., the old `Dark`, `Light`, `GlassDark`, `GlassLight`; or one given by `Rtheme_load`) or a theme file, named from the document. Its content, island, menus, dialogs and background wear it; the other windows keep the theme of the application (`Rtheme_use`), which it no longer changes. `Default` or nothing: the theme of the application. See [THEMES.md](THEMES.md) |
 
 `<Shortcut Keys="Ctrl+S" Action="file.save"/>` fires an action when the keys
@@ -130,6 +131,7 @@ these attributes change how, for the window (`Rwindow_set_touch_settings`):
 | `Action`, `OnClicked`, `OnChanged`, `OnCommitted`, `OnActivated` | name of the action fired by the main event of the widget (see below) |
 | `Color.<Role>` | overrides a theme color for this widget, e.g. `Color.Accent="#E5484D"` |
 | `Metric.<Name>` | overrides a theme metric for this widget, e.g. `Metric.CornerRadius="0"` |
+| `Remember` | in a window with `Remember="key"`: `Default` (a named `Splitter`, `DockArea`, `TabView`, `Switcher`, `Table`, `TreeView` or `Expander` comes back as it was left), `Always` or `true` (a named `ScrollBox` keeps its offset too), `Never` or `false` (neither the widget nor what it contains is remembered). Widgets are found again by the path of their names from the window (`Rwidget_set_remember`) |
 
 Color roles: `Window Panel Border Text TextDisabled TextPlaceholder Accent
 AccentHovered AccentPressed AccentText Control ControlHovered ControlPressed

@@ -146,6 +146,8 @@ typedef struct rvn_xml_window_t {
 	/** RBackdrop, or 0 when not given. */
 	int backdrop;
 	const char* theme;
+	/** Remember="key": remembered between launches (Rwindow_set_remember), or NULL. */
+	const char* remember;
 	/** The Touch.* and Pen.* attributes, applied to the settings of the application. */
 	int has_touch;
 	RTouchSettings touch;

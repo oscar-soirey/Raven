@@ -700,6 +700,7 @@ The build trees are in `build\dist\`.
 | `examples/notepad` | a text editor: custom header bar, languages chosen from the name of the file, a language declared by the application, proposals from a callback, markers, the file dialogs of the system, files dropped on the window |
 | `examples/animations` | transitions played on demand, four springs in a custom widget, cards that pop in and out, an island, speed and "reduce motion" |
 | `examples/workspace` | panels that dock, a file browser that opens files in new panels, the three kinds of glass for everything or for one panel, saving and restoring the arrangement |
+| `examples/remember` | a window that comes back as it was left (`Remember="main"`): size and place, a splitter, a dock layout, a tab, the columns and sort of a table, the open nodes of a tree; a value of the application in the same file |
 | `examples/components` | tags declared with `<Widget>`, `<Repeat>`, `<ForEach>`, `<Include>`, and a piece of interface built from C as a document |
 | `examples/memory` | an allocator given by the application, the statistics of the library, the heap check |
 | `examples/studio` | a graph of nodes (widgets inside the nodes, links the application can refuse, nodes added from code), a timeline that plays, a color picker that colors the selected nodes; its XML is loaded again when saved |
@@ -1048,6 +1049,87 @@ original format. Invalid versioned layouts, duplicate panel names and
 unknown names are rejected without changing the current arrangement;
 legacy descriptions continue to ignore unknown names. Give panels unique
 names to persist their arrangement.
+
+### Remembering windows and layout
+
+`Remember="main"` on a `<Window>` (or `Rwindow_set_remember(window, "main")`)
+brings the window back at the next launch as the user left it, without a line
+of code to save or load anything: its size, its place and its monitor,
+maximized or not, and the named widgets inside it.
+
+```xml
+<Window Title="Notes" Width="1000" Height="640" Remember="main">
+    <Splitter Name="body">
+        <TreeView Name="files" Slot.Fill="1"/>
+        <DockArea Name="dock" Slot.Fill="3">...</DockArea>
+    </Splitter>
+</Window>
+```
+
+```c
+Rapp_set_id("com.example.notes");                    /* before Rinit: the folder of the file */
+Rid window = Rwindow_create_from_xml_file("notes.xml");
+Rstate_set_string("last_file", path);                /* values of the application, in the same file */
+const char* last = Rstate_get_string("last_file", NULL);
+```
+
+| Remembered | |
+|---|---|
+| the window | its size (logical units), its place and its monitor, maximized; its normal size too, for when it is restored. Minimized comes back as it was before |
+| `Splitter` | where its handles were dragged |
+| `DockArea` | how its panels were arranged (`Rdock_area_save_layout`) |
+| `TabView`, `Switcher` | the tab or the page shown (a tab is found again by its title) |
+| `Table` | the widths of the columns, the column sorted and its direction |
+| `TreeView` | the nodes that were open, the item selected (by the path of their texts) |
+| `Expander` | open or closed |
+| `ScrollBox` | its offset, only with `Remember="Always"` |
+
+Widgets are found again by the path of their names from the window
+(`body/dock/tabs`): an unnamed widget is not remembered, and a widget that is
+gone or was renamed keeps what it had in the file. `Remember="false"`
+(`Rwidget_set_remember(widget, R_REMEMBER_NEVER)`) leaves a widget and what it
+contains out. The state of the widgets is put back after the first layout of
+the window, before it is painted; content built later is put back with
+`Rwindow_restore_state`. A window made from XML is created hidden and shown
+once it is in place: nothing jumps from the default size. In C, create the
+window with `R_WINDOW_HIDDEN`, call `Rwindow_set_remember`, then `Rwindow_show`.
+
+**When it is saved.** 1 s after a change has settled (a release of the mouse,
+a key, a resize: `Rstate_set_save_delay`), when the window closes, at
+`Rshutdown`, or now with `Rwindow_save_state` / `Rstate_save`. The file is
+written beside itself and renamed over the old one: a crash never leaves it
+half written.
+
+**Where.** One file per application, `state.ini` in a folder named after
+`Rapp_set_id` (else `RInitDesc::app_name`): `%APPDATA%` on Windows,
+`~/Library/Application Support` on macOS (the sandbox of the application on
+iOS), `$XDG_STATE_HOME` or `~/.local/state` on Linux, the internal storage on
+Android, and `/persistent` in a browser once the application mounted it
+(`Rweb_mount_persistent`: kept in IndexedDB). `RAVEN_STATE_DIR` puts it
+elsewhere (tests); a run driven by the environment (`RAVEN_HEADLESS`,
+`RAVEN_SCRIPT`, `RAVEN_SNAP`...) remembers in memory only unless it is set,
+so that its pictures do not depend on the layout the user left, and do not
+change it. `Rstate_set_path` names the file, `Rstate_get_path` tells
+where it is and `Rstate_clear` forgets everything. It is a versioned INI file
+that can be read and deleted by hand; a damaged one is reported (an
+`R_ERROR_INVALID_FILE_FORMAT` warning), moved aside as `state.ini.damaged`
+and replaced; one written by a later version of Raven is reported and left
+alone.
+
+**Monitors.** A window whose monitor is gone, or that would be off the screen
+after a change of resolution, is put back on the work area of the monitor
+that shows most of it (the nearest one otherwise), made smaller when it does
+not fit, its title bar on the screen. Sizes are kept in logical units, so a
+window keeps its size between monitors of different scales. Wayland does not
+let an application place its windows: the size and the maximized state come
+back there, not the place. Phones, tablets and browsers have no window
+geometry; the state of the widgets still comes back.
+
+![examples/remember: the defaults, the layout changed by the user, and the next launch](docs/images/window_state.png)
+
+*`examples/remember`, driven headless: the first launch, the same launch after
+the splitter, the dock, the tree and the table were changed, and the next
+launch, as it was left.*
 
 ### Dialogs and files
 
@@ -2535,6 +2617,11 @@ What Raven does not do yet, by area. Contributions are welcome.
   need an application id and a COM activator). A click on a notification
   brings the window back everywhere but on Wayland, where Raven does not use
   xdg-activation yet (the token the notification server gives is not used).
+- Remembered windows (`Remember`): full screen is not a state of Raven
+  windows, so it is not remembered; on X11 the monitors are the whole screen
+  and its work area (Xinerama and RandR outputs are not read), and the
+  normal size of a window maximized by a window manager is the one Raven saw
+  last.
 - Wayland: placing windows (`Rwindow_set_position`, `Rwindow_center`), keeping
   one above the others (so picture in picture and splash screens too) and fading a whole window:
   the protocol does not let an application do it.
