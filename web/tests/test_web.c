@@ -251,7 +251,8 @@ static void test_with_browser(void) {
 	/* a page given as text: its script runs and talks to the application */
 	Rweb_view_load_html(view, g_page, NULL);
 	{
-		int ready = pump_ready(view, 60.0);
+		/* (the first start of the browser: slow on a cold runner, and slower with AddressSanitizer) */
+		int ready = pump_ready(view, 150.0);
 		CHECK(ready);
 		if (!ready) {
 			Rshutdown();
