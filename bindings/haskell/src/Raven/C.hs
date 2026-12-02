@@ -250,6 +250,21 @@ pattern R_WINDOW_SYSTEM_ANDROID = RWindowSystem 150
 pattern R_WINDOW_SYSTEM_UIKIT :: RWindowSystem
 pattern R_WINDOW_SYSTEM_UIKIT = RWindowSystem 151
 
+-- | Whether the state of a widget is remembered with the window it is in
+-- (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+newtype RRemember = RRemember CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not.
+pattern R_REMEMBER_DEFAULT :: RRemember
+pattern R_REMEMBER_DEFAULT = RRemember 3344
+-- | Remembered when it has a name, a ScrollBox (its scroll offset) too.
+pattern R_REMEMBER_ALWAYS :: RRemember
+pattern R_REMEMBER_ALWAYS = RRemember 3345
+-- | Neither the widget nor what it contains is remembered.
+pattern R_REMEMBER_NEVER :: RRemember
+pattern R_REMEMBER_NEVER = RRemember 3346
+
 -- | What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
 newtype RTextInputType = RTextInputType CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -1680,6 +1695,17 @@ pattern R_TABLE_COLUMN_CHECK = RTableColumnKind 3025
 pattern R_TABLE_COLUMN_PROGRESS :: RTableColumnKind
 pattern R_TABLE_COLUMN_PROGRESS = RTableColumnKind 3026
 
+-- | What a DatePicker chooses (SelectionMode="Single|Range" in XML).
+newtype RDateSelectionMode = RDateSelectionMode CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | One date (the default): Rdate_picker_get_date.
+pattern R_DATE_SELECTION_SINGLE :: RDateSelectionMode
+pattern R_DATE_SELECTION_SINGLE = RDateSelectionMode 3328
+-- | A first and a last day: Rdate_picker_get_selection.
+pattern R_DATE_SELECTION_RANGE :: RDateSelectionMode
+pattern R_DATE_SELECTION_RANGE = RDateSelectionMode 3329
+
 -- | Shorthands of Rtext_editor_set_language for two languages.
 newtype RSyntax = RSyntax CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -2894,6 +2920,15 @@ type RDateChangedCallback = FunPtr (Rid -> CInt -> CInt -> CInt -> Ptr () -> IO 
 -- | Makes a 'RDateChangedCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
 -- no longer calls it.
 foreign import ccall "wrapper" mkRDateChangedCallback :: (Rid -> CInt -> CInt -> CInt -> Ptr () -> IO ()) -> IO RDateChangedCallback
+
+-- | Called once per range the user chooses (in the calendar or with a
+-- preset), not on the first click. The changed callback is called then too,
+-- with the first day, and the action of the widget is fired.
+type RDateSelectionCallback = FunPtr (Rid -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> Ptr () -> IO ())
+
+-- | Makes a 'RDateSelectionCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRDateSelectionCallback :: (Rid -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> Ptr () -> IO ()) -> IO RDateSelectionCallback
 
 -- | Called when the user changes the time. This also fires the action of the widget.
 type RTimeChangedCallback = FunPtr (Rid -> CInt -> CInt -> CInt -> Ptr () -> IO ())
@@ -5701,6 +5736,78 @@ foreign import ccall safe "Rwindow_register_shortcut" rwindow_register_shortcut 
 
 foreign import ccall safe "Rwindow_unregister_shortcut" rwindow_unregister_shortcut :: Rid -> RKey -> Word32 -> IO ()
 
+-- | The name of the application, as a reverse domain name
+-- ("com.example.notes"): the folder of its remembered state. May be
+-- called before Rinit. Without it, RInitDesc::app_name is used, else
+-- "raven". Characters other than letters, digits, '.', '-' and '_'
+-- become '_'.
+foreign import ccall safe "Rapp_set_id" rapp_set_id :: CString -> IO ()
+
+-- | Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+foreign import ccall safe "Rapp_get_id" rapp_get_id :: IO CString
+
+-- | Remembers the window under `key` (several windows take
+-- different keys): what was saved under that key is put back now, the
+-- size and place at once and the state of the widgets at the next
+-- layout, then the window is saved as it changes. NULL stops remembering
+-- it (what was saved stays). To see no jump from the default size,
+-- create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+-- (XML does that for Remember="key").
+foreign import ccall safe "Rwindow_set_remember" rwindow_set_remember :: Rid -> CString -> IO ()
+
+-- | Returns: The key given to Rwindow_set_remember, or NULL.
+foreign import ccall safe "Rwindow_get_remember" rwindow_get_remember :: Rid -> IO CString
+
+-- | Saves the window and its widgets now and writes the file.
+-- Returns: R_FALSE when the window is not remembered or the file cannot be written.
+foreign import ccall safe "Rwindow_save_state" rwindow_save_state :: Rid -> IO CInt
+
+-- | Puts back what was saved for the window now (its widgets
+-- included): after the application has built content that was not there
+-- at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it.
+foreign import ccall safe "Rwindow_restore_state" rwindow_restore_state :: Rid -> IO CInt
+
+-- | Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT.
+foreign import ccall safe "Rwidget_set_remember" rwidget_set_remember :: Rid -> RRemember -> IO ()
+
+foreign import ccall safe "Rwidget_get_remember" rwidget_get_remember :: Rid -> IO RRemember
+
+-- | Keeps a value of the application in the same file (the last
+-- file opened, a choice of the user): it is there at the next launch.
+-- NULL removes it. Written with the rest (Rstate_save to write now).
+foreign import ccall safe "Rstate_set_string" rstate_set_string :: CString -> CString -> IO ()
+
+-- | Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+foreign import ccall safe "Rstate_get_string" rstate_get_string :: CString -> CString -> IO CString
+
+-- | Forgets everything remembered (windows, widgets and values); the
+-- file is emptied at the next save. A window still remembered is saved
+-- again when it changes or closes: Rwindow_set_remember(window, NULL)
+-- first for a next launch that starts from the defaults.
+foreign import ccall safe "Rstate_clear" rstate_clear :: IO ()
+
+-- | Writes what changed now. Returns: R_FALSE when the file cannot be written.
+foreign import ccall safe "Rstate_save" rstate_save :: IO CInt
+
+-- | The file of the remembered state. NULL (the default): state.ini
+-- in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+-- variable is set, else in
+--   Windows   %APPDATA%
+--   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+--   Linux     $XDG_STATE_HOME, else ~/.local/state
+--   Android   the internal storage of the application
+--   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+-- A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+-- file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+-- memory only, and Rstate_get_path gives "".
+foreign import ccall safe "Rstate_set_path" rstate_set_path :: CString -> IO ()
+
+-- | Returns: The file of the remembered state (it may not exist yet).
+foreign import ccall safe "Rstate_get_path" rstate_get_path :: IO CString
+
+-- | Seconds a change has to settle before it is written. Default: 1.
+foreign import ccall safe "Rstate_set_save_delay" rstate_set_save_delay :: CDouble -> IO ()
+
 -- | The settings every window follows, unless it has its own.
 foreign import ccall safe "Rtouch_get_settings" rtouch_get_settings :: Ptr RTouchSettings -> IO ()
 
@@ -7305,6 +7412,56 @@ foreign import ccall safe "Rdate_picker_set_instant" rdate_picker_set_instant ::
 
 -- | The first instant of the date in the zone: its midnight (or, where the clocks skip midnight, the time they go to).
 foreign import ccall safe "Rdate_picker_get_instant" rdate_picker_get_instant :: Rid -> IO CDouble
+
+-- | One date (default) or a range of two. In the range mode the field
+-- shows "first – last" in the Format of the picker (the placeholder while
+-- there is no range) and the calendar shows two months unless
+-- Rdate_picker_set_month_count says another number.
+foreign import ccall safe "Rdate_picker_set_selection_mode" rdate_picker_set_selection_mode :: Rid -> RDateSelectionMode -> IO ()
+
+foreign import ccall safe "Rdate_picker_get_selection_mode" rdate_picker_get_selection_mode :: Rid -> IO RDateSelectionMode
+
+-- | Sets the range (no callback is called): the ends are swapped if the
+-- first is the later, and kept inside the bounds of Rdate_picker_set_range.
+-- The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML.
+foreign import ccall safe "Rdate_picker_set_selection" rdate_picker_set_selection :: Rid -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> IO ()
+
+-- | The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL.
+foreign import ccall safe "Rdate_picker_get_selection" rdate_picker_get_selection :: Rid -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> Ptr CInt -> IO CInt
+
+-- | No range any more: the field shows its placeholder.
+foreign import ccall safe "Rdate_picker_clear_selection" rdate_picker_clear_selection :: Rid -> IO ()
+
+-- | The range as instants of the time zone of the picker: the first
+-- instant of the first day, and the first instant of the day after the
+-- last one (an end excluded, so that the range holds its last day whole).
+-- R_FALSE (and zeros) when there is no range.
+foreign import ccall safe "Rdate_picker_get_selection_instants" rdate_picker_get_selection_instants :: Rid -> Ptr CDouble -> Ptr CDouble -> IO CInt
+
+foreign import ccall safe "Rdate_picker_set_selection_callback" rdate_picker_set_selection_callback :: Rid -> RDateSelectionCallback -> Ptr () -> IO ()
+
+-- | The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML.
+foreign import ccall safe "Rdate_picker_set_month_count" rdate_picker_set_month_count :: Rid -> CInt -> IO ()
+
+-- | The months the calendar shows (the default resolved).
+foreign import ccall safe "Rdate_picker_get_month_count" rdate_picker_get_month_count :: Rid -> IO CInt
+
+-- | The fewest and the most days a range chosen by the user can have,
+-- both ends counted (2 days = 1 night); 0: no limit. The days that would
+-- break them cannot be clicked as the second end. MinDays, MaxDays in XML.
+foreign import ccall safe "Rdate_picker_set_selection_limits" rdate_picker_set_selection_limits :: Rid -> CInt -> CInt -> IO ()
+
+-- | Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder).
+foreign import ccall safe "Rdate_picker_set_placeholder" rdate_picker_set_placeholder :: Rid -> CString -> IO ()
+
+-- | Adds a preset to the column at the left of the calendar: a click
+-- chooses its range at once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth"
+-- in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...).
+foreign import ccall safe "Rdate_picker_add_preset" rdate_picker_add_preset :: Rid -> CString -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> IO ()
+
+foreign import ccall safe "Rdate_picker_clear_presets" rdate_picker_clear_presets :: Rid -> IO ()
+
+foreign import ccall safe "Rdate_picker_get_preset_count" rdate_picker_get_preset_count :: Rid -> IO CInt
 
 foreign import ccall safe "Rtime_picker_set_time" rtime_picker_set_time :: Rid -> CInt -> CInt -> CInt -> IO ()
 

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Raven example - remember
+
+  Remember="main" on the window: it comes back at the next launch as it was
+  left, without a line of code to save or load anything:
+
+    the window    its size, its place and its monitor, maximized or not
+    Splitter      where its handles were dragged ("body")
+    DockArea      how the panels were arranged ("dock")
+    TabView       the tab that was open ("tabs")
+    Table         the widths of the columns and the sort ("tasks")
+    TreeView      the nodes that were open, the one selected ("projects")
+
+  Widgets are found again by the path of their names (body/dock/tabs/tasks):
+  unnamed ones are not remembered. Remember="false" on a widget leaves it
+  and what it contains out (the "scratch" splitter below).
+-->
+<Window Title="Remember" Width="1040" Height="660" Remember="main">
+	<VBox>
+		<HBox Spacing="10" Slot.Padding="12,10,12,6">
+			<Label Name="status" Slot.Fill="1" Slot.VAlign="Center" Text="First launch: change the layout, quit, and run it again."/>
+			<Button Text="Forget the layout" Style="Flat" OnClicked="state.forget"
+				Tooltip="The next launch starts from the defaults"/>
+		</HBox>
+		<Splitter Name="body" Slot.Fill="1">
+			<TreeView Name="projects" Slot.Fill="1">
+				<Item Text="Raven" Expanded="true" Icon="raven:folder">
+					<Item Text="docs" Icon="raven:folder">
+						<Item Text="XML.md" Icon="raven:file"/>
+						<Item Text="THEMES.md" Icon="raven:file"/>
+					</Item>
+					<Item Text="examples" Icon="raven:folder">
+						<Item Text="remember" Icon="raven:folder">
+							<Item Text="main.c" Icon="raven:file"/>
+							<Item Text="remember.xml" Icon="raven:file"/>
+						</Item>
+						<Item Text="workspace" Icon="raven:folder"/>
+					</Item>
+					<Item Text="src" Icon="raven:folder">
+						<Item Text="core" Icon="raven:folder"/>
+						<Item Text="widget" Icon="raven:folder"/>
+					</Item>
+				</Item>
+			</TreeView>
+			<DockArea Name="dock" Slot.Fill="3">
+				<TabView Name="tabs" Slot.Title="Project" Slot.Closable="false">
+					<Table Name="tasks" Slot.Title="Tasks" Striped="true">
+						<Column Header="Task" Width="220" Sortable="true"/>
+						<Column Header="Owner" Width="110" Sortable="true"/>
+						<Column Header="Days" Width="70" Sortable="true" Align="Right"/>
+						<Column Header="Done" Width="90" Kind="Progress"/>
+						<Row>Window geometry|Ada|3|1</Row>
+						<Row>Monitors and DPI|Grace|2|0.8</Row>
+						<Row>Splitters and docks|Linus|2|0.6</Row>
+						<Row>Tables and trees|Barbara|1|0.4</Row>
+						<Row>Damaged files|Ken|1|1</Row>
+						<Row>Documentation|Margaret|2|0.2</Row>
+					</Table>
+					<VBox Slot.Title="Overview" Spacing="8" Slot.Padding="16">
+						<Label Text="Everything here comes back at the next launch." TextSize="16"/>
+						<Label Wrap="true" Opacity="0.7" Text="Drag the handle between the tree and the panels, move the panels by their tabs, open another tab, sort the table or widen its columns, open folders in the tree, move and resize the window. Then quit and start again."/>
+					</VBox>
+					<VBox Slot.Title="Notes" Slot.Padding="16">
+						<Label Wrap="true" Opacity="0.7" Text="The state is in one small text file per application (Rstate_get_path)."/>
+					</VBox>
+				</TabView>
+				<ListView Name="log" Slot.Title="Log" Slot.Dock="Bottom" Slot.DockSize="0.28"/>
+				<VBox Name="inspector" Slot.Title="Inspector" Slot.Dock="Right" Slot.DockSize="0.3" Spacing="8" Slot.Padding="12">
+					<Label Text="Inspector" TextSize="15"/>
+					<Label Name="path" Wrap="true" Opacity="0.6"/>
+					<Splitter Name="scratch" Remember="false" Orientation="Vertical" Slot.Fill="1">
+						<Label Slot.Fill="1" Opacity="0.5" Wrap="true" Text="This splitter has Remember=&quot;false&quot;: it starts in the middle each time."/>
+						<Label Slot.Fill="1" Opacity="0.5" Text="(not remembered)"/>
+					</Splitter>
+				</VBox>
+			</DockArea>
+		</Splitter>
+	</VBox>
+</Window>

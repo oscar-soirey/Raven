@@ -404,6 +404,13 @@ int rvn_widget_set_base_attribute(rvn_widget_t* widget, const char* name, const 
 
 	if (RVN_ATTR("Name") || RVN_ATTR("Id")) {
 		rvn_str_set(&widget->name, value);
+	} else if (RVN_ATTR("Remember")) {
+		/* remembered with its window (Rwidget_set_remember): true/Always, false/Never, Default */
+		if (rvn_stricmp(value, "Default") == 0) widget->remember = 0;
+		else if (rvn_stricmp(value, "Always") == 0) widget->remember = 1;
+		else if (rvn_stricmp(value, "Never") == 0) widget->remember = 2;
+		else if (rvn_parse_bool(value, &flag)) widget->remember = flag ? 1 : 2;
+		else return R_FALSE;
 	} else if (RVN_ATTR("Visibility")) {
 		RVisibility visibility;
 		if (rvn_stricmp(value, "Visible") == 0) visibility = R_VISIBLE;
