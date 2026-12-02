@@ -1328,6 +1328,10 @@ void rvn_window_update(rvn_window_t* window) {
 	if (g_rvn.platform->window_set_menu_bar) rvn_menu_bar_sync(window);
 	if (window->needs_layout) rvn_window_layout(window);
 	if (window->dead) return;
+	/* the state of the widgets of a remembered window, put back after its first layout (the sizes of the
+	 * content are known: scroll offsets) and laid out again before it is painted */
+	if (window->memory && rvn_window_memory_update(window) && !window->dead && window->needs_layout) rvn_window_layout(window);
+	if (window->dead) return;
 	/* (the compositor did not ask for a frame yet: it is painted when it does, with all that changed meanwhile) */
 	if (window->needs_paint && rvn_window_frame_wait(window) <= 0.0) rvn_window_paint(window, NULL);
 	if (window->dead) return;
@@ -2091,12 +2095,15 @@ static void rvn_window_mouse_button(rvn_window_t* window, RMouseButton button, i
 	rvn_window_mouse_button_send(window, button, pressed);
 	/* released without leaving the window: the drag out of it never started */
 	if (!pressed && !window->dead) rvn_drag_out_stay(window);
+	/* (a splitter dragged, a tab chosen: saved once it settles) */
+	if (!pressed && !window->dead) rvn_window_memory_touch(window);
 }
 
 static void rvn_window_mouse_wheel(rvn_window_t* window, float wheel_x, float wheel_y, int precise) {
 	REvent event;
 	rvn_widget_t* target = window->capture ? window->capture : rvn_window_hit(window, window->mouse_x, window->mouse_y, NULL);
 	rvn_window_tooltip_hide(window);
+	rvn_window_memory_touch(window);
 	event = rvn_window_event(window, R_EVENT_MOUSE_WHEEL);
 	event.wheel_x = wheel_x;
 	event.wheel_y = wheel_y;
@@ -2109,6 +2116,7 @@ static void rvn_window_mouse_wheel(rvn_window_t* window, float wheel_x, float wh
 static void rvn_window_key(rvn_window_t* window, RKey key, int pressed, uint32_t modifiers, int repeat) {
 	REvent event;
 	uint32_t i;
+	if (!pressed) rvn_window_memory_touch(window);
 
 	window->modifiers = modifiers;
 	if ((int)key > 0 && (int)key < R_KEY_COUNT) window->keys[key] = pressed ? 1 : 0;
@@ -2196,6 +2204,7 @@ static void rvn_window_resized(rvn_window_t* window, int width_px, int height_px
 	window->needs_paint = R_TRUE;
 	/* turned with the on-screen keyboard up: the field typed in stays above it (on a desktop, resizing scrolls nothing) */
 	if (window->keyboard_height > 0.0f && rvn_window_focus_takes_text(window)) rvn_window_reveal_focus(window);
+	rvn_window_memory_resized(window);
 	if (window->resize_callback) {
 		size = rvn_window_size(window);
 		window->resize_callback(window->id, (int)(size.x + 0.5f), (int)(size.y + 0.5f), window->resize_user);
@@ -2425,7 +2434,9 @@ void rvn_window_on_platform_event(const rvn_pevent_t* pevent) {
 			break;
 		case RVN_PEVENT_STATE:
 			if (window->state != pevent->state) {
+				rvn_pwindow_state_t previous = window->state;
 				window->state = pevent->state;
+				rvn_window_memory_state(window, previous, window->state);
 				window->edge = RVN_PREGION_CLIENT;
 				window->needs_layout = R_TRUE;
 				window->needs_paint = R_TRUE;
@@ -2548,6 +2559,7 @@ static void rvn_window_free(rvn_window_t* window) {
 	rvn_free(window->drag_label);
 	rvn_touch_window_free(window);
 	rvn_text_touch_window_free(window);
+	rvn_window_memory_free(window);
 	rvn_free(window);
 }
 
@@ -2563,6 +2575,11 @@ void rvn_window_destroy(rvn_window_t* window) {
 		return;
 	}
 	if (window->notch_overlay) rvn_window_notch_leave(window);
+	/* remembered as it is now, before anything goes */
+	if (window->memory) {
+		rvn_window_memory_closing(window);
+		if (window->dead) return;
+	}
 	rvn_window_close_all_popups(window);
 	if (window->dead) return;
 	/* the windows it owns go first (the window system would take them with it) */
