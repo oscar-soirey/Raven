@@ -342,6 +342,23 @@ typedef struct rvn_notification_t {
 	int action_count;
 } rvn_notification_t;
 
+/**
+ * A monitor, for rvn_platform_t::monitors. Rectangles are in the coordinates
+ * window_set_position and window_get_position use (pixels of the virtual
+ * screen on Windows and X11, points with the origin at the top left of the
+ * primary screen on macOS).
+ */
+typedef struct rvn_pmonitor_t {
+	/** The whole monitor. */
+	int x, y, width, height;
+	/** The part of it windows are given: without the taskbar, the Dock, the menu bar, the panels. */
+	int work_x, work_y, work_width, work_height;
+	/** Pixels per logical unit of a window on this monitor (before the UI scale of Raven). */
+	float scale;
+	/** Units of the positions per logical unit of a window on it: the scale where positions are pixels, 1 where they are points. */
+	float unit;
+} rvn_pmonitor_t;
+
 typedef struct rvn_platform_t {
 	const char* name;
 	RWindowSystem system;
@@ -364,6 +381,7 @@ typedef struct rvn_platform_t {
 	void  (*window_show)(rvn_pwindow_t* window, int visible);
 	/** Optional (may be NULL): in front, with the keyboard, the application activated. */
 	void  (*window_focus)(rvn_pwindow_t* window);
+	/** On a window never shown yet, maximized and normal are kept for its first show: the window is not shown by it. */
 	void  (*window_set_state)(rvn_pwindow_t* window, rvn_pwindow_state_t state);
 	rvn_pwindow_state_t (*window_get_state)(rvn_pwindow_t* window);
 	/**
@@ -453,6 +471,27 @@ typedef struct rvn_platform_t {
 	/** Where the icon is, as window positions are given; R_FALSE (or NULL) when unknown. */
 	int   (*tray_get_rect)(rvn_ptray_t* tray, int* x, int* y, int* width, int* height);
 	void  (*window_center)(rvn_pwindow_t* window);
+
+	/* ---- remembering where windows were (widget/window_state.c; all optional, may be NULL) ---- */
+
+	/** Fills up to `max` monitors, the primary one first. Returns how many there are (0: unknown). */
+	int   (*monitors)(rvn_pmonitor_t* monitors, int max);
+	/**
+	 * Where the window goes back to when it is no longer maximized: the
+	 * position of its client area (as window_get_position gives it) and its
+	 * size in pixels. R_FALSE when the platform does not know (the core then
+	 * keeps track of it itself).
+	 */
+	int   (*window_get_normal_rect)(rvn_pwindow_t* window, int* x, int* y, int* width, int* height);
+	/**
+	 * The title bar and the borders around the rectangle given by the position
+	 * and the client size, in units of the positions: top, right, bottom,
+	 * left. They are kept inside the work area of a monitor when a window is
+	 * put back where it was.
+	 */
+	void  (*window_get_frame)(rvn_pwindow_t* window, int frame[4]);
+	/** The folder where the application keeps its files (Android: the internal storage), rvn_alloc'ed, or NULL for the usual one of the OS. */
+	char* (*app_data_dir)(void);
 	/** Optional (may be NULL). Icon from RGBA8 pixels; NULL rgba restores the default. */
 	void  (*window_set_icon)(rvn_pwindow_t* window, const uint8_t* rgba, int width, int height);
 	void  (*window_set_cursor)(rvn_pwindow_t* window, RCursor cursor);

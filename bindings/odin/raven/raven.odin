@@ -178,6 +178,16 @@ R_WINDOW_SYSTEM_EMSCRIPTEN :: 0x0095
 R_WINDOW_SYSTEM_ANDROID :: 0x0096
 R_WINDOW_SYSTEM_UIKIT :: 0x0097
 
+// Whether the state of a widget is remembered with the window it is in
+// (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+RRemember :: i32
+// Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not.
+R_REMEMBER_DEFAULT :: 0x0D10
+// Remembered when it has a name, a ScrollBox (its scroll offset) too.
+R_REMEMBER_ALWAYS :: 0x0D11
+// Neither the widget nor what it contains is remembered.
+R_REMEMBER_NEVER :: 0x0D12
+
 // What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
 RTextInputType :: i32
 R_TEXT_INPUT_TYPE_TEXT :: 0x0B60
@@ -1036,6 +1046,13 @@ R_TABLE_COLUMN_CHECK :: 0x0BD1
 // A progress bar, from a number 0..1 or a percentage ("45%"); an empty cell shows nothing.
 R_TABLE_COLUMN_PROGRESS :: 0x0BD2
 
+// What a DatePicker chooses (SelectionMode="Single|Range" in XML).
+RDateSelectionMode :: i32
+// One date (the default): Rdate_picker_get_date.
+R_DATE_SELECTION_SINGLE :: 0x0D00
+// A first and a last day: Rdate_picker_get_selection.
+R_DATE_SELECTION_RANGE :: 0x0D01
+
 // Shorthands of Rtext_editor_set_language for two languages.
 RSyntax :: i32
 R_SYNTAX_NONE :: 0x0340
@@ -1669,6 +1686,10 @@ RTableSortCallback :: #type proc "c" (table: Rid, column: i32, descending: i32, 
 RTableCellEditedCallback :: #type proc "c" (table: Rid, row: i32, column: i32, text: cstring, user_data: rawptr) -> i32
 // Called when the user chooses a date. This also fires the action of the widget.
 RDateChangedCallback :: #type proc "c" (date_picker: Rid, year: i32, month: i32, day: i32, user_data: rawptr)
+// Called once per range the user chooses (in the calendar or with a
+// preset), not on the first click. The changed callback is called then too,
+// with the first day, and the action of the widget is fired.
+RDateSelectionCallback :: #type proc "c" (date_picker: Rid, start_year: i32, start_month: i32, start_day: i32, end_year: i32, end_month: i32, end_day: i32, user_data: rawptr)
 // Called when the user changes the time. This also fires the action of the widget.
 RTimeChangedCallback :: #type proc "c" (time_picker: Rid, hour: i32, minute: i32, second: i32, user_data: rawptr)
 // Called by the button of a message, which then hides. This also fires the action of the widget.
@@ -3079,6 +3100,63 @@ foreign lib {
 	Rdrag_external_is_active :: proc() -> i32 ---
 	Rwindow_register_shortcut :: proc(window: Rid, key: RKey, modifiers: u32, action: cstring) ---
 	Rwindow_unregister_shortcut :: proc(window: Rid, key: RKey, modifiers: u32) ---
+	// The name of the application, as a reverse domain name
+	// ("com.example.notes"): the folder of its remembered state. May be
+	// called before Rinit. Without it, RInitDesc::app_name is used, else
+	// "raven". Characters other than letters, digits, '.', '-' and '_'
+	// become '_'.
+	Rapp_set_id :: proc(id: cstring) ---
+	// Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+	Rapp_get_id :: proc() -> cstring ---
+	// Remembers the window under `key` (several windows take
+	// different keys): what was saved under that key is put back now, the
+	// size and place at once and the state of the widgets at the next
+	// layout, then the window is saved as it changes. NULL stops remembering
+	// it (what was saved stays). To see no jump from the default size,
+	// create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+	// (XML does that for Remember="key").
+	Rwindow_set_remember :: proc(window: Rid, key: cstring) ---
+	// Returns: The key given to Rwindow_set_remember, or NULL.
+	Rwindow_get_remember :: proc(window: Rid) -> cstring ---
+	// Saves the window and its widgets now and writes the file.
+	// Returns: R_FALSE when the window is not remembered or the file cannot be written.
+	Rwindow_save_state :: proc(window: Rid) -> i32 ---
+	// Puts back what was saved for the window now (its widgets
+	// included): after the application has built content that was not there
+	// at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it.
+	Rwindow_restore_state :: proc(window: Rid) -> i32 ---
+	// Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT.
+	Rwidget_set_remember :: proc(widget: Rid, mode: RRemember) ---
+	Rwidget_get_remember :: proc(widget: Rid) -> RRemember ---
+	// Keeps a value of the application in the same file (the last
+	// file opened, a choice of the user): it is there at the next launch.
+	// NULL removes it. Written with the rest (Rstate_save to write now).
+	Rstate_set_string :: proc(key: cstring, value: cstring) ---
+	// Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+	Rstate_get_string :: proc(key: cstring, fallback: cstring) -> cstring ---
+	// Forgets everything remembered (windows, widgets and values); the
+	// file is emptied at the next save. A window still remembered is saved
+	// again when it changes or closes: Rwindow_set_remember(window, NULL)
+	// first for a next launch that starts from the defaults.
+	Rstate_clear :: proc() ---
+	// Writes what changed now. Returns: R_FALSE when the file cannot be written.
+	Rstate_save :: proc() -> i32 ---
+	// The file of the remembered state. NULL (the default): state.ini
+	// in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+	// variable is set, else in
+	//   Windows   %APPDATA%
+	//   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+	//   Linux     $XDG_STATE_HOME, else ~/.local/state
+	//   Android   the internal storage of the application
+	//   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+	// A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+	// file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+	// memory only, and Rstate_get_path gives "".
+	Rstate_set_path :: proc(path: cstring) ---
+	// Returns: The file of the remembered state (it may not exist yet).
+	Rstate_get_path :: proc() -> cstring ---
+	// Seconds a change has to settle before it is written. Default: 1.
+	Rstate_set_save_delay :: proc(seconds: f64) ---
 	// The settings every window follows, unless it has its own.
 	Rtouch_get_settings :: proc(settings: ^RTouchSettings) ---
 	// Changes them; NULL puts back the defaults.
@@ -4185,6 +4263,42 @@ foreign lib {
 	Rdate_picker_set_instant :: proc(date_picker: Rid, utc: f64) ---
 	// The first instant of the date in the zone: its midnight (or, where the clocks skip midnight, the time they go to).
 	Rdate_picker_get_instant :: proc(date_picker: Rid) -> f64 ---
+	// One date (default) or a range of two. In the range mode the field
+	// shows "first – last" in the Format of the picker (the placeholder while
+	// there is no range) and the calendar shows two months unless
+	// Rdate_picker_set_month_count says another number.
+	Rdate_picker_set_selection_mode :: proc(date_picker: Rid, mode: RDateSelectionMode) ---
+	Rdate_picker_get_selection_mode :: proc(date_picker: Rid) -> RDateSelectionMode ---
+	// Sets the range (no callback is called): the ends are swapped if the
+	// first is the later, and kept inside the bounds of Rdate_picker_set_range.
+	// The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML.
+	Rdate_picker_set_selection :: proc(date_picker: Rid, start_year: i32, start_month: i32, start_day: i32, end_year: i32, end_month: i32, end_day: i32) ---
+	// The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL.
+	Rdate_picker_get_selection :: proc(date_picker: Rid, start_year: ^i32, start_month: ^i32, start_day: ^i32, end_year: ^i32, end_month: ^i32, end_day: ^i32) -> i32 ---
+	// No range any more: the field shows its placeholder.
+	Rdate_picker_clear_selection :: proc(date_picker: Rid) ---
+	// The range as instants of the time zone of the picker: the first
+	// instant of the first day, and the first instant of the day after the
+	// last one (an end excluded, so that the range holds its last day whole).
+	// R_FALSE (and zeros) when there is no range.
+	Rdate_picker_get_selection_instants :: proc(date_picker: Rid, start_utc: ^f64, end_utc: ^f64) -> i32 ---
+	Rdate_picker_set_selection_callback :: proc(date_picker: Rid, callback: RDateSelectionCallback, user_data: rawptr) ---
+	// The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML.
+	Rdate_picker_set_month_count :: proc(date_picker: Rid, months: i32) ---
+	// The months the calendar shows (the default resolved).
+	Rdate_picker_get_month_count :: proc(date_picker: Rid) -> i32 ---
+	// The fewest and the most days a range chosen by the user can have,
+	// both ends counted (2 days = 1 night); 0: no limit. The days that would
+	// break them cannot be clicked as the second end. MinDays, MaxDays in XML.
+	Rdate_picker_set_selection_limits :: proc(date_picker: Rid, min_days: i32, max_days: i32) ---
+	// Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder).
+	Rdate_picker_set_placeholder :: proc(date_picker: Rid, text: cstring) ---
+	// Adds a preset to the column at the left of the calendar: a click
+	// chooses its range at once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth"
+	// in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...).
+	Rdate_picker_add_preset :: proc(date_picker: Rid, label: cstring, start_year: i32, start_month: i32, start_day: i32, end_year: i32, end_month: i32, end_day: i32) ---
+	Rdate_picker_clear_presets :: proc(date_picker: Rid) ---
+	Rdate_picker_get_preset_count :: proc(date_picker: Rid) -> i32 ---
 	Rtime_picker_set_time :: proc(time_picker: Rid, hour: i32, minute: i32, second: i32) ---
 	Rtime_picker_get_time :: proc(time_picker: Rid, hour: ^i32, minute: ^i32, second: ^i32) ---
 	Rtime_picker_set_seconds_visible :: proc(time_picker: Rid, visible: i32) ---
