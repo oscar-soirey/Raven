@@ -281,6 +281,8 @@ void Rshutdown(void) {
 	/* (the inspectors first: they are windows that follow other windows) */
 	rvn_inspector_shutdown();
 	rvn_windows_destroy_all();
+	/* what the windows remembered is written (they saved themselves as they closed) */
+	rvn_window_state_shutdown();
 	/* then the widgets the application created but never attached */
 	for (i = 0; i < g_rvn.widgets.used; i++) {
 		rvn_widget_t* widget = (rvn_widget_t*)rvn_pool_at(&g_rvn.widgets, i);

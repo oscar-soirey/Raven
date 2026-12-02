@@ -61,6 +61,7 @@ static const rvn_schema_attribute_t g_widget[] = {
 	T("AccessibleDescription", "A longer explanation, read after the name."),
 	C("AccessibleRole", "Auto|None|Group|Text|Heading|Link|Button|ToggleButton|CheckBox|RadioButton|Slider|ProgressBar|SpinButton|TextField|Document|ComboBox|List|ListItem|Tree|TreeItem|Table|MenuBar|Menu|MenuItem|TabList|Tab|TabPanel|Toolbar|StatusBar|Dialog|Alert|Image|Canvas|Separator|ScrollBar|Pane", "What the widget is for a screen reader."),
 	B("AccessibleHidden", "Hidden from screen readers, with what it contains (decoration)."),
+	C("Remember", "Default|Always|Never|true|false", "Whether the state of the widget (a named Splitter, TabView, Table, TreeView, DockArea...) comes back at the next launch with its remembered window; Never (false) leaves it and what it contains out, Always (true) also keeps the offset of a ScrollBox."),
 };
 
 /* ---- the place of a widget in its parent ---- */
@@ -156,6 +157,7 @@ static const rvn_schema_attribute_t g_window[] = {
 	B("Transparent", "The window can be seen through where nothing is drawn (needs a compositing window system)."),
 	C("Backdrop", "None|Transparent|Blur|Acrylic|Mica", "What the system shows behind a window that is seen through: the desktop as it is, blurred, or a material of Windows 11."),
 	C("Theme", "Default|Dark|Light|GlassDark|GlassLight|HighContrastDark|HighContrastLight", "Theme of this window only (its content, island, menus and background): a name, or a theme file; the other windows keep the one of the application. Default: the one of the application."),
+	T("Remember", "A key: the window comes back at the next launch with the size, place and maximized state the user left it in, and its named widgets as they were (Rwindow_set_remember)."),
 };
 
 static const rvn_schema_attribute_t g_box[] = { N("Spacing", "Space between the children.") };
@@ -309,7 +311,14 @@ static const rvn_schema_attribute_t g_date_picker[] = {
 	C("FirstDayOfWeek", "Sunday|Monday|Saturday", "The day the weeks of the calendar start with (or 0 to 6)."),
 	T("Format", "How the date is written: YYYY, MM, M, DD, D, MMMM, MMM, dddd, ddd; default YYYY-MM-DD."),
 	T("TimeZone", "The time zone of the date for Rdate_picker_get_instant: \"Europe/Paris\"; empty: the zone of the system."),
-	A("OnChanged", "Action fired when the user chooses a date."),
+	C("SelectionMode", "Single|Range", "One date (default) or a range of two: a first and a last day."),
+	T("Selection", "The range, \"YYYY-MM-DD/YYYY-MM-DD\" (first and last day included); empty: none."),
+	N("Months", "The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date."),
+	N("MinDays", "The fewest days of a range the user chooses, both ends counted; 0: no limit."),
+	N("MaxDays", "The most days of a range the user chooses, both ends counted; 0: no limit."),
+	T("Placeholder", "Shown, dimmed, while a range picker has no range."),
+	L("Presets", "Presets of a range in a column of the calendar: Today, Yesterday, Last7Days, Last30Days, ThisMonth, LastMonth."),
+	A("OnChanged", "Action fired when the user chooses a date, or a whole range."),
 };
 static const rvn_schema_attribute_t g_time_picker[] = {
 	T("Time", "The time, \"HH:MM\" or \"HH:MM:SS\"."),

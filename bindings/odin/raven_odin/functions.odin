@@ -14,8 +14,8 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1181 of the 1633 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 420 are raw only: call them through the package `raven`, imported as `raw`.
+// 1209 of the 1662 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 421 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
 //   a handle that is not known (189):
@@ -68,7 +68,7 @@
 //     Rtest_click_at Rtest_hover_at Rtest_drag_to Rtest_key Rtest_type_text Rtest_expect_golden
 //     Rtest_dump_tree Rtest_save_tree Rtest_save_png
 //
-//   a callback (113):
+//   a callback (114):
 //     Rset_app_event_callback Rtask_post Rtask_run_async Rparallel_for Raction_set_default_handler
 //     Raction_bind_with_parameters Rset_device_reset_callback Rwindow_set_keyboard_callback
 //     Rwindow_set_back_callback Rwindow_set_close_callback Rwindow_set_resize_callback
@@ -87,26 +87,27 @@
 //     Rtile_view_set_selection_changed_callback Rtile_view_set_activated_callback
 //     Rtile_view_set_context_callback Rtable_set_virtual_rows Rtable_set_cell_color_callback
 //     Rtable_set_selection_changed_callback Rtable_set_activated_callback Rtable_set_sort_callback
-//     Rtable_set_cell_edited_callback Rdate_picker_set_changed_callback Rtime_picker_set_changed_callback
-//     Rtoast_set_action_callback Rbreadcrumb_set_clicked_callback Rrating_set_changed_callback
-//     Rpagination_set_changed_callback Rplot_set_view_changed_callback Rplot_set_drag_line_callback
-//     Rplot_set_series_toggled_callback Rtext_editor_set_zoom_callback Rtext_editor_set_completion_callback
-//     Rtext_editor_set_hover_callback Rtext_editor_set_changed_callback Rdock_area_set_close_callback
-//     Rdock_area_set_float_window Rdock_area_set_changed_callback Risland_set_changed_callback
-//     Rtray_set_clicked_callback Rcolor_picker_set_changed_callback Rtimeline_set_time_callback
-//     Rtimeline_set_changed_callback Rtimeline_set_selection_callback Rtimeline_set_activated_callback
-//     Rtimeline_set_removed_callback Rnode_graph_set_connect_callback Rnode_graph_set_linked_callback
-//     Rnode_graph_set_unlinked_callback Rnode_graph_set_moved_callback Rnode_graph_set_selection_callback
-//     Rnode_graph_set_removed_callback Rnode_graph_set_activated_callback Rnode_graph_set_context_callback
-//     Rnode_graph_set_canvas_activated_callback Rnode_graph_set_wire_dropped_callback
-//     Rnode_graph_set_pin_clicked_callback Rblock_editor_set_changed_callback
-//     Rblock_editor_set_clicked_callback Rblock_editor_set_context_callback Rdialog_open Rpopup_open
-//     Rfile_browser_set_accepted_callback Rfile_browser_set_cancelled_callback
-//     Rfile_browser_set_selection_changed_callback Rnotification_set_fallback
-//     Rnotification_set_clicked_callback Rnotification_set_callback Rpermission_request Rcamera_take_photo
-//     Rphoto_pick Rviewport_set_draw_callback Rviewport_set_resize_callback Rcustom_set_paint_callback
-//     Rcustom_set_measure_callback Rxml_set_reload_callback Rxml_register_tag Rscript_set_log_callback
-//     Rscript_set_diagnostic_callback Rlocale_set_changed_callback Rwidget_set_accessible_action
+//     Rtable_set_cell_edited_callback Rdate_picker_set_changed_callback Rdate_picker_set_selection_callback
+//     Rtime_picker_set_changed_callback Rtoast_set_action_callback Rbreadcrumb_set_clicked_callback
+//     Rrating_set_changed_callback Rpagination_set_changed_callback Rplot_set_view_changed_callback
+//     Rplot_set_drag_line_callback Rplot_set_series_toggled_callback Rtext_editor_set_zoom_callback
+//     Rtext_editor_set_completion_callback Rtext_editor_set_hover_callback Rtext_editor_set_changed_callback
+//     Rdock_area_set_close_callback Rdock_area_set_float_window Rdock_area_set_changed_callback
+//     Risland_set_changed_callback Rtray_set_clicked_callback Rcolor_picker_set_changed_callback
+//     Rtimeline_set_time_callback Rtimeline_set_changed_callback Rtimeline_set_selection_callback
+//     Rtimeline_set_activated_callback Rtimeline_set_removed_callback Rnode_graph_set_connect_callback
+//     Rnode_graph_set_linked_callback Rnode_graph_set_unlinked_callback Rnode_graph_set_moved_callback
+//     Rnode_graph_set_selection_callback Rnode_graph_set_removed_callback Rnode_graph_set_activated_callback
+//     Rnode_graph_set_context_callback Rnode_graph_set_canvas_activated_callback
+//     Rnode_graph_set_wire_dropped_callback Rnode_graph_set_pin_clicked_callback
+//     Rblock_editor_set_changed_callback Rblock_editor_set_clicked_callback
+//     Rblock_editor_set_context_callback Rdialog_open Rpopup_open Rfile_browser_set_accepted_callback
+//     Rfile_browser_set_cancelled_callback Rfile_browser_set_selection_changed_callback
+//     Rnotification_set_fallback Rnotification_set_clicked_callback Rnotification_set_callback
+//     Rpermission_request Rcamera_take_photo Rphoto_pick Rviewport_set_draw_callback
+//     Rviewport_set_resize_callback Rcustom_set_paint_callback Rcustom_set_measure_callback
+//     Rxml_set_reload_callback Rxml_register_tag Rscript_set_log_callback Rscript_set_diagnostic_callback
+//     Rlocale_set_changed_callback Rwidget_set_accessible_action
 //
 //   a parameter of type RPainter* (14):
 //     Rdraw_rect Rdraw_shadow Rdraw_rect_outline Rdraw_circle Rdraw_line Rdraw_curve Rdraw_triangle
@@ -977,6 +978,111 @@ window_register_shortcut :: proc(window: Window, key: Key, modifiers: u32, actio
 
 window_unregister_shortcut :: proc(window: Window, key: Key, modifiers: u32) {
 	raw.Rwindow_unregister_shortcut(raw.Rid(window), raw.RKey(key), modifiers)
+}
+
+// The name of the application, as a reverse domain name
+// ("com.example.notes"): the folder of its remembered state. May be
+// called before Rinit. Without it, RInitDesc::app_name is used, else
+// "raven". Characters other than letters, digits, '.', '-' and '_'
+// become '_'.
+app_set_id :: proc(id: string) {
+	buffer_id: [cstring_buffer_size]u8
+	raw.Rapp_set_id(to_cstring(id, &buffer_id))
+}
+
+// Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+app_get_id :: proc() -> string {
+	return string(raw.Rapp_get_id())
+}
+
+// Remembers the window under `key` (several windows take
+// different keys): what was saved under that key is put back now, the
+// size and place at once and the state of the widgets at the next
+// layout, then the window is saved as it changes. NULL stops remembering
+// it (what was saved stays). To see no jump from the default size,
+// create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+// (XML does that for Remember="key").
+window_set_remember :: proc(window: Window, key: cstring) {
+	raw.Rwindow_set_remember(raw.Rid(window), key)
+}
+
+// Returns: The key given to Rwindow_set_remember, or NULL.
+window_get_remember :: proc(window: Window) -> cstring {
+	return raw.Rwindow_get_remember(raw.Rid(window))
+}
+
+// Saves the window and its widgets now and writes the file.
+// Returns: R_FALSE when the window is not remembered or the file cannot be written.
+window_save_state :: proc(window: Window) -> bool {
+	return raw.Rwindow_save_state(raw.Rid(window)) != 0
+}
+
+// Puts back what was saved for the window now (its widgets
+// included): after the application has built content that was not there
+// at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it.
+window_restore_state :: proc(window: Window) -> bool {
+	return raw.Rwindow_restore_state(raw.Rid(window)) != 0
+}
+
+// Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT.
+widget_set_remember :: proc(widget: Widget, mode: Remember) {
+	raw.Rwidget_set_remember(raw.Rid(widget), raw.RRemember(mode))
+}
+
+widget_get_remember :: proc(widget: Widget) -> Remember {
+	return Remember(raw.Rwidget_get_remember(raw.Rid(widget)))
+}
+
+// Keeps a value of the application in the same file (the last
+// file opened, a choice of the user): it is there at the next launch.
+// NULL removes it. Written with the rest (Rstate_save to write now).
+state_set_string :: proc(key: cstring, value: cstring) {
+	raw.Rstate_set_string(key, value)
+}
+
+// Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+state_get_string :: proc(key: string, fallback: string) -> string {
+	buffer_key: [cstring_buffer_size]u8
+	buffer_fallback: [cstring_buffer_size]u8
+	return string(raw.Rstate_get_string(to_cstring(key, &buffer_key), to_cstring(fallback, &buffer_fallback)))
+}
+
+// Forgets everything remembered (windows, widgets and values); the
+// file is emptied at the next save. A window still remembered is saved
+// again when it changes or closes: Rwindow_set_remember(window, NULL)
+// first for a next launch that starts from the defaults.
+state_clear :: proc() {
+	raw.Rstate_clear()
+}
+
+// Writes what changed now. Returns: R_FALSE when the file cannot be written.
+state_save :: proc() -> bool {
+	return raw.Rstate_save() != 0
+}
+
+// The file of the remembered state. NULL (the default): state.ini
+// in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+// variable is set, else in
+//   Windows   %APPDATA%
+//   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+//   Linux     $XDG_STATE_HOME, else ~/.local/state
+//   Android   the internal storage of the application
+//   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+// A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+// file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+// memory only, and Rstate_get_path gives "".
+state_set_path :: proc(path: cstring) {
+	raw.Rstate_set_path(path)
+}
+
+// Returns: The file of the remembered state (it may not exist yet).
+state_get_path :: proc() -> string {
+	return string(raw.Rstate_get_path())
+}
+
+// Seconds a change has to settle before it is written. Default: 1.
+state_set_save_delay :: proc(seconds: f64) {
+	raw.Rstate_set_save_delay(seconds)
 }
 
 // What a finger does on the widget and what it contains (default R_TOUCH_MODE_AUTO: as its parent says).
@@ -3396,6 +3502,83 @@ date_picker_set_instant :: proc(date_picker: Widget, utc: f64) {
 // The first instant of the date in the zone: its midnight (or, where the clocks skip midnight, the time they go to).
 date_picker_get_instant :: proc(date_picker: Widget) -> f64 {
 	return raw.Rdate_picker_get_instant(raw.Rid(date_picker))
+}
+
+// One date (default) or a range of two. In the range mode the field
+// shows "first – last" in the Format of the picker (the placeholder while
+// there is no range) and the calendar shows two months unless
+// Rdate_picker_set_month_count says another number.
+date_picker_set_selection_mode :: proc(date_picker: Widget, mode: Date_Selection_Mode) {
+	raw.Rdate_picker_set_selection_mode(raw.Rid(date_picker), raw.RDateSelectionMode(mode))
+}
+
+date_picker_get_selection_mode :: proc(date_picker: Widget) -> Date_Selection_Mode {
+	return Date_Selection_Mode(raw.Rdate_picker_get_selection_mode(raw.Rid(date_picker)))
+}
+
+// Sets the range (no callback is called): the ends are swapped if the
+// first is the later, and kept inside the bounds of Rdate_picker_set_range.
+// The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML.
+date_picker_set_selection :: proc(date_picker: Widget, start_year: i32, start_month: i32, start_day: i32, end_year: i32, end_month: i32, end_day: i32) {
+	raw.Rdate_picker_set_selection(raw.Rid(date_picker), start_year, start_month, start_day, end_year, end_month, end_day)
+}
+
+// The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL.
+date_picker_get_selection :: proc(date_picker: Widget) -> (result: i32, start_year: i32, start_month: i32, start_day: i32, end_year: i32, end_month: i32, end_day: i32) {
+	result = raw.Rdate_picker_get_selection(raw.Rid(date_picker), &start_year, &start_month, &start_day, &end_year, &end_month, &end_day)
+	return
+}
+
+// No range any more: the field shows its placeholder.
+date_picker_clear_selection :: proc(date_picker: Widget) {
+	raw.Rdate_picker_clear_selection(raw.Rid(date_picker))
+}
+
+// The range as instants of the time zone of the picker: the first
+// instant of the first day, and the first instant of the day after the
+// last one (an end excluded, so that the range holds its last day whole).
+// R_FALSE (and zeros) when there is no range.
+date_picker_get_selection_instants :: proc(date_picker: Widget) -> (result: i32, start_utc: f64, end_utc: f64) {
+	result = raw.Rdate_picker_get_selection_instants(raw.Rid(date_picker), &start_utc, &end_utc)
+	return
+}
+
+// The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML.
+date_picker_set_month_count :: proc(date_picker: Widget, months: i32) {
+	raw.Rdate_picker_set_month_count(raw.Rid(date_picker), months)
+}
+
+// The months the calendar shows (the default resolved).
+date_picker_get_month_count :: proc(date_picker: Widget) -> i32 {
+	return raw.Rdate_picker_get_month_count(raw.Rid(date_picker))
+}
+
+// The fewest and the most days a range chosen by the user can have,
+// both ends counted (2 days = 1 night); 0: no limit. The days that would
+// break them cannot be clicked as the second end. MinDays, MaxDays in XML.
+date_picker_set_selection_limits :: proc(date_picker: Widget, min_days: i32, max_days: i32) {
+	raw.Rdate_picker_set_selection_limits(raw.Rid(date_picker), min_days, max_days)
+}
+
+// Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder).
+date_picker_set_placeholder :: proc(date_picker: Widget, text: cstring) {
+	raw.Rdate_picker_set_placeholder(raw.Rid(date_picker), text)
+}
+
+// Adds a preset to the column at the left of the calendar: a click
+// chooses its range at once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth"
+// in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...).
+date_picker_add_preset :: proc(date_picker: Widget, label: string, start_year: i32, start_month: i32, start_day: i32, end_year: i32, end_month: i32, end_day: i32) {
+	buffer_label: [cstring_buffer_size]u8
+	raw.Rdate_picker_add_preset(raw.Rid(date_picker), to_cstring(label, &buffer_label), start_year, start_month, start_day, end_year, end_month, end_day)
+}
+
+date_picker_clear_presets :: proc(date_picker: Widget) {
+	raw.Rdate_picker_clear_presets(raw.Rid(date_picker))
+}
+
+date_picker_get_preset_count :: proc(date_picker: Widget) -> i32 {
+	return raw.Rdate_picker_get_preset_count(raw.Rid(date_picker))
 }
 
 time_picker_set_time :: proc(time_picker: Widget, hour: i32, minute: i32, second: i32) {
