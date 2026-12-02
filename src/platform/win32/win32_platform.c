@@ -1857,6 +1857,96 @@ static void rvn_win32_window_center(rvn_pwindow_t* window) {
 	}
 }
 
+/* ---- the monitors, for windows put back where they were (widget/window_state.c) ---- */
+
+typedef HRESULT (WINAPI *rvn_win32_get_dpi_for_monitor_fn)(HMONITOR, int, UINT*, UINT*);
+
+typedef struct rvn_win32_monitor_walk_t {
+	rvn_pmonitor_t* monitors;
+	int max;
+	int count;
+	rvn_win32_get_dpi_for_monitor_fn get_dpi;
+} rvn_win32_monitor_walk_t;
+
+static BOOL CALLBACK rvn_win32_monitor_found(HMONITOR handle, HDC dc, LPRECT rect, LPARAM data) {
+	rvn_win32_monitor_walk_t* walk = (rvn_win32_monitor_walk_t*)data;
+	MONITORINFO info;
+	rvn_pmonitor_t monitor;
+	UINT dpi_x = 0, dpi_y = 0;
+	int index;
+	(void)dc;
+	(void)rect;
+	info.cbSize = sizeof(info);
+	if (!GetMonitorInfoW(handle, &info)) return TRUE;
+	/* MDT_EFFECTIVE_DPI */
+	if (!walk->get_dpi || walk->get_dpi(handle, 0, &dpi_x, &dpi_y) != S_OK || dpi_x == 0) dpi_x = rvn_win32_dpi(NULL);
+	monitor.x = info.rcMonitor.left;
+	monitor.y = info.rcMonitor.top;
+	monitor.width = info.rcMonitor.right - info.rcMonitor.left;
+	monitor.height = info.rcMonitor.bottom - info.rcMonitor.top;
+	monitor.work_x = info.rcWork.left;
+	monitor.work_y = info.rcWork.top;
+	monitor.work_width = info.rcWork.right - info.rcWork.left;
+	monitor.work_height = info.rcWork.bottom - info.rcWork.top;
+	monitor.scale = monitor.unit = (float)dpi_x / (float)USER_DEFAULT_SCREEN_DPI;
+	if (walk->count >= walk->max) {
+		walk->count++;
+		return TRUE;
+	}
+	/* the primary one first */
+	index = (info.dwFlags & MONITORINFOF_PRIMARY) ? 0 : walk->count;
+	if (index < walk->count) memmove(&walk->monitors[index + 1], &walk->monitors[index], sizeof(rvn_pmonitor_t) * (size_t)(walk->count - index));
+	walk->monitors[index] = monitor;
+	walk->count++;
+	return TRUE;
+}
+
+static int rvn_win32_monitors(rvn_pmonitor_t* monitors, int max) {
+	rvn_win32_monitor_walk_t walk;
+	HMODULE shcore = LoadLibraryW(L"shcore.dll");
+	walk.monitors = monitors;
+	walk.max = max;
+	walk.count = 0;
+	walk.get_dpi = shcore ? RVN_WIN32_FUNCTION(rvn_win32_get_dpi_for_monitor_fn, GetProcAddress(shcore, "GetDpiForMonitor")) : NULL;
+	EnumDisplayMonitors(NULL, NULL, rvn_win32_monitor_found, (LPARAM)&walk);
+	if (shcore) FreeLibrary(shcore);
+	return walk.count;
+}
+
+/* The title bar must stay on the work area (the borders of Windows 10 and 11 are mostly invisible: left out). */
+static void rvn_win32_window_get_frame(rvn_pwindow_t* window, int frame[4]) {
+	RECT rect;
+	rect.left = rect.top = rect.right = rect.bottom = 0;
+	rvn_win32_adjust(window->handle, &rect);
+	frame[0] = rvn_maxi((int)(rect.left - rect.top), 0);
+	frame[1] = frame[2] = frame[3] = 0;
+}
+
+/* Where the window goes when it is restored (GetWindowPlacement), as a client area in screen coordinates. */
+static int rvn_win32_window_get_normal_rect(rvn_pwindow_t* window, int* x, int* y, int* width, int* height) {
+	WINDOWPLACEMENT placement;
+	MONITORINFO info;
+	RECT normal, frame;
+	if (window->pip) return R_FALSE;
+	placement.length = sizeof(placement);
+	if (!GetWindowPlacement(window->handle, &placement)) return R_FALSE;
+	normal = placement.rcNormalPosition;
+	/* (workspace coordinates: counted from the work area of the monitor, except for tool windows) */
+	if (!((DWORD)GetWindowLongW(window->handle, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)) {
+		info.cbSize = sizeof(info);
+		if (GetMonitorInfoW(MonitorFromRect(&normal, MONITOR_DEFAULTTONEAREST), &info)) {
+			OffsetRect(&normal, info.rcWork.left - info.rcMonitor.left, info.rcWork.top - info.rcMonitor.top);
+		}
+	}
+	frame.left = frame.top = frame.right = frame.bottom = 0;
+	rvn_win32_adjust(window->handle, &frame);
+	*x = (int)(normal.left - frame.left);
+	*y = (int)(normal.top - frame.top);
+	*width = (int)((normal.right - normal.left) - (frame.right - frame.left));
+	*height = (int)((normal.bottom - normal.top) - (frame.bottom - frame.top));
+	return *width > 0 && *height > 0;
+}
+
 static void rvn_win32_window_destroy(rvn_pwindow_t* window) {
 	rvn_pwindow_t** link;
 	for (link = &g_win32.windows; *link; link = &(*link)->next) {
@@ -1936,6 +2026,12 @@ static void rvn_win32_window_focus(rvn_pwindow_t* window) {
 }
 
 static void rvn_win32_window_set_state(rvn_pwindow_t* window, rvn_pwindow_state_t state) {
+	if (!window->shown_once && state != RVN_PWINDOW_MINIMIZED && !IsWindowVisible(window->handle)) {
+		/* not shown yet: kept for its first show (rvn_win32_window_show), which ShowWindow would do now */
+		if (state == RVN_PWINDOW_MAXIMIZED) window->flags |= R_WINDOW_MAXIMIZED;
+		else window->flags &= ~(uint32_t)R_WINDOW_MAXIMIZED;
+		return;
+	}
 	switch (state) {
 		case RVN_PWINDOW_MINIMIZED: ShowWindow(window->handle, SW_MINIMIZE); break;
 		case RVN_PWINDOW_MAXIMIZED: ShowWindow(window->handle, SW_MAXIMIZE); break;
@@ -2272,6 +2368,9 @@ const rvn_platform_t* rvn_platform_win32(void) {
 		.tray_set_tooltip = rvn_win32_tray_set_tooltip,
 		.tray_set_menu = rvn_win32_tray_set_menu,
 		.window_center = rvn_win32_window_center,
+		.monitors = rvn_win32_monitors,
+		.window_get_normal_rect = rvn_win32_window_get_normal_rect,
+		.window_get_frame = rvn_win32_window_get_frame,
 		.window_set_icon = rvn_win32_window_set_icon,
 		.window_set_cursor = rvn_win32_window_set_cursor,
 		.window_get_native = rvn_win32_window_get_native,

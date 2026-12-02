@@ -243,6 +243,7 @@ set(RAVEN_WIDGET_SOURCES
 	src/widget/widget.c
 	src/widget/widget.h
 	src/widget/window.c
+	src/widget/window_state.c
 	src/widget/inspector.c
 	src/widget/testing.c
 	src/widget/headless.c

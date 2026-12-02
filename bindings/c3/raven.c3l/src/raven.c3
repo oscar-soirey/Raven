@@ -277,6 +277,20 @@ constset WindowSystem : CInt
 	UIKIT = 0x0097,
 }
 
+<*
+ Whether the state of a widget is remembered with the window it is in
+ (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+*>
+constset Remember : CInt
+{
+	<* Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not. *>
+	DEFAULT = 0x0D10,
+	<* Remembered when it has a name, a ScrollBox (its scroll offset) too. *>
+	ALWAYS = 0x0D11,
+	<* Neither the widget nor what it contains is remembered. *>
+	NEVER = 0x0D12,
+}
+
 <* What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...). *>
 constset TextInputType : CInt
 {
@@ -1335,6 +1349,15 @@ constset TableColumnKind : CInt
 	PROGRESS = 0x0BD2,
 }
 
+<* What a DatePicker chooses (SelectionMode="Single|Range" in XML). *>
+constset DateSelectionMode : CInt
+{
+	<* One date (the default): Rdate_picker_get_date. *>
+	SINGLE = 0x0D00,
+	<* A first and a last day: Rdate_picker_get_selection. *>
+	RANGE = 0x0D01,
+}
+
 <* Shorthands of Rtext_editor_set_language for two languages. *>
 constset Syntax : CInt
 {
@@ -2161,6 +2184,12 @@ alias TableSortCallback = fn void(Id table, CInt column, CInt descending, void* 
 alias TableCellEditedCallback = fn CInt(Id table, CInt row, CInt column, ZString text, void* user_data);
 <* Called when the user chooses a date. This also fires the action of the widget. *>
 alias DateChangedCallback = fn void(Id date_picker, CInt year, CInt month, CInt day, void* user_data);
+<*
+ Called once per range the user chooses (in the calendar or with a
+ preset), not on the first click. The changed callback is called then too,
+ with the first day, and the action of the widget is fired.
+*>
+alias DateSelectionCallback = fn void(Id date_picker, CInt start_year, CInt start_month, CInt start_day, CInt end_year, CInt end_month, CInt end_day, void* user_data);
 <* Called when the user changes the time. This also fires the action of the widget. *>
 alias TimeChangedCallback = fn void(Id time_picker, CInt hour, CInt minute, CInt second, void* user_data);
 <* Called by the button of a message, which then hides. This also fires the action of the widget. *>
@@ -3372,6 +3401,11 @@ struct BackendVTable
 // ---- Widget
 
 typedef Widget = inline Id;
+
+<* Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT. *>
+fn void Widget.set_remember(self, Remember mode) @inline => c::r_widget_set_remember((c::Rid)self, (c::RRemember)mode);
+
+fn Remember Widget.get_remember(self) @inline => (Remember)c::r_widget_get_remember((c::Rid)self);
 
 <* What a finger does on the widget and what it contains (default R_TOUCH_MODE_AUTO: as its parent says). *>
 fn void Widget.set_touch_mode(self, TouchMode mode) @inline => c::r_widget_set_touch_mode((c::Rid)self, (c::RTouchMode)mode);
@@ -6263,6 +6297,66 @@ fn void DatePicker.set_instant(self, double utc) @inline => c::r_date_picker_set
 <* The first instant of the date in the zone: its midnight (or, where the clocks skip midnight, the time they go to). *>
 fn double DatePicker.get_instant(self) @inline => c::r_date_picker_get_instant((c::Rid)self);
 
+<*
+ One date (default) or a range of two. In the range mode the field
+ shows "first – last" in the Format of the picker (the placeholder while
+ there is no range) and the calendar shows two months unless
+ Rdate_picker_set_month_count says another number.
+*>
+fn void DatePicker.set_selection_mode(self, DateSelectionMode mode) @inline => c::r_date_picker_set_selection_mode((c::Rid)self, (c::RDateSelectionMode)mode);
+
+fn DateSelectionMode DatePicker.get_selection_mode(self) @inline => (DateSelectionMode)c::r_date_picker_get_selection_mode((c::Rid)self);
+
+<*
+ Sets the range (no callback is called): the ends are swapped if the
+ first is the later, and kept inside the bounds of Rdate_picker_set_range.
+ The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML.
+*>
+fn void DatePicker.set_selection(self, CInt start_year, CInt start_month, CInt start_day, CInt end_year, CInt end_month, CInt end_day) @inline => c::r_date_picker_set_selection((c::Rid)self, start_year, start_month, start_day, end_year, end_month, end_day);
+
+<* The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL. *>
+fn CInt DatePicker.get_selection(self, CInt* start_year, CInt* start_month, CInt* start_day, CInt* end_year, CInt* end_month, CInt* end_day) @inline => c::r_date_picker_get_selection((c::Rid)self, start_year, start_month, start_day, end_year, end_month, end_day);
+
+<* No range any more: the field shows its placeholder. *>
+fn void DatePicker.clear_selection(self) @inline => c::r_date_picker_clear_selection((c::Rid)self);
+
+<*
+ The range as instants of the time zone of the picker: the first
+ instant of the first day, and the first instant of the day after the
+ last one (an end excluded, so that the range holds its last day whole).
+ R_FALSE (and zeros) when there is no range.
+*>
+fn CInt DatePicker.get_selection_instants(self, double* start_utc, double* end_utc) @inline => c::r_date_picker_get_selection_instants((c::Rid)self, start_utc, end_utc);
+
+fn void DatePicker.set_selection_callback(self, DateSelectionCallback callback, void* user_data) @inline => c::r_date_picker_set_selection_callback((c::Rid)self, (c::RDateSelectionCallback)callback, user_data);
+
+<* The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML. *>
+fn void DatePicker.set_month_count(self, CInt months) @inline => c::r_date_picker_set_month_count((c::Rid)self, months);
+
+<* The months the calendar shows (the default resolved). *>
+fn CInt DatePicker.get_month_count(self) @inline => c::r_date_picker_get_month_count((c::Rid)self);
+
+<*
+ The fewest and the most days a range chosen by the user can have,
+ both ends counted (2 days = 1 night); 0: no limit. The days that would
+ break them cannot be clicked as the second end. MinDays, MaxDays in XML.
+*>
+fn void DatePicker.set_selection_limits(self, CInt min_days, CInt max_days) @inline => c::r_date_picker_set_selection_limits((c::Rid)self, min_days, max_days);
+
+<* Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder). *>
+fn void DatePicker.set_placeholder(self, ZString text) @inline => c::r_date_picker_set_placeholder((c::Rid)self, (char*)text);
+
+<*
+ Adds a preset to the column at the left of the calendar: a click
+ chooses its range at once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth"
+ in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...).
+*>
+fn void DatePicker.add_preset(self, ZString label, CInt start_year, CInt start_month, CInt start_day, CInt end_year, CInt end_month, CInt end_day) @inline => c::r_date_picker_add_preset((c::Rid)self, (char*)label, start_year, start_month, start_day, end_year, end_month, end_day);
+
+fn void DatePicker.clear_presets(self) @inline => c::r_date_picker_clear_presets((c::Rid)self);
+
+fn CInt DatePicker.get_preset_count(self) @inline => c::r_date_picker_get_preset_count((c::Rid)self);
+
 // ---- TimePicker
 
 typedef TimePicker = inline Widget;
@@ -7691,6 +7785,33 @@ fn void Window.register_shortcut(self, Key key, Modifier modifiers, ZString acti
 
 fn void Window.unregister_shortcut(self, Key key, Modifier modifiers) @inline => c::r_window_unregister_shortcut((c::Rid)self, (c::RKey)key, (c::Ruint)modifiers);
 
+<*
+ Remembers the window under `key` (several windows take
+ different keys): what was saved under that key is put back now, the
+ size and place at once and the state of the widgets at the next
+ layout, then the window is saved as it changes. NULL stops remembering
+ it (what was saved stays). To see no jump from the default size,
+ create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+ (XML does that for Remember="key").
+*>
+fn void Window.set_remember(self, ZString key) @inline => c::r_window_set_remember((c::Rid)self, (char*)key);
+
+<* Returns The key given to Rwindow_set_remember, or NULL. *>
+fn ZString Window.get_remember(self) @inline => (ZString)c::r_window_get_remember((c::Rid)self);
+
+<*
+ Saves the window and its widgets now and writes the file.
+ Returns R_FALSE when the window is not remembered or the file cannot be written.
+*>
+fn bool Window.save_state(self) @inline => c::r_window_save_state((c::Rid)self) != 0;
+
+<*
+ Puts back what was saved for the window now (its widgets
+ included): after the application has built content that was not there
+ at Rwindow_set_remember. @return R_FALSE when nothing was saved for it.
+*>
+fn bool Window.restore_state(self) @inline => c::r_window_restore_state((c::Rid)self) != 0;
+
 <* Settings of one window; NULL: it follows Rtouch_set_settings again. *>
 fn void Window.set_touch_settings(self, TouchSettings* settings) @inline => c::r_window_set_touch_settings((c::Rid)self, (c::RTouchSettings*)settings);
 
@@ -8803,6 +8924,60 @@ alias drag_external_supported = c::r_drag_external_supported;
 
 <* R_TRUE from Rdrag_begin_external until its callback was called. *>
 alias drag_external_is_active = c::r_drag_external_is_active;
+
+<*
+ The name of the application, as a reverse domain name
+ ("com.example.notes"): the folder of its remembered state. May be
+ called before Rinit. Without it, RInitDesc::app_name is used, else
+ "raven". Characters other than letters, digits, '.', '-' and '_'
+ become '_'.
+*>
+fn void app_set_id(ZString id) @inline => c::r_app_set_id((char*)id);
+
+<* Returns The id given to Rapp_set_id, else RInitDesc::app_name, else "raven". *>
+fn ZString app_get_id() @inline => (ZString)c::r_app_get_id();
+
+<*
+ Keeps a value of the application in the same file (the last
+ file opened, a choice of the user): it is there at the next launch.
+ NULL removes it. Written with the rest (Rstate_save to write now).
+*>
+fn void state_set_string(ZString key, ZString value) @inline => c::r_state_set_string((char*)key, (char*)value);
+
+<* Returns The value kept under `key`, or `fallback`. Valid until that value changes. *>
+fn ZString state_get_string(ZString key, ZString fallback) @inline => (ZString)c::r_state_get_string((char*)key, (char*)fallback);
+
+<*
+ Forgets everything remembered (windows, widgets and values); the
+ file is emptied at the next save. A window still remembered is saved
+ again when it changes or closes: Rwindow_set_remember(window, NULL)
+ first for a next launch that starts from the defaults.
+*>
+alias state_clear = c::r_state_clear;
+
+<* Writes what changed now. @return R_FALSE when the file cannot be written. *>
+fn bool state_save() @inline => c::r_state_save() != 0;
+
+<*
+ The file of the remembered state. NULL (the default): state.ini
+ in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+ variable is set, else in
+   Windows   %APPDATA%
+   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+   Linux     $XDG_STATE_HOME, else ~/.local/state
+   Android   the internal storage of the application
+   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+ A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+ file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+ memory only, and Rstate_get_path gives "".
+*>
+fn void state_set_path(ZString path) @inline => c::r_state_set_path((char*)path);
+
+<* Returns The file of the remembered state (it may not exist yet). *>
+fn ZString state_get_path() @inline => (ZString)c::r_state_get_path();
+
+<* Seconds a change has to settle before it is written. Default: 1. *>
+alias state_set_save_delay = c::r_state_set_save_delay;
 
 <* The settings every window follows, unless it has its own. *>
 fn void touch_get_settings(TouchSettings* settings) @inline => c::r_touch_get_settings((c::RTouchSettings*)settings);

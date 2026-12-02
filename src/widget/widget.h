@@ -305,6 +305,8 @@ struct rvn_widget_t {
 	void* destroy_user;
 	/** The tag made by code the widget was built for (Rxml_register_tag): its index + 1, or 0. */
 	uint8_t xml_tag;
+	/** Rwidget_set_remember: 0 default, 1 always, 2 never (widget/window_state.c). */
+	uint8_t remember;
 	RWidgetEventCallback event_callback;
 	void* event_user;
 	/** 0 = inherit from the parent. */
@@ -978,6 +980,9 @@ struct rvn_window_t {
 	/** Theme of the window (Rwindow_set_theme, <Window Theme>): what its widgets wear when they have none of their own; NULL: the one of the application. */
 	const rvn_theme_t* theme;
 
+	/** Remembered between launches (Rwindow_set_remember, widget/window_state.c), or NULL. */
+	struct rvn_window_memory_t* memory;
+
 	RFrameStats stats;
 	uint64_t frame_index;
 	int dead;
@@ -993,6 +998,34 @@ RVN_INLINE const rvn_theme_t* rvn_widget_theme(const rvn_widget_t* widget) {
 }
 
 rvn_window_t* rvn_window_get(Rid id);
+
+/*
+ * Remembering windows between launches (widget/window_state.c).
+ */
+typedef struct rvn_window_memory_t rvn_window_memory_t;
+/** Something the user did may have changed what is remembered: saved once it has settled. */
+void rvn_window_memory_touch(rvn_window_t* window);
+void rvn_window_memory_resized(rvn_window_t* window);
+void rvn_window_memory_state(rvn_window_t* window, rvn_pwindow_state_t previous, rvn_pwindow_state_t state);
+/** After the layout of the window: the state of the widgets is put back once after Rwindow_set_remember. R_TRUE when it was. */
+int  rvn_window_memory_update(rvn_window_t* window);
+/** The window is closing: saved and written now. */
+void rvn_window_memory_closing(rvn_window_t* window);
+void rvn_window_memory_free(rvn_window_t* window);
+/** Rshutdown: what changed is written, the store forgotten. */
+void rvn_window_state_shutdown(void);
+/**
+ * Puts a window back on a monitor: x, y (position units, client area) and
+ * width, height (logical units) are kept when the window is whole on the
+ * work area of one of the monitors; else it goes on the monitor that shows
+ * most of it (the nearest one when none does), made smaller when it does not
+ * fit. `frame`: top, right, bottom, left decorations (position units), may be
+ * NULL. Returns the index of the monitor, -1 when there is none.
+ */
+struct rvn_pmonitor_t;
+int rvn_window_state_fit(const struct rvn_pmonitor_t* monitors, int count, const int frame[4], float ui_scale,
+	int* x, int* y, float* width, float* height);
+
 /** The theme of the window (Rwindow_set_theme, <Window Theme>): NULL gives it the one of the application again. */
 void rvn_window_set_theme(rvn_window_t* window, const rvn_theme_t* theme);
 rvn_window_t* rvn_window_check(Rid id, const char* function);
@@ -1214,6 +1247,8 @@ int rvn_table_multi_select(const rvn_widget_t* table);
 int rvn_table_selectable(const rvn_widget_t* table);
 /** The row the keyboard is on (the selected row, or in multiple selection the current one), or -1. */
 int rvn_table_cursor_row(const rvn_widget_t* table);
+/** The width given to a column, or the one the user dragged it to (not the one laid out: a fill column is wider). */
+float rvn_table_column_wanted_width(const rvn_widget_t* table, int column);
 /** The text a screen reader is given for a cell: a check box and a progress bar are said in words. */
 const char* rvn_table_accessible_cell(rvn_widget_t* table, int row, int column);
 rvn_rect_t rvn_table_accessible_rect(rvn_widget_t* table, int row);
@@ -1296,6 +1331,8 @@ void rvn_headless_start(void);
 void rvn_headless_frame(void);
 /** R_TRUE while a run is driven: Rwait_events must not sleep. */
 int  rvn_headless_busy(void);
+/** R_TRUE when the environment drives this run (RAVEN_HEADLESS, RAVEN_SCRIPT, RAVEN_SNAP...). */
+int  rvn_headless_driven(void);
 /** Rshutdown: frees what the runs held. Returns the exit code of a failed run driven by the environment, else 0. */
 int  rvn_headless_shutdown(void);
 

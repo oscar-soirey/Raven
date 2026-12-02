@@ -180,6 +180,18 @@ const RWindowSystem R_WINDOW_SYSTEM_EMSCRIPTEN = 0x0095;
 const RWindowSystem R_WINDOW_SYSTEM_ANDROID = 0x0096;
 const RWindowSystem R_WINDOW_SYSTEM_UIKIT = 0x0097;
 
+<*
+ Whether the state of a widget is remembered with the window it is in
+ (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+*>
+alias RRemember = CInt;
+<* Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not. *>
+const RRemember R_REMEMBER_DEFAULT = 0x0D10;
+<* Remembered when it has a name, a ScrollBox (its scroll offset) too. *>
+const RRemember R_REMEMBER_ALWAYS = 0x0D11;
+<* Neither the widget nor what it contains is remembered. *>
+const RRemember R_REMEMBER_NEVER = 0x0D12;
+
 <* What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...). *>
 alias RTextInputType = CInt;
 const RTextInputType R_TEXT_INPUT_TYPE_TEXT = 0x0B60;
@@ -1111,6 +1123,13 @@ const RTableColumnKind R_TABLE_COLUMN_CHECK = 0x0BD1;
 <* A progress bar, from a number 0..1 or a percentage ("45%"); an empty cell shows nothing. *>
 const RTableColumnKind R_TABLE_COLUMN_PROGRESS = 0x0BD2;
 
+<* What a DatePicker chooses (SelectionMode="Single|Range" in XML). *>
+alias RDateSelectionMode = CInt;
+<* One date (the default): Rdate_picker_get_date. *>
+const RDateSelectionMode R_DATE_SELECTION_SINGLE = 0x0D00;
+<* A first and a last day: Rdate_picker_get_selection. *>
+const RDateSelectionMode R_DATE_SELECTION_RANGE = 0x0D01;
+
 <* Shorthands of Rtext_editor_set_language for two languages. *>
 alias RSyntax = CInt;
 const RSyntax R_SYNTAX_NONE = 0x0340;
@@ -1834,6 +1853,12 @@ alias RTableSortCallback = fn void(Rid table, CInt column, CInt descending, void
 alias RTableCellEditedCallback = fn CInt(Rid table, CInt row, CInt column, char* text, void* user_data);
 <* Called when the user chooses a date. This also fires the action of the widget. *>
 alias RDateChangedCallback = fn void(Rid date_picker, CInt year, CInt month, CInt day, void* user_data);
+<*
+ Called once per range the user chooses (in the calendar or with a
+ preset), not on the first click. The changed callback is called then too,
+ with the first day, and the action of the widget is fired.
+*>
+alias RDateSelectionCallback = fn void(Rid date_picker, CInt start_year, CInt start_month, CInt start_day, CInt end_year, CInt end_month, CInt end_day, void* user_data);
 <* Called when the user changes the time. This also fires the action of the widget. *>
 alias RTimeChangedCallback = fn void(Rid time_picker, CInt hour, CInt minute, CInt second, void* user_data);
 <* Called by the button of a message, which then hides. This also fires the action of the widget. *>
@@ -3881,6 +3906,92 @@ extern fn void r_window_register_shortcut(Rid window, RKey key, Ruint modifiers,
 
 extern fn void r_window_unregister_shortcut(Rid window, RKey key, Ruint modifiers) @cname("Rwindow_unregister_shortcut");
 
+<*
+ The name of the application, as a reverse domain name
+ ("com.example.notes"): the folder of its remembered state. May be
+ called before Rinit. Without it, RInitDesc::app_name is used, else
+ "raven". Characters other than letters, digits, '.', '-' and '_'
+ become '_'.
+*>
+extern fn void r_app_set_id(char* id) @cname("Rapp_set_id");
+
+<* Returns The id given to Rapp_set_id, else RInitDesc::app_name, else "raven". *>
+extern fn char* r_app_get_id() @cname("Rapp_get_id");
+
+<*
+ Remembers the window under `key` (several windows take
+ different keys): what was saved under that key is put back now, the
+ size and place at once and the state of the widgets at the next
+ layout, then the window is saved as it changes. NULL stops remembering
+ it (what was saved stays). To see no jump from the default size,
+ create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+ (XML does that for Remember="key").
+*>
+extern fn void r_window_set_remember(Rid window, char* key) @cname("Rwindow_set_remember");
+
+<* Returns The key given to Rwindow_set_remember, or NULL. *>
+extern fn char* r_window_get_remember(Rid window) @cname("Rwindow_get_remember");
+
+<*
+ Saves the window and its widgets now and writes the file.
+ Returns R_FALSE when the window is not remembered or the file cannot be written.
+*>
+extern fn CInt r_window_save_state(Rid window) @cname("Rwindow_save_state");
+
+<*
+ Puts back what was saved for the window now (its widgets
+ included): after the application has built content that was not there
+ at Rwindow_set_remember. @return R_FALSE when nothing was saved for it.
+*>
+extern fn CInt r_window_restore_state(Rid window) @cname("Rwindow_restore_state");
+
+<* Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT. *>
+extern fn void r_widget_set_remember(Rid widget, RRemember mode) @cname("Rwidget_set_remember");
+
+extern fn RRemember r_widget_get_remember(Rid widget) @cname("Rwidget_get_remember");
+
+<*
+ Keeps a value of the application in the same file (the last
+ file opened, a choice of the user): it is there at the next launch.
+ NULL removes it. Written with the rest (Rstate_save to write now).
+*>
+extern fn void r_state_set_string(char* key, char* value) @cname("Rstate_set_string");
+
+<* Returns The value kept under `key`, or `fallback`. Valid until that value changes. *>
+extern fn char* r_state_get_string(char* key, char* fallback) @cname("Rstate_get_string");
+
+<*
+ Forgets everything remembered (windows, widgets and values); the
+ file is emptied at the next save. A window still remembered is saved
+ again when it changes or closes: Rwindow_set_remember(window, NULL)
+ first for a next launch that starts from the defaults.
+*>
+extern fn void r_state_clear() @cname("Rstate_clear");
+
+<* Writes what changed now. @return R_FALSE when the file cannot be written. *>
+extern fn CInt r_state_save() @cname("Rstate_save");
+
+<*
+ The file of the remembered state. NULL (the default): state.ini
+ in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+ variable is set, else in
+   Windows   %APPDATA%
+   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+   Linux     $XDG_STATE_HOME, else ~/.local/state
+   Android   the internal storage of the application
+   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+ A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+ file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+ memory only, and Rstate_get_path gives "".
+*>
+extern fn void r_state_set_path(char* path) @cname("Rstate_set_path");
+
+<* Returns The file of the remembered state (it may not exist yet). *>
+extern fn char* r_state_get_path() @cname("Rstate_get_path");
+
+<* Seconds a change has to settle before it is written. Default: 1. *>
+extern fn void r_state_set_save_delay(double seconds) @cname("Rstate_set_save_delay");
+
 <* The settings every window follows, unless it has its own. *>
 extern fn void r_touch_get_settings(RTouchSettings* settings) @cname("Rtouch_get_settings");
 
@@ -5661,6 +5772,66 @@ extern fn void r_date_picker_set_instant(Rid date_picker, double utc) @cname("Rd
 
 <* The first instant of the date in the zone: its midnight (or, where the clocks skip midnight, the time they go to). *>
 extern fn double r_date_picker_get_instant(Rid date_picker) @cname("Rdate_picker_get_instant");
+
+<*
+ One date (default) or a range of two. In the range mode the field
+ shows "first – last" in the Format of the picker (the placeholder while
+ there is no range) and the calendar shows two months unless
+ Rdate_picker_set_month_count says another number.
+*>
+extern fn void r_date_picker_set_selection_mode(Rid date_picker, RDateSelectionMode mode) @cname("Rdate_picker_set_selection_mode");
+
+extern fn RDateSelectionMode r_date_picker_get_selection_mode(Rid date_picker) @cname("Rdate_picker_get_selection_mode");
+
+<*
+ Sets the range (no callback is called): the ends are swapped if the
+ first is the later, and kept inside the bounds of Rdate_picker_set_range.
+ The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML.
+*>
+extern fn void r_date_picker_set_selection(Rid date_picker, CInt start_year, CInt start_month, CInt start_day, CInt end_year, CInt end_month, CInt end_day) @cname("Rdate_picker_set_selection");
+
+<* The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL. *>
+extern fn CInt r_date_picker_get_selection(Rid date_picker, CInt* start_year, CInt* start_month, CInt* start_day, CInt* end_year, CInt* end_month, CInt* end_day) @cname("Rdate_picker_get_selection");
+
+<* No range any more: the field shows its placeholder. *>
+extern fn void r_date_picker_clear_selection(Rid date_picker) @cname("Rdate_picker_clear_selection");
+
+<*
+ The range as instants of the time zone of the picker: the first
+ instant of the first day, and the first instant of the day after the
+ last one (an end excluded, so that the range holds its last day whole).
+ R_FALSE (and zeros) when there is no range.
+*>
+extern fn CInt r_date_picker_get_selection_instants(Rid date_picker, double* start_utc, double* end_utc) @cname("Rdate_picker_get_selection_instants");
+
+extern fn void r_date_picker_set_selection_callback(Rid date_picker, RDateSelectionCallback callback, void* user_data) @cname("Rdate_picker_set_selection_callback");
+
+<* The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML. *>
+extern fn void r_date_picker_set_month_count(Rid date_picker, CInt months) @cname("Rdate_picker_set_month_count");
+
+<* The months the calendar shows (the default resolved). *>
+extern fn CInt r_date_picker_get_month_count(Rid date_picker) @cname("Rdate_picker_get_month_count");
+
+<*
+ The fewest and the most days a range chosen by the user can have,
+ both ends counted (2 days = 1 night); 0: no limit. The days that would
+ break them cannot be clicked as the second end. MinDays, MaxDays in XML.
+*>
+extern fn void r_date_picker_set_selection_limits(Rid date_picker, CInt min_days, CInt max_days) @cname("Rdate_picker_set_selection_limits");
+
+<* Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder). *>
+extern fn void r_date_picker_set_placeholder(Rid date_picker, char* text) @cname("Rdate_picker_set_placeholder");
+
+<*
+ Adds a preset to the column at the left of the calendar: a click
+ chooses its range at once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth"
+ in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...).
+*>
+extern fn void r_date_picker_add_preset(Rid date_picker, char* label, CInt start_year, CInt start_month, CInt start_day, CInt end_year, CInt end_month, CInt end_day) @cname("Rdate_picker_add_preset");
+
+extern fn void r_date_picker_clear_presets(Rid date_picker) @cname("Rdate_picker_clear_presets");
+
+extern fn CInt r_date_picker_get_preset_count(Rid date_picker) @cname("Rdate_picker_get_preset_count");
 
 extern fn void r_time_picker_set_time(Rid time_picker, CInt hour, CInt minute, CInt second) @cname("Rtime_picker_set_time");
 

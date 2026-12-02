@@ -8,6 +8,7 @@
 #                    files dropped from the system
 #   animations       transitions, springs in a custom widget, an island
 #   workspace        panels that dock, a file browser, materials
+#   remember         a window that comes back as it was left: size, place, splitters, docks, tabs, table, tree
 #   components       tags declared in XML with <Widget>, documents built from C
 #   memory           an allocator given by the application, and the statistics
 #   studio           a graph of nodes, a timeline and a color picker; live reload of its XML
@@ -25,6 +26,7 @@
 #   animated_images  animated GIF and APNG in Image widgets: play, pause, stop, seek, loop count
 #   diff_view        two versions of a file compared: side by side or unified, folds, changes, a note
 #   mermaid          a Markdown document with Mermaid diagrams, and a live editor of a diagram
+#   date_range       a booking form: a range of nights in a two-month calendar, presets, the nights counted
 #   media_player     a video with its controls, a playlist, and the sounds of an interface (media/)
 #   browser          web pages in the interface, with the optional library raven_web
 #   music            a music player (no sound): an interface in several XML files,
@@ -76,6 +78,7 @@ raven_add_example(glass glass/main.c glass/glass.xml)
 raven_add_example(notepad notepad/main.c notepad/notepad.xml)
 raven_add_example(animations animations/main.c animations/animations.xml)
 raven_add_example(workspace workspace/main.c workspace/workspace.xml)
+raven_add_example(remember remember/main.c remember/remember.xml)
 raven_add_example(components components/main.c components/components.xml components/widgets.xml)
 raven_add_example(memory memory/main.c)
 raven_add_example(studio studio/main.c studio/studio.xml studio/clock.svg)
@@ -93,6 +96,7 @@ raven_add_example(notifications notifications/main.c notifications/notifications
 raven_add_example(animated_images animated_images/main.c animated_images/animated_images.xml)
 raven_add_example(diff_view diff_view/main.c diff_view/diff_view.xml)
 raven_add_example(mermaid mermaid/main.c mermaid/mermaid.xml mermaid/document.md)
+raven_add_example(date_range date_range/main.c date_range/date_range.xml)
 raven_add_example(media_player media_player/main.c media_player/media_player.xml)
 raven_add_example(music music/main.c music/library.c music/tags.c music/music.h
 	music/ui/main.xml music/ui/widgets.xml music/ui/header.xml music/ui/sidebar.xml music/ui/home.xml

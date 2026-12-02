@@ -2871,8 +2871,15 @@ static void rvn_android_overlay_set_key(rvn_pwindow_t* overlay, rvn_pwindow_t* o
 	rvn_android_focus_event(key ? overlay : owner, R_TRUE);
 }
 
+/* The internal storage of the application (Context.getFilesDir), where its remembered state goes. */
+static char* rvn_android_app_data_dir(void) {
+	const char* path = g_android.app && g_android.app->activity ? g_android.app->activity->internalDataPath : NULL;
+	return path && path[0] ? rvn_strdup(path) : NULL;
+}
+
 const rvn_platform_t* rvn_platform_android(void) {
 	static const rvn_platform_t platform = {
+		.app_data_dir = rvn_android_app_data_dir,
 		.name = "android",
 		.system = R_WINDOW_SYSTEM_ANDROID,
 		.init = rvn_android_init,
