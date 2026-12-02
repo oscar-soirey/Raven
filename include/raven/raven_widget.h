@@ -145,6 +145,8 @@ typedef enum RWidgetType{
 	R_WIDGET_DIFF_VIEW,
 	/** A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h). */
 	R_WIDGET_MERMAID_VIEW,
+	/** A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h). */
+	R_WIDGET_TREE_TABLE,
 
 	R_WIDGET_LAST_
 }RWidgetType;
