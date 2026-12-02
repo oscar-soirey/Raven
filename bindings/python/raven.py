@@ -267,6 +267,17 @@ R_WINDOW_SYSTEM_EMSCRIPTEN = RWindowSystem.R_WINDOW_SYSTEM_EMSCRIPTEN
 R_WINDOW_SYSTEM_ANDROID = RWindowSystem.R_WINDOW_SYSTEM_ANDROID
 R_WINDOW_SYSTEM_UIKIT = RWindowSystem.R_WINDOW_SYSTEM_UIKIT
 
+class RRemember(enum.IntEnum):
+    """Whether the state of a widget is remembered with the window it is in
+    (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember."""
+    R_REMEMBER_DEFAULT = 0x0D10
+    R_REMEMBER_ALWAYS = 0x0D11
+    R_REMEMBER_NEVER = 0x0D12
+
+R_REMEMBER_DEFAULT = RRemember.R_REMEMBER_DEFAULT
+R_REMEMBER_ALWAYS = RRemember.R_REMEMBER_ALWAYS
+R_REMEMBER_NEVER = RRemember.R_REMEMBER_NEVER
+
 class RTextInputType(enum.IntEnum):
     """What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...)."""
     R_TEXT_INPUT_TYPE_TEXT = 0x0B60
@@ -1405,6 +1416,14 @@ class RTableColumnKind(enum.IntEnum):
 R_TABLE_COLUMN_TEXT = RTableColumnKind.R_TABLE_COLUMN_TEXT
 R_TABLE_COLUMN_CHECK = RTableColumnKind.R_TABLE_COLUMN_CHECK
 R_TABLE_COLUMN_PROGRESS = RTableColumnKind.R_TABLE_COLUMN_PROGRESS
+
+class RDateSelectionMode(enum.IntEnum):
+    """What a DatePicker chooses (SelectionMode="Single|Range" in XML)."""
+    R_DATE_SELECTION_SINGLE = 0x0D00
+    R_DATE_SELECTION_RANGE = 0x0D01
+
+R_DATE_SELECTION_SINGLE = RDateSelectionMode.R_DATE_SELECTION_SINGLE
+R_DATE_SELECTION_RANGE = RDateSelectionMode.R_DATE_SELECTION_RANGE
 
 class RSyntax(enum.IntEnum):
     """Shorthands of Rtext_editor_set_language for two languages."""
@@ -2930,6 +2949,14 @@ RDateChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, cty
 def _adapt_RDateChangedCallback(function):
     def call(date_picker, year, month, day, user_data):
         function(date_picker, year, month, day, user_data)
+    return call
+
+RDateSelectionCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RDateSelectionCallback(function):
+    def call(date_picker, start_year, start_month, start_day, end_year, end_month, end_day, user_data):
+        function(date_picker, start_year, start_month, start_day, end_year, end_month, end_day, user_data)
     return call
 
 RTimeChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
@@ -5245,6 +5272,168 @@ _lib.Rwindow_unregister_shortcut.restype = None
 
 def Rwindow_unregister_shortcut(window, key, modifiers):
     _lib.Rwindow_unregister_shortcut(window, int(key), modifiers)
+
+
+_lib.Rapp_set_id.argtypes = [ctypes.c_char_p]
+_lib.Rapp_set_id.restype = None
+
+
+def Rapp_set_id(id_):
+    """The name of the application, as a reverse domain name
+    ("com.example.notes"): the folder of its remembered state. May be
+    called before Rinit. Without it, RInitDesc::app_name is used, else
+    "raven". Characters other than letters, digits, '.', '-' and '_'
+    become '_'."""
+    _lib.Rapp_set_id(_s(id_))
+
+
+_lib.Rapp_get_id.argtypes = []
+_lib.Rapp_get_id.restype = ctypes.c_char_p
+
+
+def Rapp_get_id():
+    """Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven"."""
+    return _r(_lib.Rapp_get_id())
+
+
+_lib.Rwindow_set_remember.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rwindow_set_remember.restype = None
+
+
+def Rwindow_set_remember(window, key):
+    """Remembers the window under `key` (several windows take
+    different keys): what was saved under that key is put back now, the
+    size and place at once and the state of the widgets at the next
+    layout, then the window is saved as it changes. NULL stops remembering
+    it (what was saved stays). To see no jump from the default size,
+    create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+    (XML does that for Remember="key")."""
+    _lib.Rwindow_set_remember(window, _s(key))
+
+
+_lib.Rwindow_get_remember.argtypes = [ctypes.c_uint32]
+_lib.Rwindow_get_remember.restype = ctypes.c_char_p
+
+
+def Rwindow_get_remember(window):
+    """Returns: The key given to Rwindow_set_remember, or NULL."""
+    return _r(_lib.Rwindow_get_remember(window))
+
+
+_lib.Rwindow_save_state.argtypes = [ctypes.c_uint32]
+_lib.Rwindow_save_state.restype = ctypes.c_int
+
+
+def Rwindow_save_state(window):
+    """Saves the window and its widgets now and writes the file.
+    Returns: R_FALSE when the window is not remembered or the file cannot be written."""
+    return _lib.Rwindow_save_state(window)
+
+
+_lib.Rwindow_restore_state.argtypes = [ctypes.c_uint32]
+_lib.Rwindow_restore_state.restype = ctypes.c_int
+
+
+def Rwindow_restore_state(window):
+    """Puts back what was saved for the window now (its widgets
+    included): after the application has built content that was not there
+    at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it."""
+    return _lib.Rwindow_restore_state(window)
+
+
+_lib.Rwidget_set_remember.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rwidget_set_remember.restype = None
+
+
+def Rwidget_set_remember(widget, mode):
+    """Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT."""
+    _lib.Rwidget_set_remember(widget, int(mode))
+
+
+_lib.Rwidget_get_remember.argtypes = [ctypes.c_uint32]
+_lib.Rwidget_get_remember.restype = ctypes.c_int
+
+
+def Rwidget_get_remember(widget):
+    return _e(RRemember, _lib.Rwidget_get_remember(widget))
+
+
+_lib.Rstate_set_string.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rstate_set_string.restype = None
+
+
+def Rstate_set_string(key, value):
+    """Keeps a value of the application in the same file (the last
+    file opened, a choice of the user): it is there at the next launch.
+    NULL removes it. Written with the rest (Rstate_save to write now)."""
+    _lib.Rstate_set_string(_s(key), _s(value))
+
+
+_lib.Rstate_get_string.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rstate_get_string.restype = ctypes.c_char_p
+
+
+def Rstate_get_string(key, fallback):
+    """Returns: The value kept under `key`, or `fallback`. Valid until that value changes."""
+    return _r(_lib.Rstate_get_string(_s(key), _s(fallback)))
+
+
+_lib.Rstate_clear.argtypes = []
+_lib.Rstate_clear.restype = None
+
+
+def Rstate_clear():
+    """Forgets everything remembered (windows, widgets and values); the
+    file is emptied at the next save. A window still remembered is saved
+    again when it changes or closes: Rwindow_set_remember(window, NULL)
+    first for a next launch that starts from the defaults."""
+    _lib.Rstate_clear()
+
+
+_lib.Rstate_save.argtypes = []
+_lib.Rstate_save.restype = ctypes.c_int
+
+
+def Rstate_save():
+    """Writes what changed now. Returns: R_FALSE when the file cannot be written."""
+    return _lib.Rstate_save()
+
+
+_lib.Rstate_set_path.argtypes = [ctypes.c_char_p]
+_lib.Rstate_set_path.restype = None
+
+
+def Rstate_set_path(path):
+    """The file of the remembered state. NULL (the default): state.ini
+    in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+    variable is set, else in
+      Windows   %APPDATA%
+      macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+      Linux     $XDG_STATE_HOME, else ~/.local/state
+      Android   the internal storage of the application
+      browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+    A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+    file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+    memory only, and Rstate_get_path gives ""."""
+    _lib.Rstate_set_path(_s(path))
+
+
+_lib.Rstate_get_path.argtypes = []
+_lib.Rstate_get_path.restype = ctypes.c_char_p
+
+
+def Rstate_get_path():
+    """Returns: The file of the remembered state (it may not exist yet)."""
+    return _r(_lib.Rstate_get_path())
+
+
+_lib.Rstate_set_save_delay.argtypes = [ctypes.c_double]
+_lib.Rstate_set_save_delay.restype = None
+
+
+def Rstate_set_save_delay(seconds):
+    """Seconds a change has to settle before it is written. Default: 1."""
+    _lib.Rstate_set_save_delay(seconds)
 
 
 _lib.Rtouch_get_settings.argtypes = [ctypes.POINTER(RTouchSettings)]
@@ -9910,6 +10099,150 @@ _lib.Rdate_picker_get_instant.restype = ctypes.c_double
 def Rdate_picker_get_instant(date_picker):
     """The first instant of the date in the zone: its midnight (or, where the clocks skip midnight, the time they go to)."""
     return _lib.Rdate_picker_get_instant(date_picker)
+
+
+_lib.Rdate_picker_set_selection_mode.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdate_picker_set_selection_mode.restype = None
+
+
+def Rdate_picker_set_selection_mode(date_picker, mode):
+    """One date (default) or a range of two. In the range mode the field
+    shows "first – last" in the Format of the picker (the placeholder while
+    there is no range) and the calendar shows two months unless
+    Rdate_picker_set_month_count says another number."""
+    _lib.Rdate_picker_set_selection_mode(date_picker, int(mode))
+
+
+_lib.Rdate_picker_get_selection_mode.argtypes = [ctypes.c_uint32]
+_lib.Rdate_picker_get_selection_mode.restype = ctypes.c_int
+
+
+def Rdate_picker_get_selection_mode(date_picker):
+    return _e(RDateSelectionMode, _lib.Rdate_picker_get_selection_mode(date_picker))
+
+
+_lib.Rdate_picker_set_selection.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rdate_picker_set_selection.restype = None
+
+
+def Rdate_picker_set_selection(date_picker, start_year, start_month, start_day, end_year, end_month, end_day):
+    """Sets the range (no callback is called): the ends are swapped if the
+    first is the later, and kept inside the bounds of Rdate_picker_set_range.
+    The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML."""
+    _lib.Rdate_picker_set_selection(date_picker, start_year, start_month, start_day, end_year, end_month, end_day)
+
+
+_lib.Rdate_picker_get_selection.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rdate_picker_get_selection.restype = ctypes.c_int
+
+
+def Rdate_picker_get_selection(date_picker):
+    """The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL."""
+    start_year_ = ctypes.c_int()
+    start_month_ = ctypes.c_int()
+    start_day_ = ctypes.c_int()
+    end_year_ = ctypes.c_int()
+    end_month_ = ctypes.c_int()
+    end_day_ = ctypes.c_int()
+    result = _lib.Rdate_picker_get_selection(date_picker, ctypes.byref(start_year_), ctypes.byref(start_month_), ctypes.byref(start_day_), ctypes.byref(end_year_), ctypes.byref(end_month_), ctypes.byref(end_day_))
+    return (result, start_year_.value, start_month_.value, start_day_.value, end_year_.value, end_month_.value, end_day_.value)
+
+
+_lib.Rdate_picker_clear_selection.argtypes = [ctypes.c_uint32]
+_lib.Rdate_picker_clear_selection.restype = None
+
+
+def Rdate_picker_clear_selection(date_picker):
+    """No range any more: the field shows its placeholder."""
+    _lib.Rdate_picker_clear_selection(date_picker)
+
+
+_lib.Rdate_picker_get_selection_instants.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double)]
+_lib.Rdate_picker_get_selection_instants.restype = ctypes.c_int
+
+
+def Rdate_picker_get_selection_instants(date_picker):
+    """The range as instants of the time zone of the picker: the first
+    instant of the first day, and the first instant of the day after the
+    last one (an end excluded, so that the range holds its last day whole).
+    R_FALSE (and zeros) when there is no range."""
+    start_utc_ = ctypes.c_double()
+    end_utc_ = ctypes.c_double()
+    result = _lib.Rdate_picker_get_selection_instants(date_picker, ctypes.byref(start_utc_), ctypes.byref(end_utc_))
+    return (result, start_utc_.value, end_utc_.value)
+
+
+_lib.Rdate_picker_set_selection_callback.argtypes = [ctypes.c_uint32, RDateSelectionCallback, ctypes.c_void_p]
+_lib.Rdate_picker_set_selection_callback.restype = None
+
+
+def Rdate_picker_set_selection_callback(date_picker, callback, user_data=None):
+    _lib.Rdate_picker_set_selection_callback(date_picker, _callback(RDateSelectionCallback, _adapt_RDateSelectionCallback, callback), user_data)
+
+
+_lib.Rdate_picker_set_month_count.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdate_picker_set_month_count.restype = None
+
+
+def Rdate_picker_set_month_count(date_picker, months):
+    """The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML."""
+    _lib.Rdate_picker_set_month_count(date_picker, months)
+
+
+_lib.Rdate_picker_get_month_count.argtypes = [ctypes.c_uint32]
+_lib.Rdate_picker_get_month_count.restype = ctypes.c_int
+
+
+def Rdate_picker_get_month_count(date_picker):
+    """The months the calendar shows (the default resolved)."""
+    return _lib.Rdate_picker_get_month_count(date_picker)
+
+
+_lib.Rdate_picker_set_selection_limits.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rdate_picker_set_selection_limits.restype = None
+
+
+def Rdate_picker_set_selection_limits(date_picker, min_days, max_days):
+    """The fewest and the most days a range chosen by the user can have,
+    both ends counted (2 days = 1 night); 0: no limit. The days that would
+    break them cannot be clicked as the second end. MinDays, MaxDays in XML."""
+    _lib.Rdate_picker_set_selection_limits(date_picker, min_days, max_days)
+
+
+_lib.Rdate_picker_set_placeholder.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rdate_picker_set_placeholder.restype = None
+
+
+def Rdate_picker_set_placeholder(date_picker, text):
+    """Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder)."""
+    _lib.Rdate_picker_set_placeholder(date_picker, _s(text))
+
+
+_lib.Rdate_picker_add_preset.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rdate_picker_add_preset.restype = None
+
+
+def Rdate_picker_add_preset(date_picker, label, start_year, start_month, start_day, end_year, end_month, end_day):
+    """Adds a preset to the column at the left of the calendar: a click
+    chooses its range at once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth"
+    in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...)."""
+    _lib.Rdate_picker_add_preset(date_picker, _s(label), start_year, start_month, start_day, end_year, end_month, end_day)
+
+
+_lib.Rdate_picker_clear_presets.argtypes = [ctypes.c_uint32]
+_lib.Rdate_picker_clear_presets.restype = None
+
+
+def Rdate_picker_clear_presets(date_picker):
+    _lib.Rdate_picker_clear_presets(date_picker)
+
+
+_lib.Rdate_picker_get_preset_count.argtypes = [ctypes.c_uint32]
+_lib.Rdate_picker_get_preset_count.restype = ctypes.c_int
+
+
+def Rdate_picker_get_preset_count(date_picker):
+    return _lib.Rdate_picker_get_preset_count(date_picker)
 
 
 _lib.Rtime_picker_set_time.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int]

@@ -27,6 +27,9 @@ struct rvn_pwindow_t {
 	/* picture in picture, and what to come back to */
 	int pip;
 	int pip_x, pip_y, pip_width, pip_height;
+	/* RAVEN_NULL_MAXIMIZE_FILLS: maximized, it fills the work area; what it comes back to */
+	int has_normal;
+	int normal_x, normal_y, normal_width, normal_height;
 };
 
 static struct {
@@ -43,6 +46,8 @@ static struct {
 	/* the taskbar, as a system would keep it */
 	uint32_t icon_menu_count;
 	int jump_tasks;
+	/* RAVEN_NULL_MAXIMIZE_FILLS=1: a maximized window takes the work area of its monitor, as on a desktop */
+	int maximize_fills;
 } g_null;
 
 static int rvn_null_init(rvn_pevent_handler_t handler, rvn_pregion_handler_t regions) {
@@ -52,6 +57,8 @@ static int rvn_null_init(rvn_pevent_handler_t handler, rvn_pregion_handler_t reg
 	{
 		const char* value = getenv("RAVEN_NULL_SYSTEM_MENU_BAR");
 		g_null.system_menu_bar = value && value[0] == '1';
+		value = getenv("RAVEN_NULL_MAXIMIZE_FILLS");
+		g_null.maximize_fills = value && value[0] == '1';
 	}
 	rvn_mutex_init(&g_null.mutex);
 	rvn_cond_init(&g_null.cond);
@@ -135,9 +142,46 @@ static void rvn_null_window_show(rvn_pwindow_t* window, int visible) {
 	RVN_UNUSED(visible);
 }
 
+static int rvn_null_monitors(rvn_pmonitor_t* monitors, int max);
+
+/* The monitor a point is on (the nearest one), as a window manager finds it. */
+static rvn_pmonitor_t rvn_null_monitor_at(int x, int y) {
+	rvn_pmonitor_t list[16];
+	int count = rvn_null_monitors(list, 16), i, best = 0;
+	long long best_distance = -1;
+	for (i = 0; i < count; i++) {
+		long long dx = x < list[i].x ? list[i].x - x : (x >= list[i].x + list[i].width ? x - (list[i].x + list[i].width - 1) : 0);
+		long long dy = y < list[i].y ? list[i].y - y : (y >= list[i].y + list[i].height ? y - (list[i].y + list[i].height - 1) : 0);
+		long long distance = dx * dx + dy * dy;
+		if (best_distance < 0 || distance < best_distance) {
+			best_distance = distance;
+			best = i;
+		}
+	}
+	return list[best];
+}
+
+static void rvn_null_window_set_size(rvn_pwindow_t* window, int width, int height);
+
 static void rvn_null_window_set_state(rvn_pwindow_t* window, rvn_pwindow_state_t state) {
 	rvn_pevent_t event;
 	if (window->state == state) return;
+	if (g_null.maximize_fills && state == RVN_PWINDOW_MAXIMIZED && window->state == RVN_PWINDOW_NORMAL) {
+		rvn_pmonitor_t monitor = rvn_null_monitor_at(window->x + window->width / 2, window->y + window->height / 2);
+		window->has_normal = R_TRUE;
+		window->normal_x = window->x;
+		window->normal_y = window->y;
+		window->normal_width = window->width;
+		window->normal_height = window->height;
+		window->x = monitor.work_x;
+		window->y = monitor.work_y;
+		rvn_null_window_set_size(window, monitor.work_width, monitor.work_height);
+	} else if (window->has_normal && state == RVN_PWINDOW_NORMAL && window->state == RVN_PWINDOW_MAXIMIZED) {
+		window->has_normal = R_FALSE;
+		window->x = window->normal_x;
+		window->y = window->normal_y;
+		rvn_null_window_set_size(window, window->normal_width, window->normal_height);
+	}
 	window->state = state;
 	memset(&event, 0, sizeof(event));
 	event.type = RVN_PEVENT_STATE;
@@ -314,6 +358,75 @@ static void rvn_null_window_focus(rvn_pwindow_t* window) {
 	rvn_null_focus_event(window, R_TRUE);
 }
 
+/*
+ * The monitors: one of 1920 x 1080 pixels, or those of RAVEN_NULL_MONITORS
+ * (for the tests), "x,y,width,height[,scale[,work_x,work_y,work_width,work_height]]"
+ * separated by ';', the primary one first.
+ */
+static int rvn_null_monitors(rvn_pmonitor_t* monitors, int max) {
+	const char* text = getenv("RAVEN_NULL_MONITORS");
+	int count = 0;
+	while (text && *text && count < max && count < 16) {
+		double values[9];
+		int n = 0;
+		char* end;
+		while (n < 9) {
+			values[n] = strtod(text, &end);
+			if (end == text) break;
+			n++;
+			text = end;
+			if (*text != ',') break;
+			text++;
+		}
+		if (n == 4 || n == 5 || n == 9) {
+			rvn_pmonitor_t* monitor = &monitors[count++];
+			monitor->x = (int)values[0];
+			monitor->y = (int)values[1];
+			monitor->width = (int)values[2];
+			monitor->height = (int)values[3];
+			monitor->scale = n >= 5 && values[4] > 0.0 ? (float)values[4] : 1.0f;
+			/* (positions and sizes are pixels here: a window of one logical unit is `scale` pixels) */
+			monitor->unit = monitor->scale;
+			if (n == 9) {
+				monitor->work_x = (int)values[5];
+				monitor->work_y = (int)values[6];
+				monitor->work_width = (int)values[7];
+				monitor->work_height = (int)values[8];
+			} else {
+				monitor->work_x = monitor->x;
+				monitor->work_y = monitor->y;
+				monitor->work_width = monitor->width;
+				monitor->work_height = monitor->height;
+			}
+		}
+		while (*text && *text != ';') text++;
+		if (*text == ';') text++;
+	}
+	if (count == 0 && max > 0) {
+		memset(monitors, 0, sizeof(*monitors));
+		monitors->width = monitors->work_width = 1920;
+		monitors->height = monitors->work_height = 1080;
+		monitors->scale = monitors->unit = 1.0f;
+		count = 1;
+	}
+	return count;
+}
+
+static int rvn_null_window_get_normal_rect(rvn_pwindow_t* window, int* x, int* y, int* width, int* height) {
+	if (!window->has_normal) {
+		*x = window->x;
+		*y = window->y;
+		*width = window->width;
+		*height = window->height;
+	} else {
+		*x = window->normal_x;
+		*y = window->normal_y;
+		*width = window->normal_width;
+		*height = window->normal_height;
+	}
+	return R_TRUE;
+}
+
 /* Centered on the same work area of 1920 x 1080 pixels. */
 static void rvn_null_window_center(rvn_pwindow_t* window) {
 	window->x = (1920 - window->width) / 2;
@@ -450,6 +563,8 @@ const rvn_platform_t* rvn_platform_null(void) {
 		.window_set_opacity = rvn_null_window_set_opacity,
 		.window_set_picture_in_picture = rvn_null_window_set_picture_in_picture,
 		.window_center = rvn_null_window_center,
+		.monitors = rvn_null_monitors,
+		.window_get_normal_rect = rvn_null_window_get_normal_rect,
 		.window_set_topmost = rvn_null_window_set_topmost,
 		.window_set_menu_bar = rvn_null_window_set_menu_bar,
 		.window_set_progress = rvn_null_window_set_progress,
