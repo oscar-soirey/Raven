@@ -186,6 +186,11 @@ int rvn_table_cursor_row(const rvn_widget_t* widget) {
 	return rvn_table_cursor((const rvn_table_t*)widget);
 }
 
+float rvn_table_column_wanted_width(const rvn_widget_t* widget, int column) {
+	const rvn_table_t* table = (const rvn_table_t*)widget;
+	return column >= 0 && (uint32_t)column < (uint32_t)table->column_count ? table->columns[column].width : 0.0f;
+}
+
 /* ---------------------------------------------------------------------------
  *  The multiple selection: sorted ranges of rows
  * ------------------------------------------------------------------------- */
