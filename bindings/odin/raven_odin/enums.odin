@@ -145,6 +145,17 @@ Window_System :: enum i32 {
 	Uikit = 0x0097,
 }
 
+// Whether the state of a widget is remembered with the window it is in
+// (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+Remember :: enum i32 {
+	// Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not.
+	Default = 0x0D10,
+	// Remembered when it has a name, a ScrollBox (its scroll offset) too.
+	Always = 0x0D11,
+	// Neither the widget nor what it contains is remembered.
+	Never = 0x0D12,
+}
+
 // What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
 Text_Input_Type :: enum i32 {
 	Text = 0x0B60,
@@ -1062,6 +1073,14 @@ Table_Column_Kind :: enum i32 {
 	Check = 0x0BD1,
 	// A progress bar, from a number 0..1 or a percentage ("45%"); an empty cell shows nothing.
 	Progress = 0x0BD2,
+}
+
+// What a DatePicker chooses (SelectionMode="Single|Range" in XML).
+Date_Selection_Mode :: enum i32 {
+	// One date (the default): Rdate_picker_get_date.
+	Single = 0x0D00,
+	// A first and a last day: Rdate_picker_get_selection.
+	Range = 0x0D01,
 }
 
 // Shorthands of Rtext_editor_set_language for two languages.

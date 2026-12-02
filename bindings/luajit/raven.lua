@@ -103,6 +103,11 @@ typedef enum RWindowSystem {
 	R_WINDOW_SYSTEM_ANDROID = 150,
 	R_WINDOW_SYSTEM_UIKIT = 151,
 } RWindowSystem;
+typedef enum RRemember {
+	R_REMEMBER_DEFAULT = 3344,
+	R_REMEMBER_ALWAYS = 3345,
+	R_REMEMBER_NEVER = 3346,
+} RRemember;
 typedef enum RTextInputType {
 	R_TEXT_INPUT_TYPE_TEXT = 2912,
 	R_TEXT_INPUT_TYPE_EMAIL = 2913,
@@ -673,6 +678,10 @@ typedef enum RTableColumnKind {
 	R_TABLE_COLUMN_CHECK = 3025,
 	R_TABLE_COLUMN_PROGRESS = 3026,
 } RTableColumnKind;
+typedef enum RDateSelectionMode {
+	R_DATE_SELECTION_SINGLE = 3328,
+	R_DATE_SELECTION_RANGE = 3329,
+} RDateSelectionMode;
 typedef enum RSyntax {
 	R_SYNTAX_NONE = 832,
 	R_SYNTAX_XML = 833,
@@ -1066,6 +1075,7 @@ typedef int (*RTreeTableHasChildrenCallback)(Rid tree_table, int node, void* use
 typedef const char* (*RTreeTableNodeTextCallback)(Rid tree_table, int node, int column, void* user_data);
 typedef Rid (*RTreeTableNodeIconCallback)(Rid tree_table, int node, void* user_data);
 typedef void (*RDateChangedCallback)(Rid date_picker, int year, int month, int day, void* user_data);
+typedef void (*RDateSelectionCallback)(Rid date_picker, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day, void* user_data);
 typedef void (*RTimeChangedCallback)(Rid time_picker, int hour, int minute, int second, void* user_data);
 typedef void (*RToastCallback)(Rid toast, void* user_data);
 typedef void (*RBreadcrumbCallback)(Rid breadcrumb, int index, void* user_data);
@@ -1663,6 +1673,21 @@ int Rdrag_external_supported(void);
 int Rdrag_external_is_active(void);
 void Rwindow_register_shortcut(Rid window, RKey key, Ruint modifiers, const char* action);
 void Rwindow_unregister_shortcut(Rid window, RKey key, Ruint modifiers);
+void Rapp_set_id(const char* id);
+const char* Rapp_get_id(void);
+void Rwindow_set_remember(Rid window, const char* key);
+const char* Rwindow_get_remember(Rid window);
+int Rwindow_save_state(Rid window);
+int Rwindow_restore_state(Rid window);
+void Rwidget_set_remember(Rid widget, RRemember mode);
+RRemember Rwidget_get_remember(Rid widget);
+void Rstate_set_string(const char* key, const char* value);
+const char* Rstate_get_string(const char* key, const char* fallback);
+void Rstate_clear(void);
+int Rstate_save(void);
+void Rstate_set_path(const char* path);
+const char* Rstate_get_path(void);
+void Rstate_set_save_delay(double seconds);
 void Rtouch_get_settings(RTouchSettings* settings);
 void Rtouch_set_settings(const RTouchSettings* settings);
 void Rtouch_get_default_settings(RTouchSettings* settings);
@@ -2193,6 +2218,20 @@ void Rdate_picker_set_time_zone(Rid date_picker, const char* zone);
 const char* Rdate_picker_get_time_zone(Rid date_picker);
 void Rdate_picker_set_instant(Rid date_picker, double utc);
 double Rdate_picker_get_instant(Rid date_picker);
+void Rdate_picker_set_selection_mode(Rid date_picker, RDateSelectionMode mode);
+RDateSelectionMode Rdate_picker_get_selection_mode(Rid date_picker);
+void Rdate_picker_set_selection(Rid date_picker, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day);
+int Rdate_picker_get_selection(Rid date_picker, int* start_year, int* start_month, int* start_day, int* end_year, int* end_month, int* end_day);
+void Rdate_picker_clear_selection(Rid date_picker);
+int Rdate_picker_get_selection_instants(Rid date_picker, double* start_utc, double* end_utc);
+void Rdate_picker_set_selection_callback(Rid date_picker, RDateSelectionCallback callback, void* user_data);
+void Rdate_picker_set_month_count(Rid date_picker, int months);
+int Rdate_picker_get_month_count(Rid date_picker);
+void Rdate_picker_set_selection_limits(Rid date_picker, int min_days, int max_days);
+void Rdate_picker_set_placeholder(Rid date_picker, const char* text);
+void Rdate_picker_add_preset(Rid date_picker, const char* label, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day);
+void Rdate_picker_clear_presets(Rid date_picker);
+int Rdate_picker_get_preset_count(Rid date_picker);
 void Rtime_picker_set_time(Rid time_picker, int hour, int minute, int second);
 void Rtime_picker_get_time(Rid time_picker, int* hour, int* minute, int* second);
 void Rtime_picker_set_seconds_visible(Rid time_picker, int visible);

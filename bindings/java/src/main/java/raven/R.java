@@ -350,6 +350,20 @@ public final class R {
     public static final int R_WINDOW_SYSTEM_ANDROID = 0x0096;
     public static final int R_WINDOW_SYSTEM_UIKIT = 0x0097;
 
+    // RRemember: Whether the state of a widget is remembered with the window it is in
+    /**
+     * Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not.
+     */
+    public static final int R_REMEMBER_DEFAULT = 0x0D10;
+    /**
+     * Remembered when it has a name, a ScrollBox (its scroll offset) too.
+     */
+    public static final int R_REMEMBER_ALWAYS = 0x0D11;
+    /**
+     * Neither the widget nor what it contains is remembered.
+     */
+    public static final int R_REMEMBER_NEVER = 0x0D12;
+
     // RTextInputType: What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
     public static final int R_TEXT_INPUT_TYPE_TEXT = 0x0B60;
     public static final int R_TEXT_INPUT_TYPE_EMAIL = 0x0B61;
@@ -1538,6 +1552,16 @@ public final class R {
      * A progress bar, from a number 0..1 or a percentage ("45%"); an empty cell shows nothing.
      */
     public static final int R_TABLE_COLUMN_PROGRESS = 0x0BD2;
+
+    // RDateSelectionMode: What a DatePicker chooses (SelectionMode="Single|Range" in XML).
+    /**
+     * One date (the default): Rdate_picker_get_date.
+     */
+    public static final int R_DATE_SELECTION_SINGLE = 0x0D00;
+    /**
+     * A first and a last day: Rdate_picker_get_selection.
+     */
+    public static final int R_DATE_SELECTION_RANGE = 0x0D01;
 
     // RSyntax: Shorthands of Rtext_editor_set_language for two languages.
     public static final int R_SYNTAX_NONE = 0x0340;
@@ -6491,6 +6515,29 @@ public final class R {
     }
 
     /**
+     * Called once per range the user chooses (in the calendar or with a
+     * preset), not on the first click. The changed callback is called then too,
+     * with the first day, and the action of the widget is fired.
+     */
+    @FunctionalInterface
+    public interface RDateSelectionCallback {
+        void invoke(int date_picker, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day, MemorySegment user_data);
+    }
+
+    private static void RDateSelectionCallback$raw(RDateSelectionCallback f, int date_picker, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day, MemorySegment user_data) {
+        try {
+            f.invoke(date_picker, start_year, start_month, start_day, end_year, end_month, end_day, user_data);
+        } catch (Throwable t) {
+            // an exception must not cross C: it is reported here
+            t.printStackTrace();
+        }
+    }
+
+    private static MemorySegment upcall(RDateSelectionCallback f) {
+        return stub(f, RDateSelectionCallback.class, "RDateSelectionCallback$raw", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS));
+    }
+
+    /**
      * Called when the user changes the time. This also fires the action of the widget.
      */
     @FunctionalInterface
@@ -10796,6 +10843,271 @@ public final class R {
         if ($h == null) Rwindow_unregister_shortcut$ = $h = find("Rwindow_unregister_shortcut", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT));
         try {
             $h.invokeExact(window, key, modifiers);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rapp_set_id$;
+
+    /**
+     * The name of the application, as a reverse domain name
+     * ("com.example.notes"): the folder of its remembered state. May be
+     * called before Rinit. Without it, RInitDesc::app_name is used, else
+     * "raven". Characters other than letters, digits, '.', '-' and '_'
+     * become '_'.
+     */
+    public static void Rapp_set_id(String id) {
+        MethodHandle $h = Rapp_set_id$;
+        if ($h == null) Rapp_set_id$ = $h = find("Rapp_set_id", FunctionDescriptor.ofVoid(ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment id$ = id == null ? MemorySegment.NULL : utf8($a, id);
+            $h.invokeExact(id$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rapp_get_id$;
+
+    /**
+     * Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+     */
+    public static String Rapp_get_id() {
+        MethodHandle $h = Rapp_get_id$;
+        if ($h == null) Rapp_get_id$ = $h = find("Rapp_get_id", FunctionDescriptor.of(ADDRESS));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact();
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwindow_set_remember$;
+
+    /**
+     * Remembers the window under `key` (several windows take
+     * different keys): what was saved under that key is put back now, the
+     * size and place at once and the state of the widgets at the next
+     * layout, then the window is saved as it changes. NULL stops remembering
+     * it (what was saved stays). To see no jump from the default size,
+     * create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+     * (XML does that for Remember="key").
+     */
+    public static void Rwindow_set_remember(int window, String key) {
+        MethodHandle $h = Rwindow_set_remember$;
+        if ($h == null) Rwindow_set_remember$ = $h = find("Rwindow_set_remember", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment key$ = key == null ? MemorySegment.NULL : utf8($a, key);
+            $h.invokeExact(window, key$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwindow_get_remember$;
+
+    /**
+     * Returns: The key given to Rwindow_set_remember, or NULL.
+     */
+    public static String Rwindow_get_remember(int window) {
+        MethodHandle $h = Rwindow_get_remember$;
+        if ($h == null) Rwindow_get_remember$ = $h = find("Rwindow_get_remember", FunctionDescriptor.of(ADDRESS, JAVA_INT));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact(window);
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwindow_save_state$;
+
+    /**
+     * Saves the window and its widgets now and writes the file.
+     * Returns: R_FALSE when the window is not remembered or the file cannot be written.
+     */
+    public static int Rwindow_save_state(int window) {
+        MethodHandle $h = Rwindow_save_state$;
+        if ($h == null) Rwindow_save_state$ = $h = find("Rwindow_save_state", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(window);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwindow_restore_state$;
+
+    /**
+     * Puts back what was saved for the window now (its widgets
+     * included): after the application has built content that was not there
+     * at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it.
+     */
+    public static int Rwindow_restore_state(int window) {
+        MethodHandle $h = Rwindow_restore_state$;
+        if ($h == null) Rwindow_restore_state$ = $h = find("Rwindow_restore_state", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(window);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_set_remember$;
+
+    /**
+     * Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT.
+     */
+    public static void Rwidget_set_remember(int widget, int mode) {
+        MethodHandle $h = Rwidget_set_remember$;
+        if ($h == null) Rwidget_set_remember$ = $h = find("Rwidget_set_remember", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(widget, mode);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_get_remember$;
+
+    public static int Rwidget_get_remember(int widget) {
+        MethodHandle $h = Rwidget_get_remember$;
+        if ($h == null) Rwidget_get_remember$ = $h = find("Rwidget_get_remember", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(widget);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_set_string$;
+
+    /**
+     * Keeps a value of the application in the same file (the last
+     * file opened, a choice of the user): it is there at the next launch.
+     * NULL removes it. Written with the rest (Rstate_save to write now).
+     */
+    public static void Rstate_set_string(String key, String value) {
+        MethodHandle $h = Rstate_set_string$;
+        if ($h == null) Rstate_set_string$ = $h = find("Rstate_set_string", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment key$ = key == null ? MemorySegment.NULL : utf8($a, key);
+            MemorySegment value$ = value == null ? MemorySegment.NULL : utf8($a, value);
+            $h.invokeExact(key$, value$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_get_string$;
+
+    /**
+     * Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+     */
+    public static String Rstate_get_string(String key, String fallback) {
+        MethodHandle $h = Rstate_get_string$;
+        if ($h == null) Rstate_get_string$ = $h = find("Rstate_get_string", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment key$ = key == null ? MemorySegment.NULL : utf8($a, key);
+            MemorySegment fallback$ = fallback == null ? MemorySegment.NULL : utf8($a, fallback);
+            MemorySegment $r = (MemorySegment) $h.invokeExact(key$, fallback$);
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_clear$;
+
+    /**
+     * Forgets everything remembered (windows, widgets and values); the
+     * file is emptied at the next save. A window still remembered is saved
+     * again when it changes or closes: Rwindow_set_remember(window, NULL)
+     * first for a next launch that starts from the defaults.
+     */
+    public static void Rstate_clear() {
+        MethodHandle $h = Rstate_clear$;
+        if ($h == null) Rstate_clear$ = $h = find("Rstate_clear", FunctionDescriptor.ofVoid());
+        try {
+            $h.invokeExact();
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_save$;
+
+    /**
+     * Writes what changed now. Returns: R_FALSE when the file cannot be written.
+     */
+    public static int Rstate_save() {
+        MethodHandle $h = Rstate_save$;
+        if ($h == null) Rstate_save$ = $h = find("Rstate_save", FunctionDescriptor.of(JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact();
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_set_path$;
+
+    /**
+     * The file of the remembered state. NULL (the default): state.ini
+     * in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+     * variable is set, else in
+     *   Windows   %APPDATA%
+     *   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+     *   Linux     $XDG_STATE_HOME, else ~/.local/state
+     *   Android   the internal storage of the application
+     *   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+     * A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+     * file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+     * memory only, and Rstate_get_path gives "".
+     */
+    public static void Rstate_set_path(String path) {
+        MethodHandle $h = Rstate_set_path$;
+        if ($h == null) Rstate_set_path$ = $h = find("Rstate_set_path", FunctionDescriptor.ofVoid(ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment path$ = path == null ? MemorySegment.NULL : utf8($a, path);
+            $h.invokeExact(path$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_get_path$;
+
+    /**
+     * Returns: The file of the remembered state (it may not exist yet).
+     */
+    public static String Rstate_get_path() {
+        MethodHandle $h = Rstate_get_path$;
+        if ($h == null) Rstate_get_path$ = $h = find("Rstate_get_path", FunctionDescriptor.of(ADDRESS));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact();
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rstate_set_save_delay$;
+
+    /**
+     * Seconds a change has to settle before it is written. Default: 1.
+     */
+    public static void Rstate_set_save_delay(double seconds) {
+        MethodHandle $h = Rstate_set_save_delay$;
+        if ($h == null) Rstate_set_save_delay$ = $h = find("Rstate_set_save_delay", FunctionDescriptor.ofVoid(JAVA_DOUBLE));
+        try {
+            $h.invokeExact(seconds);
         } catch (Throwable $t) {
             throw fail($t);
         }
@@ -19029,6 +19341,243 @@ public final class R {
         if ($h == null) Rdate_picker_get_instant$ = $h = find("Rdate_picker_get_instant", FunctionDescriptor.of(JAVA_DOUBLE, JAVA_INT));
         try {
             double $r = (double) $h.invokeExact(date_picker);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_set_selection_mode$;
+
+    /**
+     * One date (default) or a range of two. In the range mode the field
+     * shows "first – last" in the Format of the picker (the placeholder while
+     * there is no range) and the calendar shows two months unless
+     * Rdate_picker_set_month_count says another number.
+     */
+    public static void Rdate_picker_set_selection_mode(int date_picker, int mode) {
+        MethodHandle $h = Rdate_picker_set_selection_mode$;
+        if ($h == null) Rdate_picker_set_selection_mode$ = $h = find("Rdate_picker_set_selection_mode", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(date_picker, mode);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_get_selection_mode$;
+
+    public static int Rdate_picker_get_selection_mode(int date_picker) {
+        MethodHandle $h = Rdate_picker_get_selection_mode$;
+        if ($h == null) Rdate_picker_get_selection_mode$ = $h = find("Rdate_picker_get_selection_mode", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(date_picker);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_set_selection$;
+
+    /**
+     * Sets the range (no callback is called): the ends are swapped if the
+     * first is the later, and kept inside the bounds of Rdate_picker_set_range.
+     * The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML.
+     */
+    public static void Rdate_picker_set_selection(int date_picker, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day) {
+        MethodHandle $h = Rdate_picker_set_selection$;
+        if ($h == null) Rdate_picker_set_selection$ = $h = find("Rdate_picker_set_selection", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(date_picker, start_year, start_month, start_day, end_year, end_month, end_day);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_get_selection$;
+
+    /**
+     * The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL.
+     */
+    public static int Rdate_picker_get_selection(int date_picker, int[] start_year, int[] start_month, int[] start_day, int[] end_year, int[] end_month, int[] end_day) {
+        MethodHandle $h = Rdate_picker_get_selection$;
+        if ($h == null) Rdate_picker_get_selection$ = $h = find("Rdate_picker_get_selection", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment start_year$ = start_year == null ? MemorySegment.NULL : $a.allocate(JAVA_INT);
+            MemorySegment start_month$ = start_month == null ? MemorySegment.NULL : $a.allocate(JAVA_INT);
+            MemorySegment start_day$ = start_day == null ? MemorySegment.NULL : $a.allocate(JAVA_INT);
+            MemorySegment end_year$ = end_year == null ? MemorySegment.NULL : $a.allocate(JAVA_INT);
+            MemorySegment end_month$ = end_month == null ? MemorySegment.NULL : $a.allocate(JAVA_INT);
+            MemorySegment end_day$ = end_day == null ? MemorySegment.NULL : $a.allocate(JAVA_INT);
+            int $r = (int) $h.invokeExact(date_picker, start_year$, start_month$, start_day$, end_year$, end_month$, end_day$);
+            if (start_year != null && start_year.length > 0) start_year[0] = start_year$.get(JAVA_INT, 0);
+            if (start_month != null && start_month.length > 0) start_month[0] = start_month$.get(JAVA_INT, 0);
+            if (start_day != null && start_day.length > 0) start_day[0] = start_day$.get(JAVA_INT, 0);
+            if (end_year != null && end_year.length > 0) end_year[0] = end_year$.get(JAVA_INT, 0);
+            if (end_month != null && end_month.length > 0) end_month[0] = end_month$.get(JAVA_INT, 0);
+            if (end_day != null && end_day.length > 0) end_day[0] = end_day$.get(JAVA_INT, 0);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_clear_selection$;
+
+    /**
+     * No range any more: the field shows its placeholder.
+     */
+    public static void Rdate_picker_clear_selection(int date_picker) {
+        MethodHandle $h = Rdate_picker_clear_selection$;
+        if ($h == null) Rdate_picker_clear_selection$ = $h = find("Rdate_picker_clear_selection", FunctionDescriptor.ofVoid(JAVA_INT));
+        try {
+            $h.invokeExact(date_picker);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_get_selection_instants$;
+
+    /**
+     * The range as instants of the time zone of the picker: the first
+     * instant of the first day, and the first instant of the day after the
+     * last one (an end excluded, so that the range holds its last day whole).
+     * R_FALSE (and zeros) when there is no range.
+     */
+    public static int Rdate_picker_get_selection_instants(int date_picker, double[] start_utc, double[] end_utc) {
+        MethodHandle $h = Rdate_picker_get_selection_instants$;
+        if ($h == null) Rdate_picker_get_selection_instants$ = $h = find("Rdate_picker_get_selection_instants", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment start_utc$ = start_utc == null ? MemorySegment.NULL : $a.allocate(JAVA_DOUBLE);
+            MemorySegment end_utc$ = end_utc == null ? MemorySegment.NULL : $a.allocate(JAVA_DOUBLE);
+            int $r = (int) $h.invokeExact(date_picker, start_utc$, end_utc$);
+            if (start_utc != null && start_utc.length > 0) start_utc[0] = start_utc$.get(JAVA_DOUBLE, 0);
+            if (end_utc != null && end_utc.length > 0) end_utc[0] = end_utc$.get(JAVA_DOUBLE, 0);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_set_selection_callback$;
+
+    public static void Rdate_picker_set_selection_callback(int date_picker, RDateSelectionCallback callback, MemorySegment user_data) {
+        MethodHandle $h = Rdate_picker_set_selection_callback$;
+        if ($h == null) Rdate_picker_set_selection_callback$ = $h = find("Rdate_picker_set_selection_callback", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, ADDRESS));
+        try {
+            $h.invokeExact(date_picker, upcall(callback), (MemorySegment) (user_data == null ? MemorySegment.NULL : user_data));
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    public static void Rdate_picker_set_selection_callback(int date_picker, RDateSelectionCallback callback) {
+        Rdate_picker_set_selection_callback(date_picker, callback, (MemorySegment) null);
+    }
+
+    private static MethodHandle Rdate_picker_set_month_count$;
+
+    /**
+     * The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML.
+     */
+    public static void Rdate_picker_set_month_count(int date_picker, int months) {
+        MethodHandle $h = Rdate_picker_set_month_count$;
+        if ($h == null) Rdate_picker_set_month_count$ = $h = find("Rdate_picker_set_month_count", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(date_picker, months);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_get_month_count$;
+
+    /**
+     * The months the calendar shows (the default resolved).
+     */
+    public static int Rdate_picker_get_month_count(int date_picker) {
+        MethodHandle $h = Rdate_picker_get_month_count$;
+        if ($h == null) Rdate_picker_get_month_count$ = $h = find("Rdate_picker_get_month_count", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(date_picker);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_set_selection_limits$;
+
+    /**
+     * The fewest and the most days a range chosen by the user can have,
+     * both ends counted (2 days = 1 night); 0: no limit. The days that would
+     * break them cannot be clicked as the second end. MinDays, MaxDays in XML.
+     */
+    public static void Rdate_picker_set_selection_limits(int date_picker, int min_days, int max_days) {
+        MethodHandle $h = Rdate_picker_set_selection_limits$;
+        if ($h == null) Rdate_picker_set_selection_limits$ = $h = find("Rdate_picker_set_selection_limits", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(date_picker, min_days, max_days);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_set_placeholder$;
+
+    /**
+     * Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder).
+     */
+    public static void Rdate_picker_set_placeholder(int date_picker, String text) {
+        MethodHandle $h = Rdate_picker_set_placeholder$;
+        if ($h == null) Rdate_picker_set_placeholder$ = $h = find("Rdate_picker_set_placeholder", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment text$ = text == null ? MemorySegment.NULL : utf8($a, text);
+            $h.invokeExact(date_picker, text$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_add_preset$;
+
+    /**
+     * Adds a preset to the column at the left of the calendar: a click
+     * chooses its range at once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth"
+     * in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...).
+     */
+    public static void Rdate_picker_add_preset(int date_picker, String label, int start_year, int start_month, int start_day, int end_year, int end_month, int end_day) {
+        MethodHandle $h = Rdate_picker_add_preset$;
+        if ($h == null) Rdate_picker_add_preset$ = $h = find("Rdate_picker_add_preset", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment label$ = label == null ? MemorySegment.NULL : utf8($a, label);
+            $h.invokeExact(date_picker, label$, start_year, start_month, start_day, end_year, end_month, end_day);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_clear_presets$;
+
+    public static void Rdate_picker_clear_presets(int date_picker) {
+        MethodHandle $h = Rdate_picker_clear_presets$;
+        if ($h == null) Rdate_picker_clear_presets$ = $h = find("Rdate_picker_clear_presets", FunctionDescriptor.ofVoid(JAVA_INT));
+        try {
+            $h.invokeExact(date_picker);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdate_picker_get_preset_count$;
+
+    public static int Rdate_picker_get_preset_count(int date_picker) {
+        MethodHandle $h = Rdate_picker_get_preset_count$;
+        if ($h == null) Rdate_picker_get_preset_count$ = $h = find("Rdate_picker_get_preset_count", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(date_picker);
             return $r;
         } catch (Throwable $t) {
             throw fail($t);

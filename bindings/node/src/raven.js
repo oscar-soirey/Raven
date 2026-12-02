@@ -234,6 +234,13 @@ export const RWindowSystem = _enum({
 });
 export const { R_WINDOW_SYSTEM_NONE, R_WINDOW_SYSTEM_WIN32, R_WINDOW_SYSTEM_X11, R_WINDOW_SYSTEM_WAYLAND, R_WINDOW_SYSTEM_COCOA, R_WINDOW_SYSTEM_EMSCRIPTEN, R_WINDOW_SYSTEM_ANDROID, R_WINDOW_SYSTEM_UIKIT } = RWindowSystem;
 
+export const RRemember = _enum({
+	R_REMEMBER_DEFAULT: 3344,
+	R_REMEMBER_ALWAYS: 3345,
+	R_REMEMBER_NEVER: 3346,
+});
+export const { R_REMEMBER_DEFAULT, R_REMEMBER_ALWAYS, R_REMEMBER_NEVER } = RRemember;
+
 export const RTextInputType = _enum({
 	R_TEXT_INPUT_TYPE_TEXT: 2912,
 	R_TEXT_INPUT_TYPE_EMAIL: 2913,
@@ -911,6 +918,12 @@ export const RTableColumnKind = _enum({
 	R_TABLE_COLUMN_PROGRESS: 3026,
 });
 export const { R_TABLE_COLUMN_TEXT, R_TABLE_COLUMN_CHECK, R_TABLE_COLUMN_PROGRESS } = RTableColumnKind;
+
+export const RDateSelectionMode = _enum({
+	R_DATE_SELECTION_SINGLE: 3328,
+	R_DATE_SELECTION_RANGE: 3329,
+});
+export const { R_DATE_SELECTION_SINGLE, R_DATE_SELECTION_RANGE } = RDateSelectionMode;
 
 export const RSyntax = _enum({
 	R_SYNTAX_NONE: 832,
@@ -4148,6 +4161,21 @@ export const Rdrag_external_supported = _lib.Rdrag_external_supported;
 export const Rdrag_external_is_active = _lib.Rdrag_external_is_active;
 export const Rwindow_register_shortcut = _lib.Rwindow_register_shortcut;
 export const Rwindow_unregister_shortcut = _lib.Rwindow_unregister_shortcut;
+export const Rapp_set_id = _lib.Rapp_set_id;
+export const Rapp_get_id = _lib.Rapp_get_id;
+export const Rwindow_set_remember = _lib.Rwindow_set_remember;
+export const Rwindow_get_remember = _lib.Rwindow_get_remember;
+export const Rwindow_save_state = _lib.Rwindow_save_state;
+export const Rwindow_restore_state = _lib.Rwindow_restore_state;
+export const Rwidget_set_remember = _lib.Rwidget_set_remember;
+export const Rwidget_get_remember = _lib.Rwidget_get_remember;
+export const Rstate_set_string = _lib.Rstate_set_string;
+export const Rstate_get_string = _lib.Rstate_get_string;
+export const Rstate_clear = _lib.Rstate_clear;
+export const Rstate_save = _lib.Rstate_save;
+export const Rstate_set_path = _lib.Rstate_set_path;
+export const Rstate_get_path = _lib.Rstate_get_path;
+export const Rstate_set_save_delay = _lib.Rstate_set_save_delay;
 export function Rtouch_get_settings(settings) {
 	return _lib.Rtouch_get_settings(_p(settings));
 }
@@ -4706,6 +4734,20 @@ export const Rdate_picker_set_time_zone = _lib.Rdate_picker_set_time_zone;
 export const Rdate_picker_get_time_zone = _lib.Rdate_picker_get_time_zone;
 export const Rdate_picker_set_instant = _lib.Rdate_picker_set_instant;
 export const Rdate_picker_get_instant = _lib.Rdate_picker_get_instant;
+export const Rdate_picker_set_selection_mode = _lib.Rdate_picker_set_selection_mode;
+export const Rdate_picker_get_selection_mode = _lib.Rdate_picker_get_selection_mode;
+export const Rdate_picker_set_selection = _lib.Rdate_picker_set_selection;
+export const Rdate_picker_get_selection = _lib.Rdate_picker_get_selection;
+export const Rdate_picker_clear_selection = _lib.Rdate_picker_clear_selection;
+export const Rdate_picker_get_selection_instants = _lib.Rdate_picker_get_selection_instants;
+export const Rdate_picker_set_selection_callback = _lib.Rdate_picker_set_selection_callback;
+export const Rdate_picker_set_month_count = _lib.Rdate_picker_set_month_count;
+export const Rdate_picker_get_month_count = _lib.Rdate_picker_get_month_count;
+export const Rdate_picker_set_selection_limits = _lib.Rdate_picker_set_selection_limits;
+export const Rdate_picker_set_placeholder = _lib.Rdate_picker_set_placeholder;
+export const Rdate_picker_add_preset = _lib.Rdate_picker_add_preset;
+export const Rdate_picker_clear_presets = _lib.Rdate_picker_clear_presets;
+export const Rdate_picker_get_preset_count = _lib.Rdate_picker_get_preset_count;
 export const Rtime_picker_set_time = _lib.Rtime_picker_set_time;
 export const Rtime_picker_get_time = _lib.Rtime_picker_get_time;
 export const Rtime_picker_set_seconds_visible = _lib.Rtime_picker_set_seconds_visible;
