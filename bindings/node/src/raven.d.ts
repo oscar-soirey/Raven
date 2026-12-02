@@ -6896,7 +6896,7 @@ export function Rdate_picker_clear_selection(date_picker: Rid): void;
  */
 export function Rdate_picker_get_selection_instants(date_picker: Rid): [result: number, start_utc: number, end_utc: number];
 
-export function Rdate_picker_set_selection_callback(date_picker: Rid, callback: RDateSelectionCallback | Pointer | null, user_data?: RPointer): void;
+export function Rdate_picker_set_selection_callback(date_picker: Rid, callback: RDateSelectionCallback | PointerLike | null, user_data?: RPointer): void;
 
 /** The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML. */
 export function Rdate_picker_set_month_count(date_picker: Rid, months: number): void;
