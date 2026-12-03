@@ -72,6 +72,7 @@ extern const rvn_widget_class_t rvn_class_carousel;
 extern const rvn_widget_class_t rvn_class_system_web_view;
 extern const rvn_widget_class_t rvn_class_diff_view;
 extern const rvn_widget_class_t rvn_class_mermaid_view;
+extern const rvn_widget_class_t rvn_class_tree_table;
 extern const rvn_widget_class_t rvn_class_rich_text_editor;
 
 /** Internal class types, outside of the public enum. */
