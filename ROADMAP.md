@@ -81,7 +81,7 @@ is a plan, not a promise: issues and pull requests can change the order.
   binary files marked, so that line endings stop changing with the machine.
 - [x] **Fuzzing in CI.** libFuzzer targets (`tests/fuzz`, `RAVEN_BUILD_FUZZERS`)
   for the XML parser and loader, fonts (TrueType, CFF, COLR, sbix,
-  collections), SVG, images (stb_image, GIF and APNG animations), the PNG
+  collections), SVG, images (stb_image, GIF and APNG animations), Lottie, the PNG
   encoder in a round trip, unified diffs and Raven Script, run on each pull
   request; the inputs that crashed are kept as tests of every build. CI also
   runs every test under AddressSanitizer, UBSan and LeakSanitizer (Linux), and
@@ -162,6 +162,13 @@ is a plan, not a promise: issues and pull requests can change the order.
   count, a callback at the end; `Animate` and `Loop` in XML. Raven's own GIF
   decoder, APNG frames through stb_image; frames composed on demand into one
   canvas (fuzzed under AddressSanitizer).
+- [x] Lottie animations (`LottieView`): Bodymovin JSON read by Raven and drawn
+  by the rasterizer of the SVG icons at the size shown; shapes, gradients,
+  trim paths, repeaters, masks, track mattes, parents, precompositions, eased
+  and spatial keyframes; play / pause / seek / segment / speed / loop on the
+  clock of the animations, a callback; `Rlottie_render` for pixels (fuzzed).
+- [ ] Lottie: text and image layers, effects, expressions, blend modes, merge
+  paths, star roundness, feathered masks.
 
 ### Windows and system
 

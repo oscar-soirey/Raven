@@ -161,6 +161,7 @@ for readability. The action fires on the main event of the widget:
 | Checkbox, Slider, SpinBox, ComboBox, TabView, Expander | the value changes |
 | TextInput | Enter is pressed |
 | ListView, TreeView, Table, TreeTable | a row is activated (double click or Enter) |
+| Image, LottieView | an animation that does not loop reaches its end |
 
 ```c
 static void on_save(Rid sender, const char* action, void* user_data) { ... }
@@ -319,6 +320,7 @@ panel uses the attributes that make sense for it.
 | `TreeView` | nested `<Item Text="..." Expanded="true" Icon="raven:folder">` children |
 | `TreeTable` (`TreeGrid`) | a `Table` whose rows nest: the `Table` attributes and `<Column>` children, then nested `<Row Cells="a|b" Icon="raven:folder" Expanded="true" HasChildren="true">` children (`<Item>` is the same, `<Cell>` children for texts holding a '\|'), `GuideLines`, `TypeSearch` (default true); sorting sorts the children of each node, the hierarchy stays |
 | `Image` | `Source` (path of an image, or an icon of Raven: `raven:search`; an animated GIF or APNG plays), `Tint`, `Stretch` (`Fill Fit Cover None`), `Region` (`u0,v0,u1,v1`), `CornerRadius`, `Animate` (`false`: an animation stays on its first frame until `Rimage_play`), `Loop` (times it plays, `0` for forever; default: what the file says). Its action fires when an animation stops after its last play |
+| `LottieView` (`Lottie`, `LottieAnimation`) | `Source` (a Lottie .json file: Bodymovin, from After Effects or LottieFiles), `AutoPlay` (default `true`), `Loop` (default `true`; `false`: it stops on its last frame and fires its action), `Speed` (`1` as the file says, `2` twice as fast, negative backwards), `Stretch` (`Fill Fit Cover None`, default `Fit`), `Segment` (`from,to`: the frames played), `Frame` (from 0), `Progress` (0 to 1 of the segment). Shapes, gradients, trim paths, repeaters, masks, track mattes, parents and precompositions are drawn; text and image layers, effects and expressions are not |
 | `Separator` | `Orientation` (`Horizontal` line by default) |
 | `MenuBar` | `<Menu>` children; `Native` (`false`: drawn in the window on macOS too, instead of the menu bar of the system) |
 | `Menu` | `Text`; children `<MenuItem>`, `<Separator/>` and nested `<Menu>` |

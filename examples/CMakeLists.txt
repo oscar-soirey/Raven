@@ -28,6 +28,7 @@
 #   mermaid          a Markdown document with Mermaid diagrams, and a live editor of a diagram
 #   date_range       a booking form: a range of nights in a two-month calendar, presets, the nights counted
 #   tree_table       a file explorer: a TreeTable of folders and files, icons, sizes, sorting, a share loaded when opened
+#   lottie           Lottie animations in LottieView widgets: a spinner, a check mark, a ball, a blob, a matte, a repeater
 #   browser          web pages in the interface, with the optional library raven_web
 #   music            a music player (no sound): an interface in several XML files,
 #                    tags made by the application, themes, the accent of the cover, an island
@@ -54,7 +55,7 @@ function(raven_add_example name)
 		file(GLOB_RECURSE assets CONFIGURE_DEPENDS
 			"${name}/*.xml" "${name}/*.svg" "${name}/*.md"
 			"${name}/*.frag" "${name}/*.png" "${name}/*.jpg"
-			"${name}/*.jpeg" "${name}/*.webp" "${name}/*.gif" "${name}/samples/*")
+			"${name}/*.jpeg" "${name}/*.webp" "${name}/*.gif" "${name}/*.json" "${name}/samples/*")
 		foreach(asset IN LISTS assets)
 			file(RELATIVE_PATH relative "${CMAKE_CURRENT_SOURCE_DIR}" "${asset}")
 			target_link_options(raven_${name} PRIVATE
@@ -98,6 +99,7 @@ raven_add_example(diff_view diff_view/main.c diff_view/diff_view.xml)
 raven_add_example(mermaid mermaid/main.c mermaid/mermaid.xml mermaid/document.md)
 raven_add_example(date_range date_range/main.c date_range/date_range.xml)
 raven_add_example(tree_table tree_table/main.c tree_table/tree_table.xml)
+raven_add_example(lottie lottie/main.c lottie/lottie.xml)
 raven_add_example(music music/main.c music/library.c music/tags.c music/music.h
 	music/ui/main.xml music/ui/widgets.xml music/ui/header.xml music/ui/sidebar.xml music/ui/home.xml
 	music/ui/collection.xml music/ui/search.xml music/ui/library.xml music/ui/settings.xml
