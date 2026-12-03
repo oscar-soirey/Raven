@@ -73,7 +73,13 @@ class RavenGui < Formula
 
     # libraven.a, with what pkg-config --static says it needs
     static = shell_output("#{formula_opt_bin("pkgconf")}/pkgconf --cflags --libs --static raven").chomp.split
-    static = static.map { |flag| (flag == "-lraven") ? (lib/"libraven.a").to_s : flag }
+    static = static.map do |flag|
+      if flag == "-lraven"
+        (lib/"libraven.a").to_s
+      else
+        flag
+      end
+    end
     system ENV.cc, "test.c", "-o", "test_static", *static
     system "./test_static"
 
