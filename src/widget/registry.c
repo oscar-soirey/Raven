@@ -66,6 +66,7 @@ static const rvn_widget_class_t* const g_classes[] = {
 	&rvn_class_system_web_view,
 	&rvn_class_diff_view,
 	&rvn_class_mermaid_view,
+	&rvn_class_tree_table,
 	&rvn_class_video_view
 };
 
@@ -104,7 +105,9 @@ static const struct { const char* alias; RWidgetType type; } g_aliases[] = {
 	{ "VideoPlayer", R_WIDGET_VIDEO_VIEW },
 	{ "Slideshow", R_WIDGET_CAROUSEL },
 	{ "DiffViewer", R_WIDGET_DIFF_VIEW },
-	{ "Mermaid", R_WIDGET_MERMAID_VIEW }
+	{ "Mermaid", R_WIDGET_MERMAID_VIEW },
+	{ "TreeGrid", R_WIDGET_TREE_TABLE },
+	{ "TreeListView", R_WIDGET_TREE_TABLE }
 };
 
 const rvn_widget_class_t* rvn_widget_class_by_type(RWidgetType type) {

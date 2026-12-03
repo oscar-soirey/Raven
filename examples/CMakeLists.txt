@@ -27,6 +27,7 @@
 #   diff_view        two versions of a file compared: side by side or unified, folds, changes, a note
 #   mermaid          a Markdown document with Mermaid diagrams, and a live editor of a diagram
 #   date_range       a booking form: a range of nights in a two-month calendar, presets, the nights counted
+#   tree_table       a file explorer: a TreeTable of folders and files, icons, sizes, sorting, a share loaded when opened
 #   media_player     a video with its controls, a playlist, and the sounds of an interface (media/)
 #   browser          web pages in the interface, with the optional library raven_web
 #   music            a music player (no sound): an interface in several XML files,
@@ -97,6 +98,7 @@ raven_add_example(animated_images animated_images/main.c animated_images/animate
 raven_add_example(diff_view diff_view/main.c diff_view/diff_view.xml)
 raven_add_example(mermaid mermaid/main.c mermaid/mermaid.xml mermaid/document.md)
 raven_add_example(date_range date_range/main.c date_range/date_range.xml)
+raven_add_example(tree_table tree_table/main.c tree_table/tree_table.xml)
 raven_add_example(media_player media_player/main.c media_player/media_player.xml)
 raven_add_example(music music/main.c music/library.c music/tags.c music/music.h
 	music/ui/main.xml music/ui/widgets.xml music/ui/header.xml music/ui/sidebar.xml music/ui/home.xml
