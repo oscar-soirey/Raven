@@ -760,6 +760,8 @@ Widget_Type :: enum i32 {
 	Diff_View = 0x0238,
 	// A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
 	Mermaid_View = 0x0239,
+	// A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
+	Tree_Table = 0x023A,
 }
 
 H_Align :: enum i32 {
