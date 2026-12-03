@@ -184,6 +184,10 @@ type
     ## Options of a search (Rtext_editor_set_search), a bitmask.
   RMarkerKind* = cint
     ## What a marker says about the text it underlines.
+  RRichTextStyle* = cint
+    ## Looks of text: a bitmask.
+  RRichTextBlock* = cint
+    ## Kinds of paragraphs.
   RHeaderButtons* = cint
     ## Buttons of a header bar.
   RTaskbarProgress* = cint
@@ -395,6 +399,18 @@ type
     ## refuse it: after Enter or Tab the field stays open on the text, so the
     ## user can correct it; after a click elsewhere the edit is dropped.
     ## Without a callback, a stored table keeps every text.
+  RTreeTableExpandCallback* = proc (tree_table: Rid, node: cint, expanded: cint, user_data: pointer) {.cdecl.}
+    ## Called when a node opens (before its children are asked: they can be added or loaded then) or closes.
+  RTreeTableChildCountCallback* = proc (tree_table: Rid, node: cint, user_data: pointer): cint {.cdecl.}
+    ## Virtual tree: how many children `node` has (0: the top-level nodes).
+  RTreeTableChildCallback* = proc (tree_table: Rid, parent: cint, index: cint, user_data: pointer): cint {.cdecl.}
+    ## Virtual tree: the child of `parent` at `index` (0 .. count - 1), a positive number naming it.
+  RTreeTableHasChildrenCallback* = proc (tree_table: Rid, node: cint, user_data: pointer): cint {.cdecl.}
+    ## Virtual tree: whether `node` has children (or may have: a folder not read yet), to draw its chevron.
+  RTreeTableNodeTextCallback* = proc (tree_table: Rid, node: cint, column: cint, user_data: pointer): cstring {.cdecl.}
+    ## Virtual tree: the text of a cell of `node`. NULL is "".
+  RTreeTableNodeIconCallback* = proc (tree_table: Rid, node: cint, user_data: pointer): Rid {.cdecl.}
+    ## Virtual tree: the icon of `node` (a texture, Ricon_get("folder")), or R_INVALID_ID.
   RDateChangedCallback* = proc (date_picker: Rid, year: cint, month: cint, day: cint, user_data: pointer) {.cdecl.}
     ## Called when the user chooses a date. This also fires the action of the widget.
   RDateSelectionCallback* = proc (date_picker: Rid, start_year: cint, start_month: cint, start_day: cint, end_year: cint, end_month: cint, end_day: cint, user_data: pointer) {.cdecl.}
@@ -459,6 +475,13 @@ type
     ## Called after each change made by the user (typing, pasting,
     ## undoing...) or by Rtext_editor_insert_text. The action of the widget
     ## (OnChanged in XML) fires at the same time.
+  RRichTextChangedCallback* = proc (editor: Rid, user_data: pointer) {.cdecl.}
+    ## Called after each change of the document (typing, pasting, undoing, formatting, the set functions). The action of the widget (OnChanged) fires too.
+  RRichTextLinkCallback* = proc (editor: Rid, url: cstring, user_data: pointer) {.cdecl.}
+    ## Called when a link is followed: Ctrl+click (Cmd+click), or a
+    ## click when the editor is read-only. Without a callback, a link
+    ## written action:name fires the action "name" and http, https and mailto
+    ## links open in the browser (Ropen_url).
   RTrayClickedCallback* = proc (tray: Rid, button: RMouseButton, user_data: pointer) {.cdecl.}
     ## Called when the tray icon is clicked (Rtray_set_clicked_callback).
   RDockCloseCallback* = proc (area: Rid, panel: Rid, user_data: pointer): cint {.cdecl.}
@@ -1854,6 +1877,10 @@ const
     ## The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h).
   R_WIDGET_MERMAID_VIEW*: RWidgetType = 0x0239
     ## A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
+  R_WIDGET_TREE_TABLE*: RWidgetType = 0x023A
+    ## A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
+  R_WIDGET_RICH_TEXT_EDITOR*: RWidgetType = 0x023B
+    ## Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h).
 
   # RHAlign
   R_HALIGN_FILL*: RHAlign = 0x0240
@@ -2179,6 +2206,29 @@ const
   R_MARKER_ERROR*: RMarkerKind = 0x0350
   R_MARKER_WARNING*: RMarkerKind = 0x0351
   R_MARKER_INFO*: RMarkerKind = 0x0352
+
+  # RRichTextStyle
+  R_RICH_TEXT_BOLD*: RRichTextStyle = 1
+  R_RICH_TEXT_ITALIC*: RRichTextStyle = 2
+  R_RICH_TEXT_UNDERLINE*: RRichTextStyle = 4
+  R_RICH_TEXT_STRIKETHROUGH*: RRichTextStyle = 8
+  R_RICH_TEXT_CODE*: RRichTextStyle = 0x0010
+    ## Inline code: a monospace font on a tile.
+  R_RICH_TEXT_LINK*: RRichTextStyle = 0x0020
+    ## Only in what Rrich_text_editor_get_style returns: the text is a link (Rrich_text_editor_set_link sets it).
+
+  # RRichTextBlock
+  R_RICH_TEXT_PARAGRAPH*: RRichTextBlock = 0x0CC0
+  R_RICH_TEXT_HEADING_1*: RRichTextBlock = 0x0CC1
+  R_RICH_TEXT_HEADING_2*: RRichTextBlock = 0x0CC2
+  R_RICH_TEXT_HEADING_3*: RRichTextBlock = 0x0CC3
+  R_RICH_TEXT_BULLET_LIST*: RRichTextBlock = 0x0CC4
+    ## An item of a bulleted list.
+  R_RICH_TEXT_NUMBERED_LIST*: RRichTextBlock = 0x0CC5
+    ## An item of a numbered list: numbered 1, 2, 3... in its list and its level.
+  R_RICH_TEXT_QUOTE*: RRichTextBlock = 0x0CC6
+  R_RICH_TEXT_CODE_BLOCK*: RRichTextBlock = 0x0CC7
+    ## A line of a block of code: monospace, kept as typed, no looks.
 
   # RHeaderButtons
   R_HEADER_NO_BUTTONS*: RHeaderButtons = 0
@@ -4262,6 +4312,75 @@ proc Rtable_is_cell_checked*(table: Rid, row: cint, column: cint): cint {.rapi.}
   ## A cell of a check column: R_TRUE when its text is "1", "true" or "yes". Any cell can be asked.
 proc Rtable_set_cell_checked*(table: Rid, row: cint, column: cint, checked: cint) {.rapi.}
   ## Stored rows: writes "1" or "0" in the cell (no callback is called).
+proc Rtree_table_add_node*(tree_table: Rid, parent: cint, cells: cstring): cint {.rapi.}
+  ## Adds a node at the end of the children of `parent` (0: the top
+  ## level), with its cells separated by '\|' as in Rtable_add_row (NULL:
+  ## empty). Returns: The number naming the node (> 0), or 0 on error.
+proc Rtree_table_insert_node*(tree_table: Rid, parent: cint, index: cint, cells: cstring): cint {.rapi.}
+  ## Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last).
+proc Rtree_table_remove_node*(tree_table: Rid, node: cint) {.rapi.}
+  ## Removes a node and every node under it.
+proc Rtree_table_move_node*(tree_table: Rid, node: cint, parent: cint, index: cint): cint {.rapi.}
+  ## Moves a node, with its subtree, among the children of `parent` at
+  ## `index` (-1: last). A node cannot go under itself. Returns: R_TRUE when moved.
+proc Rtree_table_is_node_valid*(tree_table: Rid, node: cint): cint {.rapi.}
+  ## R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown.
+proc Rtree_table_get_node_count*(tree_table: Rid): cint {.rapi.}
+  ## Stored nodes, shown or not (the root not counted).
+proc Rtree_table_get_parent*(tree_table: Rid, node: cint): cint {.rapi.}
+  ## The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown.
+proc Rtree_table_get_child_count*(tree_table: Rid, node: cint): cint {.rapi.}
+  ## Children of a node (0: the top-level nodes). Virtual: asks the application.
+proc Rtree_table_get_child*(tree_table: Rid, node: cint, index: cint): cint {.rapi.}
+  ## The child of a node at `index`, or 0. Virtual: asks the application.
+proc Rtree_table_get_depth*(tree_table: Rid, node: cint): cint {.rapi.}
+  ## Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown.
+proc Rtree_table_set_node_cell*(tree_table: Rid, node: cint, column: cint, text: cstring) {.rapi.}
+  ## The text of a cell of a stored node, shown or not.
+proc Rtree_table_get_node_cell*(tree_table: Rid, node: cint, column: cint): cstring {.rapi.}
+  ## The text of a cell of a node (virtual: asks the application). "" for none.
+proc Rtree_table_set_node_icon*(tree_table: Rid, node: cint, texture: Rid) {.rapi.}
+  ## An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none.
+proc Rtree_table_get_node_icon*(tree_table: Rid, node: cint): Rid {.rapi.}
+proc Rtree_table_set_node_has_children*(tree_table: Rid, node: cint, has_children: cint) {.rapi.}
+  ## A stored node shows a chevron before it has children
+  ## (HasChildren="true"): opening it calls the expanded callback, where the
+  ## application adds them (now, or later when they are loaded).
+proc Rtree_table_set_expanded*(tree_table: Rid, node: cint, expanded: cint) {.rapi.}
+  ## Opens or closes a node (a node inside a closed one keeps the state it is given).
+proc Rtree_table_is_expanded*(tree_table: Rid, node: cint): cint {.rapi.}
+proc Rtree_table_expand_all*(tree_table: Rid, node: cint) {.rapi.}
+  ## Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it.
+proc Rtree_table_collapse_all*(tree_table: Rid, node: cint) {.rapi.}
+  ## Closes a node and every node under it (0: the whole tree).
+proc Rtree_table_get_row_node*(tree_table: Rid, row: cint): cint {.rapi.}
+  ## The node shown at a row, 0 for none.
+proc Rtree_table_get_node_row*(tree_table: Rid, node: cint): cint {.rapi.}
+  ## The row a node is shown at, -1 when it is inside a closed node (or does not exist).
+proc Rtree_table_reveal_node*(tree_table: Rid, node: cint) {.rapi.}
+  ## Opens the parents of a stored node and scrolls to it.
+proc Rtree_table_select_node*(tree_table: Rid, node: cint) {.rapi.}
+  ## Reveals a node and makes it the selection (0: none); the selection callback is not called.
+proc Rtree_table_get_selected_node*(tree_table: Rid): cint {.rapi.}
+  ## The node of the selected row (the last one clicked in multiple selection), 0 for none.
+proc Rtree_table_set_expanded_callback*(tree_table: Rid, callback: RTreeTableExpandCallback, user_data: pointer) {.rapi.}
+  ## Called when the user or the application opens or closes a node (lazy loading).
+proc Rtree_table_set_virtual*(tree_table: Rid, child_count: RTreeTableChildCountCallback, child: RTreeTableChildCallback, has_children: RTreeTableHasChildrenCallback, cell_text: RTreeTableNodeTextCallback, user_data: pointer) {.rapi.}
+  ## Makes the tree virtual: the stored nodes are removed and the
+  ## application gives the tree with the callbacks, asked for the rows
+  ## drawn only. `has_children` may be NULL (the count is asked then).
+  ## `child_count` NULL makes the tree stored again, empty.
+proc Rtree_table_set_icon_callback*(tree_table: Rid, callback: RTreeTableNodeIconCallback, user_data: pointer) {.rapi.}
+  ## Virtual tree: the icons of the nodes.
+proc Rtree_table_refresh*(tree_table: Rid, node: cint) {.rapi.}
+  ## Virtual tree: the children of `node` changed (0: anything, after a
+  ## sort for instance). Their counts are asked again; the nodes that were
+  ## open stay open, found again by their numbers.
+proc Rtree_table_set_guide_lines*(tree_table: Rid, visible: cint) {.rapi.}
+  ## Vertical lines that join the children of a node (GuideLines="true").
+proc Rtree_table_get_guide_lines*(tree_table: Rid): cint {.rapi.}
+proc Rtree_table_set_type_search*(tree_table: Rid, enabled: cint) {.rapi.}
+  ## Typing the first letters of a name goes to it (TypeSearch, on by default).
 proc Rdate_picker_set_date*(date_picker: Rid, year: cint, month: cint, day: cint) {.rapi.}
   ## Sets the date (today when the picker is created). An invalid date is refused.
 proc Rdate_picker_get_date*(date_picker: Rid, year: ptr cint, month: ptr cint, day: ptr cint) {.rapi.}
@@ -5039,6 +5158,88 @@ proc Rtheme_get_token_color*(token: RToken, r: ptr cfloat, g: ptr cfloat, b: ptr
 proc Rtheme_clear_token_colors*() {.rapi.}
   ## Back to the colors Raven picks.
 proc Rtext_editor_set_changed_callback*(editor: Rid, callback: RTextEditorChangedCallback, user_data: pointer) {.rapi.}
+proc Rrich_text_editor_create*(): Rid {.rapi.}
+proc Rrich_text_editor_set_markdown*(editor: Rid, markdown: cstring) {.rapi.}
+  ## Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown.
+proc Rrich_text_editor_get_markdown*(editor: Rid): cstring {.rapi.}
+  ## The document as Markdown; set_markdown gives the same document back. Valid until the next call.
+proc Rrich_text_editor_set_html*(editor: Rid, html: cstring) {.rapi.}
+  ## Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html.
+proc Rrich_text_editor_get_html*(editor: Rid): cstring {.rapi.}
+  ## The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call.
+proc Rrich_text_editor_set_text*(editor: Rid, text: cstring) {.rapi.}
+  ## Replaces the document with plain text: a paragraph per line. Clears the history.
+proc Rrich_text_editor_get_text*(editor: Rid): cstring {.rapi.}
+  ## The text without its looks, a line per paragraph. Valid until the next call.
+proc Rrich_text_editor_insert_text*(editor: Rid, text: cstring) {.rapi.}
+  ## Types plain text in place of the selection, as one step of the history (the changed callback is called).
+proc Rrich_text_editor_insert_html*(editor: Rid, html: cstring) {.rapi.}
+  ## Puts HTML in place of the selection, as pasting it would (one step of the history).
+proc Rrich_text_editor_insert_markdown*(editor: Rid, markdown: cstring) {.rapi.}
+  ## Puts Markdown in place of the selection (one step of the history).
+proc Rrich_text_editor_get_paragraph_count*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_get_paragraph_text*(editor: Rid, paragraph: cint): cstring {.rapi.}
+  ## The text of a paragraph, without its looks. Valid until the next call.
+proc Rrich_text_editor_get_paragraph_block*(editor: Rid, paragraph: cint): RRichTextBlock {.rapi.}
+proc Rrich_text_editor_get_paragraph_indent*(editor: Rid, paragraph: cint): cint {.rapi.}
+  ## How deep an item of a list is (0: not in another list).
+proc Rrich_text_editor_get_style_at*(editor: Rid, paragraph: cint, offset: cint): uint32 {.rapi.}
+  ## The looks (RRichTextStyle) of the character at `offset` of a paragraph.
+proc Rrich_text_editor_set_selection*(editor: Rid, anchor_paragraph: cint, anchor_offset: cint, caret_paragraph: cint, caret_offset: cint) {.rapi.}
+  ## Selects from the anchor to the caret (equal: no selection, the caret there).
+proc Rrich_text_editor_get_selection*(editor: Rid, anchor_paragraph: ptr cint, anchor_offset: ptr cint, caret_paragraph: ptr cint, caret_offset: ptr cint) {.rapi.}
+proc Rrich_text_editor_select_all*(editor: Rid) {.rapi.}
+proc Rrich_text_editor_get_selected_text*(editor: Rid): cstring {.rapi.}
+  ## The selected text, without its looks. Valid until the next call.
+proc Rrich_text_editor_set_style*(editor: Rid, style: uint32, enabled: cint) {.rapi.}
+  ## Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+  ## over the selection; with no selection, for what is typed next at the
+  ## caret.
+proc Rrich_text_editor_toggle_style*(editor: Rid, style: uint32) {.rapi.}
+  ## Turns a look off where all the selection has it, else on (Ctrl+B...).
+proc Rrich_text_editor_get_style*(editor: Rid): uint32 {.rapi.}
+  ## The looks the whole selection has (with no selection: those
+  ## that what is typed will have), R_RICH_TEXT_LINK when some of it is a link.
+proc Rrich_text_editor_set_block*(editor: Rid, `block`: RRichTextBlock) {.rapi.}
+  ## Makes the paragraphs of the selection of a kind. Lines of code lose their looks.
+proc Rrich_text_editor_get_block*(editor: Rid): RRichTextBlock {.rapi.}
+  ## The kind of the paragraph of the caret.
+proc Rrich_text_editor_indent*(editor: Rid, levels: cint) {.rapi.}
+  ## Indents (`levels` > 0) or outdents the items of lists of the selection (Tab, Shift+Tab).
+proc Rrich_text_editor_set_link*(editor: Rid, url: cstring) {.rapi.}
+  ## Makes the selection a link to `url` (NULL or "": no link any
+  ## more). With no selection: the link the caret is in; outside of any, the
+  ## address is typed as a link.
+proc Rrich_text_editor_get_link*(editor: Rid): cstring {.rapi.}
+  ## The address of the link at the caret (or at the start of the selection), NULL when there is none.
+proc Rrich_text_editor_edit_link*(editor: Rid) {.rapi.}
+  ## Opens the bar where the address of the link of the selection is typed (Ctrl+K).
+proc Rrich_text_editor_undo*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_redo*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_can_undo*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_can_redo*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_clear_history*(editor: Rid) {.rapi.}
+proc Rrich_text_editor_set_read_only*(editor: Rid, read_only: cint) {.rapi.}
+  ## The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly.
+proc Rrich_text_editor_is_read_only*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_set_placeholder*(editor: Rid, text: cstring) {.rapi.}
+  ## Text shown while the document is empty. XML: Placeholder.
+proc Rrich_text_editor_set_toolbar*(editor: Rid, visible: cint) {.rapi.}
+  ## Shows or hides the toolbar (shown by default). XML: Toolbar.
+proc Rrich_text_editor_get_toolbar*(editor: Rid): cint {.rapi.}
+proc Rrich_text_editor_set_markdown_shortcuts*(editor: Rid, enabled: cint) {.rapi.}
+  ## Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts.
+proc Rrich_text_editor_set_spell_check*(editor: Rid, enabled: cint) {.rapi.}
+  ## Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage.
+proc Rrich_text_editor_set_spell_language*(editor: Rid, language: cstring) {.rapi.}
+proc Rrich_text_editor_set_font*(editor: Rid, font: Rid, size: cfloat) {.rapi.}
+  ## The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize.
+proc Rrich_text_editor_scroll_to_caret*(editor: Rid) {.rapi.}
+  ## Scrolls so that the caret is seen.
+proc Rrich_text_editor_set_changed_callback*(editor: Rid, callback: RRichTextChangedCallback, user_data: pointer) {.rapi.}
+proc Rrich_text_editor_set_selection_callback*(editor: Rid, callback: RRichTextChangedCallback, user_data: pointer) {.rapi.}
+  ## Called when the selection or the caret moved (to update a toolbar of the application).
+proc Rrich_text_editor_set_link_callback*(editor: Rid, callback: RRichTextLinkCallback, user_data: pointer) {.rapi.}
 proc Rheader_bar_create*(title: cstring): Rid {.rapi.}
   ## title Text shown in the bar; NULL shows the title of the window.
 proc Rheader_bar_set_title*(bar: Rid, title: cstring) {.rapi.}

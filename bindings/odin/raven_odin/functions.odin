@@ -14,8 +14,8 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1209 of the 1662 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 421 are raw only: call them through the package `raven`, imported as `raw`.
+// 1276 of the 1737 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 429 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
 //   a handle that is not known (189):
@@ -68,7 +68,7 @@
 //     Rtest_click_at Rtest_hover_at Rtest_drag_to Rtest_key Rtest_type_text Rtest_expect_golden
 //     Rtest_dump_tree Rtest_save_tree Rtest_save_png
 //
-//   a callback (114):
+//   a callback (120):
 //     Rset_app_event_callback Rtask_post Rtask_run_async Rparallel_for Raction_set_default_handler
 //     Raction_bind_with_parameters Rset_device_reset_callback Rwindow_set_keyboard_callback
 //     Rwindow_set_back_callback Rwindow_set_close_callback Rwindow_set_resize_callback
@@ -87,36 +87,39 @@
 //     Rtile_view_set_selection_changed_callback Rtile_view_set_activated_callback
 //     Rtile_view_set_context_callback Rtable_set_virtual_rows Rtable_set_cell_color_callback
 //     Rtable_set_selection_changed_callback Rtable_set_activated_callback Rtable_set_sort_callback
-//     Rtable_set_cell_edited_callback Rdate_picker_set_changed_callback Rdate_picker_set_selection_callback
+//     Rtable_set_cell_edited_callback Rtree_table_set_expanded_callback Rtree_table_set_virtual
+//     Rtree_table_set_icon_callback Rdate_picker_set_changed_callback Rdate_picker_set_selection_callback
 //     Rtime_picker_set_changed_callback Rtoast_set_action_callback Rbreadcrumb_set_clicked_callback
 //     Rrating_set_changed_callback Rpagination_set_changed_callback Rplot_set_view_changed_callback
 //     Rplot_set_drag_line_callback Rplot_set_series_toggled_callback Rtext_editor_set_zoom_callback
 //     Rtext_editor_set_completion_callback Rtext_editor_set_hover_callback Rtext_editor_set_changed_callback
-//     Rdock_area_set_close_callback Rdock_area_set_float_window Rdock_area_set_changed_callback
-//     Risland_set_changed_callback Rtray_set_clicked_callback Rcolor_picker_set_changed_callback
-//     Rtimeline_set_time_callback Rtimeline_set_changed_callback Rtimeline_set_selection_callback
-//     Rtimeline_set_activated_callback Rtimeline_set_removed_callback Rnode_graph_set_connect_callback
-//     Rnode_graph_set_linked_callback Rnode_graph_set_unlinked_callback Rnode_graph_set_moved_callback
-//     Rnode_graph_set_selection_callback Rnode_graph_set_removed_callback Rnode_graph_set_activated_callback
-//     Rnode_graph_set_context_callback Rnode_graph_set_canvas_activated_callback
-//     Rnode_graph_set_wire_dropped_callback Rnode_graph_set_pin_clicked_callback
-//     Rblock_editor_set_changed_callback Rblock_editor_set_clicked_callback
-//     Rblock_editor_set_context_callback Rdialog_open Rpopup_open Rfile_browser_set_accepted_callback
-//     Rfile_browser_set_cancelled_callback Rfile_browser_set_selection_changed_callback
-//     Rnotification_set_fallback Rnotification_set_clicked_callback Rnotification_set_callback
-//     Rpermission_request Rcamera_take_photo Rphoto_pick Rviewport_set_draw_callback
-//     Rviewport_set_resize_callback Rcustom_set_paint_callback Rcustom_set_measure_callback
-//     Rxml_set_reload_callback Rxml_register_tag Rscript_set_log_callback Rscript_set_diagnostic_callback
-//     Rlocale_set_changed_callback Rwidget_set_accessible_action
+//     Rrich_text_editor_set_changed_callback Rrich_text_editor_set_selection_callback
+//     Rrich_text_editor_set_link_callback Rdock_area_set_close_callback Rdock_area_set_float_window
+//     Rdock_area_set_changed_callback Risland_set_changed_callback Rtray_set_clicked_callback
+//     Rcolor_picker_set_changed_callback Rtimeline_set_time_callback Rtimeline_set_changed_callback
+//     Rtimeline_set_selection_callback Rtimeline_set_activated_callback Rtimeline_set_removed_callback
+//     Rnode_graph_set_connect_callback Rnode_graph_set_linked_callback Rnode_graph_set_unlinked_callback
+//     Rnode_graph_set_moved_callback Rnode_graph_set_selection_callback Rnode_graph_set_removed_callback
+//     Rnode_graph_set_activated_callback Rnode_graph_set_context_callback
+//     Rnode_graph_set_canvas_activated_callback Rnode_graph_set_wire_dropped_callback
+//     Rnode_graph_set_pin_clicked_callback Rblock_editor_set_changed_callback
+//     Rblock_editor_set_clicked_callback Rblock_editor_set_context_callback Rdialog_open Rpopup_open
+//     Rfile_browser_set_accepted_callback Rfile_browser_set_cancelled_callback
+//     Rfile_browser_set_selection_changed_callback Rnotification_set_fallback
+//     Rnotification_set_clicked_callback Rnotification_set_callback Rpermission_request Rcamera_take_photo
+//     Rphoto_pick Rviewport_set_draw_callback Rviewport_set_resize_callback Rcustom_set_paint_callback
+//     Rcustom_set_measure_callback Rxml_set_reload_callback Rxml_register_tag Rscript_set_log_callback
+//     Rscript_set_diagnostic_callback Rlocale_set_changed_callback Rwidget_set_accessible_action
+//
+//   a handle result that is not known (15):
+//     Rwindow_get_owner Rtheme_get_wallpaper Rtexture_create_from_url_async Rmenu_add_header
+//     Rmenu_bar_add_divider Rtree_table_get_node_icon Rchart_create Rcarousel_create Rmap_view_create
+//     Rsystem_web_view_create Rpdf_document_create Rrich_text_editor_create Rdiff_view_create
+//     Rmermaid_view_create Rtest_find
 //
 //   a parameter of type RPainter* (14):
 //     Rdraw_rect Rdraw_shadow Rdraw_rect_outline Rdraw_circle Rdraw_line Rdraw_curve Rdraw_triangle
 //     Rdraw_image Rdraw_text Rdraw_glass Rdraw_spring Rdraw_push_clip_rect Rdraw_pop_clip_rect Rdraw_shader
-//
-//   a handle result that is not known (13):
-//     Rwindow_get_owner Rtheme_get_wallpaper Rtexture_create_from_url_async Rmenu_add_header
-//     Rmenu_bar_add_divider Rchart_create Rcarousel_create Rmap_view_create Rsystem_web_view_create
-//     Rpdf_document_create Rdiff_view_create Rmermaid_view_create Rtest_find
 //
 //   a parameter of type const uint8_t* (10):
 //     Rclipboard_set_image Rwindow_set_icon Rdrag_set_image Rtexture_create_from_pixels Rtexture_update
@@ -3443,6 +3446,148 @@ table_set_cell_checked :: proc(table: Widget, row: i32, column: i32, checked: bo
 	raw.Rtable_set_cell_checked(raw.Rid(table), row, column, (1 if checked else 0))
 }
 
+// Adds a node at the end of the children of `parent` (0: the top
+// level), with its cells separated by '|' as in Rtable_add_row (NULL:
+// empty). Returns: The number naming the node (> 0), or 0 on error.
+tree_table_add_node :: proc(tree_table: Widget, parent: i32, cells: cstring) -> i32 {
+	return raw.Rtree_table_add_node(raw.Rid(tree_table), parent, cells)
+}
+
+// Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last).
+tree_table_insert_node :: proc(tree_table: Widget, parent: i32, index: i32, cells: string) -> i32 {
+	buffer_cells: [cstring_buffer_size]u8
+	return raw.Rtree_table_insert_node(raw.Rid(tree_table), parent, index, to_cstring(cells, &buffer_cells))
+}
+
+// Removes a node and every node under it.
+tree_table_remove_node :: proc(tree_table: Widget, node: i32) {
+	raw.Rtree_table_remove_node(raw.Rid(tree_table), node)
+}
+
+// Moves a node, with its subtree, among the children of `parent` at
+// `index` (-1: last). A node cannot go under itself. Returns: R_TRUE when moved.
+tree_table_move_node :: proc(tree_table: Widget, node: i32, parent: i32, index: i32) -> bool {
+	return raw.Rtree_table_move_node(raw.Rid(tree_table), node, parent, index) != 0
+}
+
+// R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown.
+tree_table_is_node_valid :: proc(tree_table: Widget, node: i32) -> bool {
+	return raw.Rtree_table_is_node_valid(raw.Rid(tree_table), node) != 0
+}
+
+// Stored nodes, shown or not (the root not counted).
+tree_table_get_node_count :: proc(tree_table: Widget) -> i32 {
+	return raw.Rtree_table_get_node_count(raw.Rid(tree_table))
+}
+
+// The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown.
+tree_table_get_parent :: proc(tree_table: Widget, node: i32) -> i32 {
+	return raw.Rtree_table_get_parent(raw.Rid(tree_table), node)
+}
+
+// Children of a node (0: the top-level nodes). Virtual: asks the application.
+tree_table_get_child_count :: proc(tree_table: Widget, node: i32) -> i32 {
+	return raw.Rtree_table_get_child_count(raw.Rid(tree_table), node)
+}
+
+// The child of a node at `index`, or 0. Virtual: asks the application.
+tree_table_get_child :: proc(tree_table: Widget, node: i32, index: i32) -> i32 {
+	return raw.Rtree_table_get_child(raw.Rid(tree_table), node, index)
+}
+
+// Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown.
+tree_table_get_depth :: proc(tree_table: Widget, node: i32) -> i32 {
+	return raw.Rtree_table_get_depth(raw.Rid(tree_table), node)
+}
+
+// The text of a cell of a stored node, shown or not.
+tree_table_set_node_cell :: proc(tree_table: Widget, node: i32, column: i32, text: string) {
+	buffer_text: [cstring_buffer_size]u8
+	raw.Rtree_table_set_node_cell(raw.Rid(tree_table), node, column, to_cstring(text, &buffer_text))
+}
+
+// The text of a cell of a node (virtual: asks the application). "" for none.
+tree_table_get_node_cell :: proc(tree_table: Widget, node: i32, column: i32) -> string {
+	return string(raw.Rtree_table_get_node_cell(raw.Rid(tree_table), node, column))
+}
+
+// An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none.
+tree_table_set_node_icon :: proc(tree_table: Widget, node: i32, texture: Texture) {
+	raw.Rtree_table_set_node_icon(raw.Rid(tree_table), node, raw.Rid(texture))
+}
+
+// A stored node shows a chevron before it has children
+// (HasChildren="true"): opening it calls the expanded callback, where the
+// application adds them (now, or later when they are loaded).
+tree_table_set_node_has_children :: proc(tree_table: Widget, node: i32, has_children: i32) {
+	raw.Rtree_table_set_node_has_children(raw.Rid(tree_table), node, has_children)
+}
+
+// Opens or closes a node (a node inside a closed one keeps the state it is given).
+tree_table_set_expanded :: proc(tree_table: Widget, node: i32, expanded: bool) {
+	raw.Rtree_table_set_expanded(raw.Rid(tree_table), node, (1 if expanded else 0))
+}
+
+tree_table_is_expanded :: proc(tree_table: Widget, node: i32) -> bool {
+	return raw.Rtree_table_is_expanded(raw.Rid(tree_table), node) != 0
+}
+
+// Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it.
+tree_table_expand_all :: proc(tree_table: Widget, node: i32) {
+	raw.Rtree_table_expand_all(raw.Rid(tree_table), node)
+}
+
+// Closes a node and every node under it (0: the whole tree).
+tree_table_collapse_all :: proc(tree_table: Widget, node: i32) {
+	raw.Rtree_table_collapse_all(raw.Rid(tree_table), node)
+}
+
+// The node shown at a row, 0 for none.
+tree_table_get_row_node :: proc(tree_table: Widget, row: i32) -> i32 {
+	return raw.Rtree_table_get_row_node(raw.Rid(tree_table), row)
+}
+
+// The row a node is shown at, -1 when it is inside a closed node (or does not exist).
+tree_table_get_node_row :: proc(tree_table: Widget, node: i32) -> i32 {
+	return raw.Rtree_table_get_node_row(raw.Rid(tree_table), node)
+}
+
+// Opens the parents of a stored node and scrolls to it.
+tree_table_reveal_node :: proc(tree_table: Widget, node: i32) {
+	raw.Rtree_table_reveal_node(raw.Rid(tree_table), node)
+}
+
+// Reveals a node and makes it the selection (0: none); the selection callback is not called.
+tree_table_select_node :: proc(tree_table: Widget, node: i32) {
+	raw.Rtree_table_select_node(raw.Rid(tree_table), node)
+}
+
+// The node of the selected row (the last one clicked in multiple selection), 0 for none.
+tree_table_get_selected_node :: proc(tree_table: Widget) -> i32 {
+	return raw.Rtree_table_get_selected_node(raw.Rid(tree_table))
+}
+
+// Virtual tree: the children of `node` changed (0: anything, after a
+// sort for instance). Their counts are asked again; the nodes that were
+// open stay open, found again by their numbers.
+tree_table_refresh :: proc(tree_table: Widget, node: i32) {
+	raw.Rtree_table_refresh(raw.Rid(tree_table), node)
+}
+
+// Vertical lines that join the children of a node (GuideLines="true").
+tree_table_set_guide_lines :: proc(tree_table: Widget, visible: bool) {
+	raw.Rtree_table_set_guide_lines(raw.Rid(tree_table), (1 if visible else 0))
+}
+
+tree_table_get_guide_lines :: proc(tree_table: Widget) -> bool {
+	return raw.Rtree_table_get_guide_lines(raw.Rid(tree_table)) != 0
+}
+
+// Typing the first letters of a name goes to it (TypeSearch, on by default).
+tree_table_set_type_search :: proc(tree_table: Widget, enabled: bool) {
+	raw.Rtree_table_set_type_search(raw.Rid(tree_table), (1 if enabled else 0))
+}
+
 // Sets the date (today when the picker is created). An invalid date is refused.
 date_picker_set_date :: proc(date_picker: Widget, year: i32, month: i32, day: i32) {
 	raw.Rdate_picker_set_date(raw.Rid(date_picker), year, month, day)
@@ -4652,6 +4797,218 @@ theme_get_token_color :: proc(token: Token) -> (r: f32, g: f32, b: f32, a: f32) 
 // Back to the colors Raven picks.
 theme_clear_token_colors :: proc() {
 	raw.Rtheme_clear_token_colors()
+}
+
+// Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown.
+rich_text_editor_set_markdown :: proc(editor: Widget, markdown: string) {
+	buffer_markdown: [cstring_buffer_size]u8
+	raw.Rrich_text_editor_set_markdown(raw.Rid(editor), to_cstring(markdown, &buffer_markdown))
+}
+
+// The document as Markdown; set_markdown gives the same document back. Valid until the next call.
+rich_text_editor_get_markdown :: proc(editor: Widget) -> string {
+	return string(raw.Rrich_text_editor_get_markdown(raw.Rid(editor)))
+}
+
+// Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html.
+rich_text_editor_set_html :: proc(editor: Widget, html: string) {
+	buffer_html: [cstring_buffer_size]u8
+	raw.Rrich_text_editor_set_html(raw.Rid(editor), to_cstring(html, &buffer_html))
+}
+
+// The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call.
+rich_text_editor_get_html :: proc(editor: Widget) -> string {
+	return string(raw.Rrich_text_editor_get_html(raw.Rid(editor)))
+}
+
+// Replaces the document with plain text: a paragraph per line. Clears the history.
+rich_text_editor_set_text :: proc(editor: Widget, text: string) {
+	buffer_text: [cstring_buffer_size]u8
+	raw.Rrich_text_editor_set_text(raw.Rid(editor), to_cstring(text, &buffer_text))
+}
+
+// The text without its looks, a line per paragraph. Valid until the next call.
+rich_text_editor_get_text :: proc(editor: Widget) -> string {
+	return string(raw.Rrich_text_editor_get_text(raw.Rid(editor)))
+}
+
+// Types plain text in place of the selection, as one step of the history (the changed callback is called).
+rich_text_editor_insert_text :: proc(editor: Widget, text: string) {
+	buffer_text: [cstring_buffer_size]u8
+	raw.Rrich_text_editor_insert_text(raw.Rid(editor), to_cstring(text, &buffer_text))
+}
+
+// Puts HTML in place of the selection, as pasting it would (one step of the history).
+rich_text_editor_insert_html :: proc(editor: Widget, html: string) {
+	buffer_html: [cstring_buffer_size]u8
+	raw.Rrich_text_editor_insert_html(raw.Rid(editor), to_cstring(html, &buffer_html))
+}
+
+// Puts Markdown in place of the selection (one step of the history).
+rich_text_editor_insert_markdown :: proc(editor: Widget, markdown: string) {
+	buffer_markdown: [cstring_buffer_size]u8
+	raw.Rrich_text_editor_insert_markdown(raw.Rid(editor), to_cstring(markdown, &buffer_markdown))
+}
+
+rich_text_editor_get_paragraph_count :: proc(editor: Widget) -> i32 {
+	return raw.Rrich_text_editor_get_paragraph_count(raw.Rid(editor))
+}
+
+// The text of a paragraph, without its looks. Valid until the next call.
+rich_text_editor_get_paragraph_text :: proc(editor: Widget, paragraph: i32) -> string {
+	return string(raw.Rrich_text_editor_get_paragraph_text(raw.Rid(editor), paragraph))
+}
+
+rich_text_editor_get_paragraph_block :: proc(editor: Widget, paragraph: i32) -> Rich_Text_Block {
+	return Rich_Text_Block(raw.Rrich_text_editor_get_paragraph_block(raw.Rid(editor), paragraph))
+}
+
+// How deep an item of a list is (0: not in another list).
+rich_text_editor_get_paragraph_indent :: proc(editor: Widget, paragraph: i32) -> i32 {
+	return raw.Rrich_text_editor_get_paragraph_indent(raw.Rid(editor), paragraph)
+}
+
+// The looks (RRichTextStyle) of the character at `offset` of a paragraph.
+rich_text_editor_get_style_at :: proc(editor: Widget, paragraph: i32, offset: i32) -> u32 {
+	return raw.Rrich_text_editor_get_style_at(raw.Rid(editor), paragraph, offset)
+}
+
+// Selects from the anchor to the caret (equal: no selection, the caret there).
+rich_text_editor_set_selection :: proc(editor: Widget, anchor_paragraph: i32, anchor_offset: i32, caret_paragraph: i32, caret_offset: i32) {
+	raw.Rrich_text_editor_set_selection(raw.Rid(editor), anchor_paragraph, anchor_offset, caret_paragraph, caret_offset)
+}
+
+rich_text_editor_get_selection :: proc(editor: Widget) -> (anchor_paragraph: i32, anchor_offset: i32, caret_paragraph: i32, caret_offset: i32) {
+	raw.Rrich_text_editor_get_selection(raw.Rid(editor), &anchor_paragraph, &anchor_offset, &caret_paragraph, &caret_offset)
+	return
+}
+
+rich_text_editor_select_all :: proc(editor: Widget) {
+	raw.Rrich_text_editor_select_all(raw.Rid(editor))
+}
+
+// The selected text, without its looks. Valid until the next call.
+rich_text_editor_get_selected_text :: proc(editor: Widget) -> string {
+	return string(raw.Rrich_text_editor_get_selected_text(raw.Rid(editor)))
+}
+
+// Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+// over the selection; with no selection, for what is typed next at the
+// caret.
+rich_text_editor_set_style :: proc(editor: Widget, style: u32, enabled: bool) {
+	raw.Rrich_text_editor_set_style(raw.Rid(editor), style, (1 if enabled else 0))
+}
+
+// Turns a look off where all the selection has it, else on (Ctrl+B...).
+rich_text_editor_toggle_style :: proc(editor: Widget, style: u32) {
+	raw.Rrich_text_editor_toggle_style(raw.Rid(editor), style)
+}
+
+// The looks the whole selection has (with no selection: those
+// that what is typed will have), R_RICH_TEXT_LINK when some of it is a link.
+rich_text_editor_get_style :: proc(editor: Widget) -> u32 {
+	return raw.Rrich_text_editor_get_style(raw.Rid(editor))
+}
+
+// Makes the paragraphs of the selection of a kind. Lines of code lose their looks.
+rich_text_editor_set_block :: proc(editor: Widget, block: Rich_Text_Block) {
+	raw.Rrich_text_editor_set_block(raw.Rid(editor), raw.RRichTextBlock(block))
+}
+
+// The kind of the paragraph of the caret.
+rich_text_editor_get_block :: proc(editor: Widget) -> Rich_Text_Block {
+	return Rich_Text_Block(raw.Rrich_text_editor_get_block(raw.Rid(editor)))
+}
+
+// Indents (`levels` > 0) or outdents the items of lists of the selection (Tab, Shift+Tab).
+rich_text_editor_indent :: proc(editor: Widget, levels: i32) {
+	raw.Rrich_text_editor_indent(raw.Rid(editor), levels)
+}
+
+// Makes the selection a link to `url` (NULL or "": no link any
+// more). With no selection: the link the caret is in; outside of any, the
+// address is typed as a link.
+rich_text_editor_set_link :: proc(editor: Widget, url: cstring) {
+	raw.Rrich_text_editor_set_link(raw.Rid(editor), url)
+}
+
+// The address of the link at the caret (or at the start of the selection), NULL when there is none.
+rich_text_editor_get_link :: proc(editor: Widget) -> string {
+	return string(raw.Rrich_text_editor_get_link(raw.Rid(editor)))
+}
+
+// Opens the bar where the address of the link of the selection is typed (Ctrl+K).
+rich_text_editor_edit_link :: proc(editor: Widget) {
+	raw.Rrich_text_editor_edit_link(raw.Rid(editor))
+}
+
+rich_text_editor_undo :: proc(editor: Widget) -> i32 {
+	return raw.Rrich_text_editor_undo(raw.Rid(editor))
+}
+
+rich_text_editor_redo :: proc(editor: Widget) -> i32 {
+	return raw.Rrich_text_editor_redo(raw.Rid(editor))
+}
+
+rich_text_editor_can_undo :: proc(editor: Widget) -> bool {
+	return raw.Rrich_text_editor_can_undo(raw.Rid(editor)) != 0
+}
+
+rich_text_editor_can_redo :: proc(editor: Widget) -> bool {
+	return raw.Rrich_text_editor_can_redo(raw.Rid(editor)) != 0
+}
+
+rich_text_editor_clear_history :: proc(editor: Widget) {
+	raw.Rrich_text_editor_clear_history(raw.Rid(editor))
+}
+
+// The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly.
+rich_text_editor_set_read_only :: proc(editor: Widget, read_only: bool) {
+	raw.Rrich_text_editor_set_read_only(raw.Rid(editor), (1 if read_only else 0))
+}
+
+rich_text_editor_is_read_only :: proc(editor: Widget) -> bool {
+	return raw.Rrich_text_editor_is_read_only(raw.Rid(editor)) != 0
+}
+
+// Text shown while the document is empty. XML: Placeholder.
+rich_text_editor_set_placeholder :: proc(editor: Widget, text: string) {
+	buffer_text: [cstring_buffer_size]u8
+	raw.Rrich_text_editor_set_placeholder(raw.Rid(editor), to_cstring(text, &buffer_text))
+}
+
+// Shows or hides the toolbar (shown by default). XML: Toolbar.
+rich_text_editor_set_toolbar :: proc(editor: Widget, visible: bool) {
+	raw.Rrich_text_editor_set_toolbar(raw.Rid(editor), (1 if visible else 0))
+}
+
+rich_text_editor_get_toolbar :: proc(editor: Widget) -> bool {
+	return raw.Rrich_text_editor_get_toolbar(raw.Rid(editor)) != 0
+}
+
+// Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts.
+rich_text_editor_set_markdown_shortcuts :: proc(editor: Widget, enabled: bool) {
+	raw.Rrich_text_editor_set_markdown_shortcuts(raw.Rid(editor), (1 if enabled else 0))
+}
+
+// Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage.
+rich_text_editor_set_spell_check :: proc(editor: Widget, enabled: bool) {
+	raw.Rrich_text_editor_set_spell_check(raw.Rid(editor), (1 if enabled else 0))
+}
+
+rich_text_editor_set_spell_language :: proc(editor: Widget, language: string) {
+	buffer_language: [cstring_buffer_size]u8
+	raw.Rrich_text_editor_set_spell_language(raw.Rid(editor), to_cstring(language, &buffer_language))
+}
+
+// The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize.
+rich_text_editor_set_font :: proc(editor: Widget, font: Font, size: f32) {
+	raw.Rrich_text_editor_set_font(raw.Rid(editor), raw.Rid(font), size)
+}
+
+// Scrolls so that the caret is seen.
+rich_text_editor_scroll_to_caret :: proc(editor: Widget) {
+	raw.Rrich_text_editor_scroll_to_caret(raw.Rid(editor))
 }
 
 // title Text shown in the bar; NULL shows the title of the window.

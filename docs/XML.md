@@ -160,7 +160,7 @@ for readability. The action fires on the main event of the widget:
 | Button, MenuItem | clicked |
 | Checkbox, Slider, SpinBox, ComboBox, TabView, Expander | the value changes |
 | TextInput | Enter is pressed |
-| ListView, TreeView | a row is activated (double click or Enter) |
+| ListView, TreeView, Table, TreeTable | a row is activated (double click or Enter) |
 
 ```c
 static void on_save(Rid sender, const char* action, void* user_data) { ... }
@@ -317,6 +317,7 @@ panel uses the attributes that make sense for it.
 | `ListView` | `Selected`, items as children `<Item>` or `Items="A|B|C"` (large lists: `Rlist_view_set_virtual_items`) |
 | `Table` | `Columns="A|B"` or `<Column Header Width Fill Sortable Align Editable Kind/>` children (`Kind="Check"`: a check box the user toggles, from "1"/"0"; `Kind="Progress"`: a bar from 0..1 or "45%"), `<Row>a|b</Row>` children, `Selected`, `SelectionMode` (`Single`, `Multiple`, `None`), `MultiSelect`, `SortColumn`, `SortDescending`, `ShowHeader`, `GridLines`, `Striped`, `FrozenColumns` (the first columns stay while the others scroll) |
 | `TreeView` | nested `<Item Text="..." Expanded="true" Icon="raven:folder">` children |
+| `TreeTable` (`TreeGrid`) | a `Table` whose rows nest: the `Table` attributes and `<Column>` children, then nested `<Row Cells="a|b" Icon="raven:folder" Expanded="true" HasChildren="true">` children (`<Item>` is the same, `<Cell>` children for texts holding a '\|'), `GuideLines`, `TypeSearch` (default true); sorting sorts the children of each node, the hierarchy stays |
 | `Image` | `Source` (path of an image, or an icon of Raven: `raven:search`; an animated GIF or APNG plays), `Tint`, `Stretch` (`Fill Fit Cover None`), `Region` (`u0,v0,u1,v1`), `CornerRadius`, `Animate` (`false`: an animation stays on its first frame until `Rimage_play`), `Loop` (times it plays, `0` for forever; default: what the file says). Its action fires when an animation stops after its last play |
 | `Separator` | `Orientation` (`Horizontal` line by default) |
 | `MenuBar` | `<Menu>` children; `Native` (`false`: drawn in the window on macOS too, instead of the menu bar of the system) |
@@ -327,6 +328,7 @@ panel uses the attributes that make sense for it.
 | `Custom` | drawn by the application: `Rcustom_set_paint_callback` |
 | `TextEditor` (`TextArea`) | `Text` (or the text inside the element), `Language` (`C`, `C++`, `C#`, `Java`, `JavaScript`, `TypeScript`, `Python`, `Rust`, `Zig`, `GLSL`, `JSON`, `CSS`, `XML`, `HTML`, one declared with `Rlanguage_register`, or `None`), `LineNumbers`, `Wrap`, `ReadOnly`, `Placeholder`, `TabSize`, `TabSpaces`, `Completion` (`false`: proposes words only on Ctrl+Space), `AutoPairs` (`false`: does not close brackets and quotes), `TextSize`, `Font`, `Markdown` (`true`: the same as `Language="Markdown"`: the text stays as typed, styled in place), `SpellCheck`, `SpellLanguage` (as on `TextInput`; only the lines shown are checked), `FindBar` (`false`: no find bar, and Ctrl+F, Ctrl+H, F3 go to the shortcuts of the window), `Search` (the text searched for: its matches are highlighted), `Folding` (`false`: no folding, and Ctrl+Shift+[ / ] go to the shortcuts of the window) |
 | `MermaidView` (`Mermaid`) | `Text` (the diagram in the language of Mermaid, or the text inside the element, best in a `<![CDATA[ ]]>` section), `Source` (a .mmd file), `Fit` (`Width`: scaled down to the width, the default; `None`: its own size; `Contain`: scaled to fill), `Zoom` |
+| `RichTextEditor` (`RichText`, `RichTextBox`) | `Text` (or the text inside the element) and `Markdown`: the document in Markdown; `Html`, `PlainText`, `Placeholder`, `ReadOnly`, `Toolbar` (`false` hides the toolbar), `MarkdownShortcuts` (`false`: "# ", "- ", `**bold**`... stay as typed), `SpellCheck`, `SpellLanguage`, `TextSize`, `Font`, `OnChanged` |
 | `DiffView` (`DiffViewer`) | `LeftSource`, `RightSource` (files compared), `Left`, `Right` (texts, or `<Left>` / `<Right>` elements), `LeftName`, `RightName`, `Patch` (a unified diff, or a `<Patch>` element), `PatchSource`, `Mode` (`Unified`, `Split`), `Context` (lines around each change, `All` or -1 for every line), `IgnoreWhitespace` (`None`, `Trailing`, `All`), `IgnoreCase`, `WordDiff`, `LineNumbers`, `Language` (as `TextEditor`; guessed from the names by default), `OnClicked` (a line or its number was clicked) |
 | `FileBrowser` | `Directory`, `Mode` (`Open`, `Save`, `Folder`), `Filter` (`*.png;*.jpg`), `FileName`, `DefaultExtension`, `ShowHidden`, `Multiple`, `Controls` (`false` hides the name, the filter and the buttons), `Places` (`false` hides the list of places) |
 
