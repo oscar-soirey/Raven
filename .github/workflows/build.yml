@@ -294,7 +294,7 @@ jobs:
             fi
           }
           export -f fuzz_one
-          printf '%s\n' xml font svg image png diff script | xargs -P "$(nproc)" -I{} bash -c 'fuzz_one {}'
+          printf '%s\n' xml font svg image png diff script lottie | xargs -P "$(nproc)" -I{} bash -c 'fuzz_one {}'
 
       - uses: actions/upload-artifact@v4
         if: failure()

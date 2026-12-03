@@ -3,7 +3,7 @@
 #   fuzz_xml      documents, interfaces from XML       fuzz_font    TrueType, CFF, color fonts
 #   fuzz_svg      SVG (nanosvg, tamed by Raven)         fuzz_image   PNG, JPEG, GIF, APNG...: still and animated
 #   fuzz_png      PNG encoder, round trip               fuzz_diff    unified patches, diff round trip
-#   fuzz_script   Raven Script, compiled and run
+#   fuzz_script   Raven Script, compiled and run        fuzz_lottie  Lottie animations (JSON, model, frames)
 #
 # RAVEN_BUILD_FUZZERS=ON (clang): libFuzzer programs; the whole library is
 # instrumented (top CMakeLists.txt). Otherwise, in a build of the tests with
@@ -11,7 +11,7 @@
 # (fuzz_main.c). Either way the test fuzz_<name>_corpus runs each file of
 # corpus/<name> once: an input that once crashed, kept there, stays a test.
 
-set(RAVEN_FUZZERS xml font svg image png diff script)
+set(RAVEN_FUZZERS xml font svg image png diff script lottie)
 
 foreach(name ${RAVEN_FUZZERS})
 	if(RAVEN_BUILD_FUZZERS)

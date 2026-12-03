@@ -147,6 +147,8 @@ typedef enum RWidgetType{
 	R_WIDGET_MERMAID_VIEW,
 	/** A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h). */
 	R_WIDGET_TREE_TABLE,
+	/** A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h). */
+	R_WIDGET_LOTTIE_VIEW,
 
 	R_WIDGET_LAST_
 }RWidgetType;
