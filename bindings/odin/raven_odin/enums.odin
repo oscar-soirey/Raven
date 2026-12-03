@@ -762,6 +762,8 @@ Widget_Type :: enum i32 {
 	Mermaid_View = 0x0239,
 	// A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
 	Tree_Table = 0x023A,
+	// A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h).
+	Lottie_View = 0x023B,
 }
 
 H_Align :: enum i32 {
@@ -1051,6 +1053,14 @@ System_Web_View_Event :: enum i32 {
 	Loaded = 0x0B93,
 	// The page could not be loaded, or the engine showing it stopped (Rsystem_web_view_get_error).
 	Failed = 0x0B94,
+}
+
+// What happened to the playback of a LottieView (RLottieCallback).
+Lottie_Event :: enum i32 {
+	// It played to the end of its segment (to its start, played backwards) and stopped there.
+	Complete = 0x0E80,
+	// It reached the end of its segment and starts it again (Loop).
+	Loop = 0x0E81,
 }
 
 // How the rows of a Table are selected (Rtable_set_selection_mode).

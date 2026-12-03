@@ -768,6 +768,8 @@ R_WIDGET_DIFF_VIEW :: 0x0238
 R_WIDGET_MERMAID_VIEW :: 0x0239
 // A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
 R_WIDGET_TREE_TABLE :: 0x023A
+// A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h).
+R_WIDGET_LOTTIE_VIEW :: 0x023B
 
 RHAlign :: i32
 R_HALIGN_FILL :: 0x0240
@@ -1027,6 +1029,13 @@ R_SYSTEM_WEB_VIEW_LOADING :: 0x0B92
 R_SYSTEM_WEB_VIEW_LOADED :: 0x0B93
 // The page could not be loaded, or the engine showing it stopped (Rsystem_web_view_get_error).
 R_SYSTEM_WEB_VIEW_FAILED :: 0x0B94
+
+// What happened to the playback of a LottieView (RLottieCallback).
+RLottieEvent :: i32
+// It played to the end of its segment (to its start, played backwards) and stopped there.
+R_LOTTIE_COMPLETE :: 0x0E80
+// It reached the end of its segment and starts it again (Loop).
+R_LOTTIE_LOOP :: 0x0E81
 
 // How the rows of a Table are selected (Rtable_set_selection_mode).
 RTableSelectionMode :: i32
@@ -1617,6 +1626,9 @@ RCheckboxChangedCallback :: #type proc "c" (checkbox: Rid, checked: i32, user_da
 RSliderChangedCallback :: #type proc "c" (slider: Rid, value: f32, user_data: rawptr)
 // Called when the animation stops after its last play (at the next frame), before the action of the image.
 RImageFinishedCallback :: #type proc "c" (image: Rid, user_data: rawptr)
+// Called at the next frame when the animation completes (then the
+// action of the view is fired) and each time it loops.
+RLottieCallback :: #type proc "c" (view: Rid, event: RLottieEvent, user_data: rawptr)
 RTextChangedCallback :: #type proc "c" (text_input: Rid, text: cstring, user_data: rawptr)
 RSpinBoxChangedCallback :: #type proc "c" (spin_box: Rid, value: f64, user_data: rawptr)
 RComboBoxChangedCallback :: #type proc "c" (combo_box: Rid, index: i32, user_data: rawptr)
@@ -3862,6 +3874,71 @@ foreign lib {
 	// Returns: The plays of the animation (0: forever), the file's unless it was set.
 	Rimage_get_loop_count :: proc(image: Rid) -> i32 ---
 	Rimage_set_finished_callback :: proc(image: Rid, callback: RImageFinishedCallback, user_data: rawptr) ---
+	// A LottieView with no animation; it plays the one it is given (Rlottie_view_load_file).
+	Rlottie_view_create :: proc() -> Rid ---
+	// Loads a Lottie file (.json) and plays it from its start unless
+	// autoplay is off. XML: Source (relative to the XML file).
+	// Returns: R_FALSE when it cannot be read or is not a Lottie animation (Rlottie_view_get_error); the view is then empty.
+	Rlottie_view_load_file :: proc(view: Rid, path: cstring) -> i32 ---
+	// Loads a Lottie animation held in memory (the JSON text, `size` bytes). Returns: R_FALSE as Rlottie_view_load_file.
+	Rlottie_view_load_data :: proc(view: Rid, data: rawptr, size: uint) -> i32 ---
+	// R_TRUE when the view holds an animation.
+	Rlottie_view_is_loaded :: proc(view: Rid) -> i32 ---
+	// Returns: Why the last load failed (with the byte of the JSON where it went wrong), or "".
+	Rlottie_view_get_error :: proc(view: Rid) -> cstring ---
+	// Returns: The name the file gives the animation ("nm"), or "".
+	Rlottie_view_get_name :: proc(view: Rid) -> cstring ---
+	// Plays from the frame it is on (from the start of its segment again when it had completed).
+	Rlottie_view_play :: proc(view: Rid) ---
+	// Stops on the frame it is on.
+	Rlottie_view_pause :: proc(view: Rid) ---
+	// Stops and goes back to the start of its segment (its end, played backwards).
+	Rlottie_view_stop :: proc(view: Rid) ---
+	Rlottie_view_is_playing :: proc(view: Rid) -> i32 ---
+	// R_FALSE: an animation loaded waits for Rlottie_view_play (default R_TRUE). XML: AutoPlay.
+	Rlottie_view_set_autoplay :: proc(view: Rid, autoplay: i32) ---
+	// Shows a frame (from 0 to Rlottie_view_get_frame_count; fractions allowed), playing on from it if it plays. XML: Frame.
+	Rlottie_view_set_frame :: proc(view: Rid, frame: f64) ---
+	Rlottie_view_get_frame :: proc(view: Rid) -> f64 ---
+	// Shows the frame at `progress` (0..1) of its segment. XML: Progress.
+	Rlottie_view_set_progress :: proc(view: Rid, progress: f64) ---
+	Rlottie_view_get_progress :: proc(view: Rid) -> f64 ---
+	// R_TRUE (the default): it starts its segment again when it reaches its end; R_FALSE: it stops there. XML: Loop.
+	Rlottie_view_set_loop :: proc(view: Rid, loop: i32) ---
+	Rlottie_view_get_loop :: proc(view: Rid) -> i32 ---
+	// Speed of the playback (1: as the file says, 2: twice as fast, negative: backwards). XML: Speed.
+	Rlottie_view_set_speed :: proc(view: Rid, speed: f32) ---
+	Rlottie_view_get_speed :: proc(view: Rid) -> f32 ---
+	// Plays only the frames from `from_frame` to `to_frame` (an intro,
+	// then a loop of its middle). `to_frame` <= `from_frame` plays the whole
+	// animation again. XML: Segment="from, to".
+	Rlottie_view_set_segment :: proc(view: Rid, from_frame: f64, to_frame: f64) ---
+	Rlottie_view_get_segment :: proc(view: Rid, from_frame: ^f64, to_frame: ^f64) ---
+	// Returns: The frames of the animation (its end frame); 0 without an animation.
+	Rlottie_view_get_frame_count :: proc(view: Rid) -> f64 ---
+	// Returns: The frames per second of the animation.
+	Rlottie_view_get_frame_rate :: proc(view: Rid) -> f32 ---
+	// Returns: The seconds one play of the whole animation lasts at speed 1.
+	Rlottie_view_get_duration :: proc(view: Rid) -> f64 ---
+	// The size of the animation, in its units (the size the view asks for unless it is given one).
+	Rlottie_view_get_size :: proc(view: Rid, width: ^f32, height: ^f32) ---
+	// How the animation fits the view (default R_STRETCH_FIT), as an Image. XML: Stretch.
+	Rlottie_view_set_stretch :: proc(view: Rid, stretch: RStretch) ---
+	Rlottie_view_set_callback :: proc(view: Rid, callback: RLottieCallback, user_data: rawptr) ---
+	// Draws a frame of its animation into tightly packed RGBA8 pixels,
+	// fitted in `width` x `height` (at most 4096 each), whatever the view
+	// shows: a texture of the application, a test.
+	// Returns: The pixels, to release with Rpixels_free; NULL without an animation.
+	Rlottie_view_render :: proc(view: Rid, frame: f64, width: i32, height: i32) -> [^]u8 ---
+	// Draws a frame of a Lottie animation held in memory into tightly
+	// packed RGBA8 pixels, fitted in `width` x `height`, without a widget.
+	// Thread-safe.
+	// Returns: The pixels, to release with Rpixels_free; NULL when the data is not a Lottie animation.
+	Rlottie_render :: proc(data: rawptr, size: uint, frame: f64, width: i32, height: i32) -> [^]u8 ---
+	// Reads what a Lottie animation held in memory is: its size, its
+	// frames per second and its frames. Each pointer may be NULL. Thread-safe.
+	// Returns: R_FALSE when the data is not a Lottie animation.
+	Rlottie_get_info :: proc(data: rawptr, size: uint, width: ^f32, height: ^f32, frame_rate: ^f32, frame_count: ^f64) -> i32 ---
 	Rtext_input_set_text :: proc(text_input: Rid, text: cstring) ---
 	Rtext_input_get_text :: proc(text_input: Rid) -> cstring ---
 	// Dimmed text shown while the input is empty.

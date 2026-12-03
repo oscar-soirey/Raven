@@ -1238,6 +1238,9 @@ pattern R_WIDGET_MERMAID_VIEW = RWidgetType 569
 -- | A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
 pattern R_WIDGET_TREE_TABLE :: RWidgetType
 pattern R_WIDGET_TREE_TABLE = RWidgetType 570
+-- | A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h).
+pattern R_WIDGET_LOTTIE_VIEW :: RWidgetType
+pattern R_WIDGET_LOTTIE_VIEW = RWidgetType 571
 
 newtype RHAlign = RHAlign CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -1664,6 +1667,17 @@ pattern R_SYSTEM_WEB_VIEW_LOADED = RSystemWebViewEvent 2963
 -- | The page could not be loaded, or the engine showing it stopped (Rsystem_web_view_get_error).
 pattern R_SYSTEM_WEB_VIEW_FAILED :: RSystemWebViewEvent
 pattern R_SYSTEM_WEB_VIEW_FAILED = RSystemWebViewEvent 2964
+
+-- | What happened to the playback of a LottieView (RLottieCallback).
+newtype RLottieEvent = RLottieEvent CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+-- | It played to the end of its segment (to its start, played backwards) and stopped there.
+pattern R_LOTTIE_COMPLETE :: RLottieEvent
+pattern R_LOTTIE_COMPLETE = RLottieEvent 3712
+-- | It reached the end of its segment and starts it again (Loop).
+pattern R_LOTTIE_LOOP :: RLottieEvent
+pattern R_LOTTIE_LOOP = RLottieEvent 3713
 
 -- | How the rows of a Table are selected (Rtable_set_selection_mode).
 newtype RTableSelectionMode = RTableSelectionMode CInt
@@ -2714,6 +2728,14 @@ type RImageFinishedCallback = FunPtr (Rid -> Ptr () -> IO ())
 -- | Makes a 'RImageFinishedCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
 -- no longer calls it.
 foreign import ccall "wrapper" mkRImageFinishedCallback :: (Rid -> Ptr () -> IO ()) -> IO RImageFinishedCallback
+
+-- | Called at the next frame when the animation completes (then the
+-- action of the view is fired) and each time it loops.
+type RLottieCallback = FunPtr (Rid -> RLottieEvent -> Ptr () -> IO ())
+
+-- | Makes a 'RLottieCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRLottieCallback :: (Rid -> RLottieEvent -> Ptr () -> IO ()) -> IO RLottieCallback
 
 type RTextChangedCallback = FunPtr (Rid -> CString -> Ptr () -> IO ())
 
@@ -6778,6 +6800,101 @@ foreign import ccall safe "Rimage_set_loop_count" rimage_set_loop_count :: Rid -
 foreign import ccall safe "Rimage_get_loop_count" rimage_get_loop_count :: Rid -> IO CInt
 
 foreign import ccall safe "Rimage_set_finished_callback" rimage_set_finished_callback :: Rid -> RImageFinishedCallback -> Ptr () -> IO ()
+
+-- | A LottieView with no animation; it plays the one it is given (Rlottie_view_load_file).
+foreign import ccall safe "Rlottie_view_create" rlottie_view_create :: IO Rid
+
+-- | Loads a Lottie file (.json) and plays it from its start unless
+-- autoplay is off. XML: Source (relative to the XML file).
+-- Returns: R_FALSE when it cannot be read or is not a Lottie animation (Rlottie_view_get_error); the view is then empty.
+foreign import ccall safe "Rlottie_view_load_file" rlottie_view_load_file :: Rid -> CString -> IO CInt
+
+-- | Loads a Lottie animation held in memory (the JSON text, `size` bytes). Returns: R_FALSE as Rlottie_view_load_file.
+foreign import ccall safe "Rlottie_view_load_data" rlottie_view_load_data :: Rid -> Ptr () -> CSize -> IO CInt
+
+-- | R_TRUE when the view holds an animation.
+foreign import ccall safe "Rlottie_view_is_loaded" rlottie_view_is_loaded :: Rid -> IO CInt
+
+-- | Returns: Why the last load failed (with the byte of the JSON where it went wrong), or "".
+foreign import ccall safe "Rlottie_view_get_error" rlottie_view_get_error :: Rid -> IO CString
+
+-- | Returns: The name the file gives the animation ("nm"), or "".
+foreign import ccall safe "Rlottie_view_get_name" rlottie_view_get_name :: Rid -> IO CString
+
+-- | Plays from the frame it is on (from the start of its segment again when it had completed).
+foreign import ccall safe "Rlottie_view_play" rlottie_view_play :: Rid -> IO ()
+
+-- | Stops on the frame it is on.
+foreign import ccall safe "Rlottie_view_pause" rlottie_view_pause :: Rid -> IO ()
+
+-- | Stops and goes back to the start of its segment (its end, played backwards).
+foreign import ccall safe "Rlottie_view_stop" rlottie_view_stop :: Rid -> IO ()
+
+foreign import ccall safe "Rlottie_view_is_playing" rlottie_view_is_playing :: Rid -> IO CInt
+
+-- | R_FALSE: an animation loaded waits for Rlottie_view_play (default R_TRUE). XML: AutoPlay.
+foreign import ccall safe "Rlottie_view_set_autoplay" rlottie_view_set_autoplay :: Rid -> CInt -> IO ()
+
+-- | Shows a frame (from 0 to Rlottie_view_get_frame_count; fractions allowed), playing on from it if it plays. XML: Frame.
+foreign import ccall safe "Rlottie_view_set_frame" rlottie_view_set_frame :: Rid -> CDouble -> IO ()
+
+foreign import ccall safe "Rlottie_view_get_frame" rlottie_view_get_frame :: Rid -> IO CDouble
+
+-- | Shows the frame at `progress` (0..1) of its segment. XML: Progress.
+foreign import ccall safe "Rlottie_view_set_progress" rlottie_view_set_progress :: Rid -> CDouble -> IO ()
+
+foreign import ccall safe "Rlottie_view_get_progress" rlottie_view_get_progress :: Rid -> IO CDouble
+
+-- | R_TRUE (the default): it starts its segment again when it reaches its end; R_FALSE: it stops there. XML: Loop.
+foreign import ccall safe "Rlottie_view_set_loop" rlottie_view_set_loop :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rlottie_view_get_loop" rlottie_view_get_loop :: Rid -> IO CInt
+
+-- | Speed of the playback (1: as the file says, 2: twice as fast, negative: backwards). XML: Speed.
+foreign import ccall safe "Rlottie_view_set_speed" rlottie_view_set_speed :: Rid -> CFloat -> IO ()
+
+foreign import ccall safe "Rlottie_view_get_speed" rlottie_view_get_speed :: Rid -> IO CFloat
+
+-- | Plays only the frames from `from_frame` to `to_frame` (an intro,
+-- then a loop of its middle). `to_frame` <= `from_frame` plays the whole
+-- animation again. XML: Segment="from, to".
+foreign import ccall safe "Rlottie_view_set_segment" rlottie_view_set_segment :: Rid -> CDouble -> CDouble -> IO ()
+
+foreign import ccall safe "Rlottie_view_get_segment" rlottie_view_get_segment :: Rid -> Ptr CDouble -> Ptr CDouble -> IO ()
+
+-- | Returns: The frames of the animation (its end frame); 0 without an animation.
+foreign import ccall safe "Rlottie_view_get_frame_count" rlottie_view_get_frame_count :: Rid -> IO CDouble
+
+-- | Returns: The frames per second of the animation.
+foreign import ccall safe "Rlottie_view_get_frame_rate" rlottie_view_get_frame_rate :: Rid -> IO CFloat
+
+-- | Returns: The seconds one play of the whole animation lasts at speed 1.
+foreign import ccall safe "Rlottie_view_get_duration" rlottie_view_get_duration :: Rid -> IO CDouble
+
+-- | The size of the animation, in its units (the size the view asks for unless it is given one).
+foreign import ccall safe "Rlottie_view_get_size" rlottie_view_get_size :: Rid -> Ptr CFloat -> Ptr CFloat -> IO ()
+
+-- | How the animation fits the view (default R_STRETCH_FIT), as an Image. XML: Stretch.
+foreign import ccall safe "Rlottie_view_set_stretch" rlottie_view_set_stretch :: Rid -> RStretch -> IO ()
+
+foreign import ccall safe "Rlottie_view_set_callback" rlottie_view_set_callback :: Rid -> RLottieCallback -> Ptr () -> IO ()
+
+-- | Draws a frame of its animation into tightly packed RGBA8 pixels,
+-- fitted in `width` x `height` (at most 4096 each), whatever the view
+-- shows: a texture of the application, a test.
+-- Returns: The pixels, to release with Rpixels_free; NULL without an animation.
+foreign import ccall safe "Rlottie_view_render" rlottie_view_render :: Rid -> CDouble -> CInt -> CInt -> IO (Ptr Word8)
+
+-- | Draws a frame of a Lottie animation held in memory into tightly
+-- packed RGBA8 pixels, fitted in `width` x `height`, without a widget.
+-- Thread-safe.
+-- Returns: The pixels, to release with Rpixels_free; NULL when the data is not a Lottie animation.
+foreign import ccall safe "Rlottie_render" rlottie_render :: Ptr () -> CSize -> CDouble -> CInt -> CInt -> IO (Ptr Word8)
+
+-- | Reads what a Lottie animation held in memory is: its size, its
+-- frames per second and its frames. Each pointer may be NULL. Thread-safe.
+-- Returns: R_FALSE when the data is not a Lottie animation.
+foreign import ccall safe "Rlottie_get_info" rlottie_get_info :: Ptr () -> CSize -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> Ptr CDouble -> IO CInt
 
 foreign import ccall safe "Rtext_input_set_text" rtext_input_set_text :: Rid -> CString -> IO ()
 

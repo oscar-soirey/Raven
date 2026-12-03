@@ -14,13 +14,20 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1234 of the 1691 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 425 are raw only: call them through the package `raven`, imported as `raw`.
+// 1234 of the 1721 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 455 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
-//   a handle that is not known (189):
-//     Rwindow_set_owner Rmenu_add_menu Rchart_set_kind Rchart_get_kind Rchart_set_title Rchart_get_title
-//     Rchart_set_format Rchart_set_color Rchart_set_legend Rchart_clear Rchart_get_hovered Rchart_add_slice
+//   a handle that is not known (216):
+//     Rwindow_set_owner Rlottie_view_load_file Rlottie_view_load_data Rlottie_view_is_loaded
+//     Rlottie_view_get_error Rlottie_view_get_name Rlottie_view_play Rlottie_view_pause Rlottie_view_stop
+//     Rlottie_view_is_playing Rlottie_view_set_autoplay Rlottie_view_set_frame Rlottie_view_get_frame
+//     Rlottie_view_set_progress Rlottie_view_get_progress Rlottie_view_set_loop Rlottie_view_get_loop
+//     Rlottie_view_set_speed Rlottie_view_get_speed Rlottie_view_set_segment Rlottie_view_get_segment
+//     Rlottie_view_get_frame_count Rlottie_view_get_frame_rate Rlottie_view_get_duration
+//     Rlottie_view_get_size Rlottie_view_set_stretch Rlottie_view_set_callback Rlottie_view_render
+//     Rmenu_add_menu Rchart_set_kind Rchart_get_kind Rchart_set_title Rchart_get_title Rchart_set_format
+//     Rchart_set_color Rchart_set_legend Rchart_clear Rchart_get_hovered Rchart_add_slice
 //     Rchart_remove_slice Rchart_get_slice_count Rchart_set_slice_value Rchart_get_slice_value
 //     Rchart_set_slice_label Rchart_get_slice_label Rchart_set_slice_color Rchart_get_total
 //     Rchart_set_selected Rchart_get_selected Rchart_set_hole Rchart_set_center_text
@@ -110,10 +117,11 @@
 //     Rxml_set_reload_callback Rxml_register_tag Rscript_set_log_callback Rscript_set_diagnostic_callback
 //     Rlocale_set_changed_callback Rwidget_set_accessible_action
 //
-//   a handle result that is not known (14):
-//     Rwindow_get_owner Rtheme_get_wallpaper Rtexture_create_from_url_async Rmenu_add_header
-//     Rmenu_bar_add_divider Rtree_table_get_node_icon Rchart_create Rcarousel_create Rmap_view_create
-//     Rsystem_web_view_create Rpdf_document_create Rdiff_view_create Rmermaid_view_create Rtest_find
+//   a handle result that is not known (15):
+//     Rwindow_get_owner Rtheme_get_wallpaper Rtexture_create_from_url_async Rlottie_view_create
+//     Rmenu_add_header Rmenu_bar_add_divider Rtree_table_get_node_icon Rchart_create Rcarousel_create
+//     Rmap_view_create Rsystem_web_view_create Rpdf_document_create Rdiff_view_create Rmermaid_view_create
+//     Rtest_find
 //
 //   a parameter of type RPainter* (14):
 //     Rdraw_rect Rdraw_shadow Rdraw_rect_outline Rdraw_circle Rdraw_line Rdraw_curve Rdraw_triangle
@@ -123,6 +131,10 @@
 //     Rclipboard_set_image Rwindow_set_icon Rdrag_set_image Rtexture_create_from_pixels Rtexture_update
 //     Rimage_encode_png Rimage_save_png Rpdf_document_draw_image Rtray_set_icon Rtest_compare_pixels
 //
+//   a parameter of type const void* (8):
+//     Rimage_decode Rimage_decode_info Rimage_decode_frame Rlottie_render Rlottie_get_info
+//     Rfile_register_memory Rfile_write Rshader_create
+//
 //   a parameter of type const RFileDialogDesc* (7):
 //     Rfile_dialog_open Rfile_dialog_save Rfile_dialog_select_folder Rfile_open_async Rfile_save_async
 //     Rfile_export_async Rfile_select_folder_async
@@ -130,9 +142,6 @@
 //   a parameter of type const RActionContext* (6):
 //     Raction_get_sender Raction_get_name Raction_get_argument_count Raction_get_number Raction_get_string
 //     Raction_get_bool
-//
-//   a parameter of type const void* (6):
-//     Rimage_decode Rimage_decode_info Rimage_decode_frame Rfile_register_memory Rfile_write Rshader_create
 //
 //   a parameter of type void* (6):
 //     Rmemory_realloc Rmemory_free Rwindow_set_user_handle Rwidget_set_user_handle
