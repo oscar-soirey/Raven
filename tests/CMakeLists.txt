@@ -181,6 +181,7 @@ target_sources(test_animated_images PRIVATE anim_foreign_gif.h anim_foreign_expe
 # Lottie animations: the JSON reader, frames drawn and checked pixel by pixel, LottieView on the deterministic clock, damaged files
 raven_add_test(test_lottie)
 raven_add_test(test_diff_view)
+raven_add_test(test_rich_text)
 if(NOT RAVEN_BUILD_SHARED)
 	# the comparison itself (core/diff.c), through its internal header
 	raven_add_test(test_diff_engine)
