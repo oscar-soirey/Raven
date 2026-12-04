@@ -3,7 +3,7 @@
 #   test_layout, test_widgets, test_xml, test_threads, test_memory, test_animation,
 #   test_text_editor, test_shell, test_dialogs, test_themes, test_markdown, test_tools,
 #   test_locale, test_datetime, test_fonts, test_touch, test_more_widgets, test_date_range, test_notifications,
-#   test_pdf, test_pdf_document, test_chart, test_carousel, test_animated_images, test_diff_view,
+#   test_pdf, test_pdf_document, test_chart, test_carousel, test_animated_images, test_lottie, test_diff_view,
 #   test_diff_engine, test_mermaid, test_system_web_view, test_deep_trees, test_lifecycle, test_package,
 #   test_testing, test_table_edit, test_combo_search, test_transfer, test_device, test_preedit,
 #   test_icons, test_spell, test_headless, test_web_input, test_script, test_window_state
@@ -178,6 +178,8 @@ raven_add_test(test_transfer)
 raven_add_test(test_system_web_view)
 raven_add_test(test_animated_images)
 target_sources(test_animated_images PRIVATE anim_foreign_gif.h anim_foreign_expected.h)
+# Lottie animations: the JSON reader, frames drawn and checked pixel by pixel, LottieView on the deterministic clock, damaged files
+raven_add_test(test_lottie)
 raven_add_test(test_diff_view)
 raven_add_test(test_rich_text)
 if(NOT RAVEN_BUILD_SHARED)

@@ -149,6 +149,8 @@ typedef enum RWidgetType{
 	R_WIDGET_TREE_TABLE,
 	/** Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h). */
 	R_WIDGET_RICH_TEXT_EDITOR,
+	/** A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h). */
+	R_WIDGET_LOTTIE_VIEW,
 
 	R_WIDGET_LAST_
 }RWidgetType;

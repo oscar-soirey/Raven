@@ -161,7 +161,9 @@ set(RAVEN_CORE_SOURCES
 	src/core/diff.c
 	src/core/diff.h
 	src/core/mermaid.c
+	src/core/json.c
 	src/core/mermaid.h
+	src/core/json.h
 	src/core/mermaid_layout.c
 	src/core/error.c
 	src/core/file.c
@@ -215,8 +217,11 @@ set(RAVEN_RENDER_SOURCES
 	src/render/anim_decode.c
 	src/render/image_encode.c
 	src/render/svg_decode.c
+	src/render/lottie.c
 	src/render/renderer.c
 	src/render/renderer.h
+	src/render/lottie.h
+	src/render/nanosvg_names.h
 	src/render/texture.c
 	src/render/shader.c
 	src/render/device.c
@@ -298,6 +303,7 @@ set(RAVEN_WIDGETS_SOURCES
 	src/widgets/viewport.c
 	src/widgets/table.c
 	src/widgets/tree_table.c
+	src/widgets/lottie_view.c
 	src/widgets/date_picker.c
 	src/widgets/time_picker.c
 	src/widgets/toast.c

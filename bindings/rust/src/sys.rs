@@ -744,6 +744,8 @@ pub const R_WIDGET_MERMAID_VIEW: RWidgetType = 0x0239;
 pub const R_WIDGET_TREE_TABLE: RWidgetType = 0x023A;
 /// Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h).
 pub const R_WIDGET_RICH_TEXT_EDITOR: RWidgetType = 0x023B;
+/// A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h).
+pub const R_WIDGET_LOTTIE_VIEW: RWidgetType = 0x023C;
 
 pub type RHAlign = c_int;
 pub const R_HALIGN_FILL: RHAlign = 0x0240;
@@ -1003,6 +1005,13 @@ pub const R_SYSTEM_WEB_VIEW_LOADING: RSystemWebViewEvent = 0x0B92;
 pub const R_SYSTEM_WEB_VIEW_LOADED: RSystemWebViewEvent = 0x0B93;
 /// The page could not be loaded, or the engine showing it stopped (Rsystem_web_view_get_error).
 pub const R_SYSTEM_WEB_VIEW_FAILED: RSystemWebViewEvent = 0x0B94;
+
+/// What happened to the playback of a LottieView (RLottieCallback).
+pub type RLottieEvent = c_int;
+/// It played to the end of its segment (to its start, played backwards) and stopped there.
+pub const R_LOTTIE_COMPLETE: RLottieEvent = 0x0E80;
+/// It reached the end of its segment and starts it again (Loop).
+pub const R_LOTTIE_LOOP: RLottieEvent = 0x0E81;
 
 /// How the rows of a Table are selected (Rtable_set_selection_mode).
 pub type RTableSelectionMode = c_int;
@@ -1618,6 +1627,9 @@ pub type RCheckboxChangedCallback = Option<unsafe extern "C" fn(checkbox: Rid, c
 pub type RSliderChangedCallback = Option<unsafe extern "C" fn(slider: Rid, value: f32, user_data: *mut c_void)>;
 /// Called when the animation stops after its last play (at the next frame), before the action of the image.
 pub type RImageFinishedCallback = Option<unsafe extern "C" fn(image: Rid, user_data: *mut c_void)>;
+/// Called at the next frame when the animation completes (then the
+/// action of the view is fired) and each time it loops.
+pub type RLottieCallback = Option<unsafe extern "C" fn(view: Rid, event: RLottieEvent, user_data: *mut c_void)>;
 pub type RTextChangedCallback = Option<unsafe extern "C" fn(text_input: Rid, text: *const c_char, user_data: *mut c_void)>;
 pub type RSpinBoxChangedCallback = Option<unsafe extern "C" fn(spin_box: Rid, value: f64, user_data: *mut c_void)>;
 pub type RComboBoxChangedCallback = Option<unsafe extern "C" fn(combo_box: Rid, index: c_int, user_data: *mut c_void)>;
@@ -3956,6 +3968,71 @@ extern "C" {
     /// Returns: The plays of the animation (0: forever), the file's unless it was set.
     pub fn Rimage_get_loop_count(image: Rid) -> c_int;
     pub fn Rimage_set_finished_callback(image: Rid, callback: RImageFinishedCallback, user_data: *mut c_void);
+    /// A LottieView with no animation; it plays the one it is given (Rlottie_view_load_file).
+    pub fn Rlottie_view_create() -> Rid;
+    /// Loads a Lottie file (.json) and plays it from its start unless
+    /// autoplay is off. XML: Source (relative to the XML file).
+    /// Returns: R_FALSE when it cannot be read or is not a Lottie animation (Rlottie_view_get_error); the view is then empty.
+    pub fn Rlottie_view_load_file(view: Rid, path: *const c_char) -> c_int;
+    /// Loads a Lottie animation held in memory (the JSON text, `size` bytes). Returns: R_FALSE as Rlottie_view_load_file.
+    pub fn Rlottie_view_load_data(view: Rid, data: *const c_void, size: usize) -> c_int;
+    /// R_TRUE when the view holds an animation.
+    pub fn Rlottie_view_is_loaded(view: Rid) -> c_int;
+    /// Returns: Why the last load failed (with the byte of the JSON where it went wrong), or "".
+    pub fn Rlottie_view_get_error(view: Rid) -> *const c_char;
+    /// Returns: The name the file gives the animation ("nm"), or "".
+    pub fn Rlottie_view_get_name(view: Rid) -> *const c_char;
+    /// Plays from the frame it is on (from the start of its segment again when it had completed).
+    pub fn Rlottie_view_play(view: Rid);
+    /// Stops on the frame it is on.
+    pub fn Rlottie_view_pause(view: Rid);
+    /// Stops and goes back to the start of its segment (its end, played backwards).
+    pub fn Rlottie_view_stop(view: Rid);
+    pub fn Rlottie_view_is_playing(view: Rid) -> c_int;
+    /// R_FALSE: an animation loaded waits for Rlottie_view_play (default R_TRUE). XML: AutoPlay.
+    pub fn Rlottie_view_set_autoplay(view: Rid, autoplay: c_int);
+    /// Shows a frame (from 0 to Rlottie_view_get_frame_count; fractions allowed), playing on from it if it plays. XML: Frame.
+    pub fn Rlottie_view_set_frame(view: Rid, frame: f64);
+    pub fn Rlottie_view_get_frame(view: Rid) -> f64;
+    /// Shows the frame at `progress` (0..1) of its segment. XML: Progress.
+    pub fn Rlottie_view_set_progress(view: Rid, progress: f64);
+    pub fn Rlottie_view_get_progress(view: Rid) -> f64;
+    /// R_TRUE (the default): it starts its segment again when it reaches its end; R_FALSE: it stops there. XML: Loop.
+    pub fn Rlottie_view_set_loop(view: Rid, loop_: c_int);
+    pub fn Rlottie_view_get_loop(view: Rid) -> c_int;
+    /// Speed of the playback (1: as the file says, 2: twice as fast, negative: backwards). XML: Speed.
+    pub fn Rlottie_view_set_speed(view: Rid, speed: f32);
+    pub fn Rlottie_view_get_speed(view: Rid) -> f32;
+    /// Plays only the frames from `from_frame` to `to_frame` (an intro,
+    /// then a loop of its middle). `to_frame` <= `from_frame` plays the whole
+    /// animation again. XML: Segment="from, to".
+    pub fn Rlottie_view_set_segment(view: Rid, from_frame: f64, to_frame: f64);
+    pub fn Rlottie_view_get_segment(view: Rid, from_frame: *mut f64, to_frame: *mut f64);
+    /// Returns: The frames of the animation (its end frame); 0 without an animation.
+    pub fn Rlottie_view_get_frame_count(view: Rid) -> f64;
+    /// Returns: The frames per second of the animation.
+    pub fn Rlottie_view_get_frame_rate(view: Rid) -> f32;
+    /// Returns: The seconds one play of the whole animation lasts at speed 1.
+    pub fn Rlottie_view_get_duration(view: Rid) -> f64;
+    /// The size of the animation, in its units (the size the view asks for unless it is given one).
+    pub fn Rlottie_view_get_size(view: Rid, width: *mut f32, height: *mut f32);
+    /// How the animation fits the view (default R_STRETCH_FIT), as an Image. XML: Stretch.
+    pub fn Rlottie_view_set_stretch(view: Rid, stretch: RStretch);
+    pub fn Rlottie_view_set_callback(view: Rid, callback: RLottieCallback, user_data: *mut c_void);
+    /// Draws a frame of its animation into tightly packed RGBA8 pixels,
+    /// fitted in `width` x `height` (at most 4096 each), whatever the view
+    /// shows: a texture of the application, a test.
+    /// Returns: The pixels, to release with Rpixels_free; NULL without an animation.
+    pub fn Rlottie_view_render(view: Rid, frame: f64, width: c_int, height: c_int) -> *mut u8;
+    /// Draws a frame of a Lottie animation held in memory into tightly
+    /// packed RGBA8 pixels, fitted in `width` x `height`, without a widget.
+    /// Thread-safe.
+    /// Returns: The pixels, to release with Rpixels_free; NULL when the data is not a Lottie animation.
+    pub fn Rlottie_render(data: *const c_void, size: usize, frame: f64, width: c_int, height: c_int) -> *mut u8;
+    /// Reads what a Lottie animation held in memory is: its size, its
+    /// frames per second and its frames. Each pointer may be NULL. Thread-safe.
+    /// Returns: R_FALSE when the data is not a Lottie animation.
+    pub fn Rlottie_get_info(data: *const c_void, size: usize, width: *mut f32, height: *mut f32, frame_rate: *mut f32, frame_count: *mut f64) -> c_int;
     pub fn Rtext_input_set_text(text_input: Rid, text: *const c_char);
     pub fn Rtext_input_get_text(text_input: Rid) -> *const c_char;
     /// Dimmed text shown while the input is empty.

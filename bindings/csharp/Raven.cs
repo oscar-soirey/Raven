@@ -1167,6 +1167,10 @@ namespace Raven
         /// Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h).
         /// </summary>
         R_WIDGET_RICH_TEXT_EDITOR = 0x023B,
+        /// <summary>
+        /// A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h).
+        /// </summary>
+        R_WIDGET_LOTTIE_VIEW = 0x023C,
     }
 
     public enum RHAlign : int
@@ -1640,6 +1644,21 @@ namespace Raven
         /// The page could not be loaded, or the engine showing it stopped (Rsystem_web_view_get_error).
         /// </summary>
         R_SYSTEM_WEB_VIEW_FAILED = 0x0B94,
+    }
+
+    /// <summary>
+    /// What happened to the playback of a LottieView (RLottieCallback).
+    /// </summary>
+    public enum RLottieEvent : int
+    {
+        /// <summary>
+        /// It played to the end of its segment (to its start, played backwards) and stopped there.
+        /// </summary>
+        R_LOTTIE_COMPLETE = 0x0E80,
+        /// <summary>
+        /// It reached the end of its segment and starts it again (Loop).
+        /// </summary>
+        R_LOTTIE_LOOP = 0x0E81,
     }
 
     /// <summary>
@@ -4006,6 +4025,13 @@ namespace Raven
     /// </summary>
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void RImageFinishedCallback(uint image, IntPtr user_data);
+
+    /// <summary>
+    /// Called at the next frame when the animation completes (then the
+    /// action of the view is fired) and each time it loops.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RLottieCallback(uint view, RLottieEvent @event, IntPtr user_data);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void RTextChangedCallback(uint text_input, IntPtr text, IntPtr user_data);
@@ -7687,6 +7713,179 @@ namespace Raven
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rimage_set_finished_callback(uint image, RImageFinishedCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// A LottieView with no animation; it plays the one it is given (Rlottie_view_load_file).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rlottie_view_create();
+
+        /// <summary>
+        /// Loads a Lottie file (.json) and plays it from its start unless
+        /// autoplay is off. XML: Source (relative to the XML file).
+        /// Returns: R_FALSE when it cannot be read or is not a Lottie animation (Rlottie_view_get_error); the view is then empty.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlottie_view_load_file(uint view, [MarshalAs(Utf8.Str)] string path);
+
+        /// <summary>
+        /// Loads a Lottie animation held in memory (the JSON text, `size` bytes). Returns: R_FALSE as Rlottie_view_load_file.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlottie_view_load_data(uint view, byte[] data, UIntPtr size);
+
+        /// <summary>
+        /// R_TRUE when the view holds an animation.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlottie_view_is_loaded(uint view);
+
+        /// <summary>
+        /// Returns: Why the last load failed (with the byte of the JSON where it went wrong), or "".
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rlottie_view_get_error", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rlottie_view_get_error_(uint view);
+        public static string Rlottie_view_get_error(uint view) { return Text(Rlottie_view_get_error_(view)); }
+
+        /// <summary>
+        /// Returns: The name the file gives the animation ("nm"), or "".
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rlottie_view_get_name", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rlottie_view_get_name_(uint view);
+        public static string Rlottie_view_get_name(uint view) { return Text(Rlottie_view_get_name_(view)); }
+
+        /// <summary>
+        /// Plays from the frame it is on (from the start of its segment again when it had completed).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_play(uint view);
+
+        /// <summary>
+        /// Stops on the frame it is on.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_pause(uint view);
+
+        /// <summary>
+        /// Stops and goes back to the start of its segment (its end, played backwards).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_stop(uint view);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlottie_view_is_playing(uint view);
+
+        /// <summary>
+        /// R_FALSE: an animation loaded waits for Rlottie_view_play (default R_TRUE). XML: AutoPlay.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_set_autoplay(uint view, int autoplay);
+
+        /// <summary>
+        /// Shows a frame (from 0 to Rlottie_view_get_frame_count; fractions allowed), playing on from it if it plays. XML: Frame.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_set_frame(uint view, double frame);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double Rlottie_view_get_frame(uint view);
+
+        /// <summary>
+        /// Shows the frame at `progress` (0..1) of its segment. XML: Progress.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_set_progress(uint view, double progress);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double Rlottie_view_get_progress(uint view);
+
+        /// <summary>
+        /// R_TRUE (the default): it starts its segment again when it reaches its end; R_FALSE: it stops there. XML: Loop.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_set_loop(uint view, int loop);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlottie_view_get_loop(uint view);
+
+        /// <summary>
+        /// Speed of the playback (1: as the file says, 2: twice as fast, negative: backwards). XML: Speed.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_set_speed(uint view, float speed);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern float Rlottie_view_get_speed(uint view);
+
+        /// <summary>
+        /// Plays only the frames from `from_frame` to `to_frame` (an intro,
+        /// then a loop of its middle). `to_frame` &lt;= `from_frame` plays the whole
+        /// animation again. XML: Segment="from, to".
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_set_segment(uint view, double from_frame, double to_frame);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_get_segment(uint view, out double from_frame, out double to_frame);
+
+        /// <summary>
+        /// Returns: The frames of the animation (its end frame); 0 without an animation.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double Rlottie_view_get_frame_count(uint view);
+
+        /// <summary>
+        /// Returns: The frames per second of the animation.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern float Rlottie_view_get_frame_rate(uint view);
+
+        /// <summary>
+        /// Returns: The seconds one play of the whole animation lasts at speed 1.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double Rlottie_view_get_duration(uint view);
+
+        /// <summary>
+        /// The size of the animation, in its units (the size the view asks for unless it is given one).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_get_size(uint view, out float width, out float height);
+
+        /// <summary>
+        /// How the animation fits the view (default R_STRETCH_FIT), as an Image. XML: Stretch.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_set_stretch(uint view, RStretch stretch);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlottie_view_set_callback(uint view, RLottieCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Draws a frame of its animation into tightly packed RGBA8 pixels,
+        /// fitted in `width` x `height` (at most 4096 each), whatever the view
+        /// shows: a texture of the application, a test.
+        /// Returns: The pixels, to release with Rpixels_free; NULL without an animation.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr Rlottie_view_render(uint view, double frame, int width, int height);
+
+        /// <summary>
+        /// Draws a frame of a Lottie animation held in memory into tightly
+        /// packed RGBA8 pixels, fitted in `width` x `height`, without a widget.
+        /// Thread-safe.
+        /// Returns: The pixels, to release with Rpixels_free; NULL when the data is not a Lottie animation.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr Rlottie_render(byte[] data, UIntPtr size, double frame, int width, int height);
+
+        /// <summary>
+        /// Reads what a Lottie animation held in memory is: its size, its
+        /// frames per second and its frames. Each pointer may be NULL. Thread-safe.
+        /// Returns: R_FALSE when the data is not a Lottie animation.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlottie_get_info(byte[] data, UIntPtr size, out float width, out float height, out float frame_rate, out double frame_count);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtext_input_set_text(uint text_input, [MarshalAs(Utf8.Str)] string text);

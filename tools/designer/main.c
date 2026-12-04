@@ -326,6 +326,7 @@ static const struct { const char* tag; const char* xml; } TEMPLATES[] = {
 	{ "Slider", "<Slider Value=\"0.5\"/>" },
 	{ "ProgressBar", "<ProgressBar Value=\"0.4\"/>" },
 	{ "Image", "<Image Width=\"96\" Height=\"96\"/>" },
+	{ "LottieView", "<LottieView Width=\"120\" Height=\"120\" AutoPlay=\"true\" Loop=\"true\"/>" },
 	{ "TextInput", "<TextInput Placeholder=\"Type here\"/>" },
 	{ "SpinBox", "<SpinBox Min=\"0\" Max=\"100\" Value=\"10\"/>" },
 	{ "ComboBox", "<ComboBox Items=\"One|Two|Three\" Selected=\"0\"/>" },

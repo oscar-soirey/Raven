@@ -293,6 +293,8 @@ static RAccessibleRole rvn_a11y_default_role(const rvn_widget_t* widget) {
 		case R_WIDGET_TREE_TABLE: return R_ROLE_TABLE;
 		case R_WIDGET_DIFF_VIEW: return R_ROLE_LIST;
 		case R_WIDGET_MERMAID_VIEW: return R_ROLE_IMAGE;
+		/* an animation: an image, named by its accessible name, else by the name in its file */
+		case R_WIDGET_LOTTIE_VIEW: return R_ROLE_IMAGE;
 		case R_WIDGET_DATE_PICKER: return R_ROLE_COMBO_BOX;
 		case R_WIDGET_TIME_PICKER: return R_ROLE_SPIN_BUTTON;
 		case R_WIDGET_TOAST: return Rtoast_is_shown(widget->id) ? R_ROLE_ALERT : R_ROLE_NONE;
@@ -680,6 +682,7 @@ static void rvn_a11y_name_of(const rvn_widget_t* widget, RAccessibleRole role, r
 		case R_WIDGET_EXPANDER: rvn_text_add(out, Rexpander_get_title(widget->id)); break;
 		case R_WIDGET_CHART: rvn_text_add(out, Rchart_get_title(widget->id)); break;
 		case R_WIDGET_MERMAID_VIEW: rvn_text_add(out, Rmermaid_view_get_summary(widget->id)); break;
+		case R_WIDGET_LOTTIE_VIEW: rvn_text_add(out, Rlottie_view_get_name(widget->id)[0] ? Rlottie_view_get_name(widget->id) : "Animation"); break;
 		default: break;
 	}
 	if (out->length) return;
@@ -988,6 +991,9 @@ int rvn_a11y_describe(rvn_a11y_id_t id, rvn_a11y_node_t* node) {
 		case R_WIDGET_CAROUSEL:
 			if (Rcarousel_get_page_count(widget->id) > 0)
 				rvn_text_printf(&g_a11y.value, "page %d of %d", Rcarousel_get_page(widget->id) + 1, Rcarousel_get_page_count(widget->id));
+			break;
+		case R_WIDGET_LOTTIE_VIEW:
+			if (Rlottie_view_is_loaded(widget->id)) rvn_text_add(&g_a11y.value, Rlottie_view_is_playing(widget->id) ? "playing" : "paused");
 			break;
 		case R_WIDGET_DIFF_VIEW: {
 			int changes = Rdiff_view_get_change_count(widget->id), current = Rdiff_view_get_current_change(widget->id);

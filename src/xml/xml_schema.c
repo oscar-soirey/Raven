@@ -256,6 +256,16 @@ static const rvn_schema_attribute_t g_image[] = {
 	B("Animate", "An animated GIF or APNG plays (default); false: it stays on its first frame."),
 	N("Loop", "Times an animation plays, 0 for forever. Default: what the file says."),
 };
+static const rvn_schema_attribute_t g_lottie_view[] = {
+	F("Source", "Lottie file (.json: Bodymovin, exported from After Effects or LottieFiles)."),
+	B("AutoPlay", "Plays as soon as it is loaded (default true)."),
+	B("Loop", "Starts again at the end (default true); false: stops on its last frame and fires its action."),
+	N("Speed", "Speed of the playback: 1 as the file says, 2 twice as fast, negative backwards."),
+	C("Stretch", STRETCH, "How the animation fills its place (default Fit)."),
+	V("Segment", "Frames played: \"from,to\" (an intro, then a loop of its middle)."),
+	N("Frame", "Frame shown, from 0."),
+	N("Progress", "Frame shown, as a share of the segment from 0 to 1."),
+};
 static const rvn_schema_attribute_t g_text_input[] = {
 	T("Text", "The text."),
 	T("Placeholder", "Shown, dimmed, while the input is empty."),
@@ -677,6 +687,7 @@ static const rvn_schema_tag_t g_tags[] = {
 	TAG("Slider", g_slider, "A value chosen by dragging."),
 	TAG("ProgressBar", g_progress_bar, "How far something is."),
 	TAG("Image", g_image, "A picture."),
+	TAG("LottieView", g_lottie_view, "A Lottie animation (Bodymovin JSON), played: shapes, gradients, trim paths, masks, mattes, precompositions."),
 	TAG("TextInput", g_text_input, "One line of text to type."),
 	TAG("SpinBox", g_spin_box, "A number to type or to step."),
 	TAG("ComboBox", g_combo_box, "One choice in a list that drops down."),

@@ -716,6 +716,7 @@ The build trees are in `build\dist\`.
 | `examples/diff_view` | two versions of a C file compared by a `DiffView`: side by side or in one column, spaces that count or not, the context, previous / next change, a note on a line |
 | `examples/date_range` | a booking form: a `DatePicker` that chooses the nights of a stay in two months side by side, presets (a weekend, a week), at least one night and at most four weeks, the nights counted; a report period with the presets of Raven |
 | `examples/tree_table` | a file explorer made of a `TreeTable`: generated folders and files with sizes, kinds, dates and icons, the share of its folder as a progress bar, sorting inside every folder, several rows selected, a network share read when it is opened |
+| `examples/lottie` | six Lottie animations in `LottieView` widgets, written for the example: a loading spinner (trim paths), a check mark that draws itself, a bouncing ball (easing, squash and stretch), a gradient blob whose path changes shape, a glass of liquid (a track matte), a sun (a repeater); play, pause, stop, a slider that scrubs and follows one of them, speed (backwards too), loop, reduced motion |
 | `examples/pdf` | a PDF viewer: open, save, print, pages, zoom and fit around a `PdfView`, and an invoice of three pages that it writes itself with `Rpdf_document_*`. Needs PDFium (`RAVEN_PDFIUM`) to show the pages |
 | `examples/map` | a `MapView` that works offline: its tiles are drawn by the example on worker threads (a coarse world, a graticule, the z/x/y of each tile), markers for sixteen cities that fly there when clicked. `RAVEN_MAP_TILE_DIR` reads real tiles from files instead |
 | `examples/overlay` | a window that is seen through, the backdrops of the system, and the four ways to blur what is behind a panel |
@@ -1806,6 +1807,61 @@ scroll as fast as ten. Screen readers see a tree grid: each row with its
 level, its place among its siblings and whether it is open. The
 `tree_table` example is a small file explorer.
 
+### Lottie animations
+
+```xml
+<LottieView Source="anim/loading.json" AutoPlay="true" Loop="true" Speed="1" Stretch="Fit"/>
+<LottieView Name="done" Source="anim/success.json" Loop="false" Segment="0,45" Action="order.shown"/>
+```
+
+```c
+Rid view = Rlottie_view_create();
+Rlottie_view_load_file(view, "anim/loading.json");    /* or Rlottie_view_load_data(view, json, size) */
+Rlottie_view_set_segment(view, 30, 90);                /* an intro, then a loop of its middle */
+Rlottie_view_set_speed(view, -1.0f);                   /* backwards */
+Rlottie_view_set_progress(view, 0.5);                  /* scrub: half way through the segment */
+Rlottie_view_set_callback(view, on_lottie, NULL);      /* R_LOTTIE_LOOP, R_LOTTIE_COMPLETE */
+
+/* a frame as pixels, without a widget (thread-safe): a texture, a test */
+uint8_t* pixels = Rlottie_render(json, size, 12.0, 128, 128);
+Rpixels_free(pixels);
+```
+
+![Six Lottie animations in LottieView widgets: a loading spinner, a check mark, a bouncing ball, a gradient blob, a glass of liquid seen through a matte, a sun drawn by a repeater](docs/images/lottie.png)
+
+A `LottieView` plays a Lottie animation: the Bodymovin JSON that After
+Effects exports and that LottieFiles shares, for loaders, icons that move,
+check marks, empty states. Raven reads the JSON itself (no new dependency)
+and draws each frame with the rasterizer it already has for SVG icons, at
+the size the view is shown and the scale of the screen, so it stays sharp
+at any size. The playback runs on the clock of the animations, as animated
+images do: a frame is drawn only when the view is painted and playing;
+paused, hidden, scrolled away or in a window that is not shown it costs
+nothing, and with reduced motion it stays on its frame. Frames count from 0
+to `Rlottie_view_get_frame_count`, fractions between two. Play, pause, stop,
+seek by frame or by progress, loop, speed (negative plays backwards), a
+segment, `Stretch` as an `Image`, a callback at each loop and at the end
+(then the action of the view). Screen readers see an image named by its
+accessible name, else by the name in the file, with "playing" or "paused".
+
+What is drawn: shape, solid, null and precomposition layers (parents, in and
+out points, start time, stretch, time remapping); transforms (anchor,
+position or separate x / y, scale, rotation, skew, opacity); groups,
+rectangles with round corners, ellipses, paths, stars and polygons; fills
+(non-zero, even-odd), strokes (caps, joins, miter, dashes), linear and
+radial gradients with their opacity stops; trim paths (each path or all of
+them as one, with an offset) applied as After Effects does, to every path
+above them; repeaters; masks (add, subtract, intersect, inverted, opacity);
+track mattes (alpha, luma, inverted). Keyframes: hold, linear, cubic easing
+per dimension, positions along their spatial curves, paths morphed vertex by
+vertex. Not drawn (skipped without harm): text and image layers, effects,
+expressions, blend modes, 3D, merge paths, rounded corners and other path
+effects, the roundness of stars, the highlight of radial gradients, the
+feather and expansion of masks; precompositions are not clipped to their
+size. A damaged or hostile file is refused or drawn in part, within bounded
+time and memory (it is fuzzed: `fuzz_lottie`). The `lottie` example plays
+six animations written for it.
+
 ### Tables, dates and the small controls
 
 ```xml
@@ -2784,6 +2840,10 @@ What Raven does not do yet, by area. Contributions are welcome.
   application holds the model and its history).
 - Timeline: nested tracks, curves between keys.
 - Markdown: images from the network, HTML, footnotes.
+- Lottie: text and image layers, effects, expressions, blend modes, 3D
+  layers, merge paths and the other path effects, star roundness, the
+  highlight of radial gradients, feathered masks; precompositions are not
+  clipped to their size.
 
 ## Third-party code
 
