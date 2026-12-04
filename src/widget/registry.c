@@ -66,7 +66,8 @@ static const rvn_widget_class_t* const g_classes[] = {
 	&rvn_class_system_web_view,
 	&rvn_class_diff_view,
 	&rvn_class_mermaid_view,
-	&rvn_class_tree_table
+	&rvn_class_tree_table,
+	&rvn_class_rich_text_editor
 };
 
 /** Other tags accepted in XML, for people coming from Slate / UMG. */
@@ -104,7 +105,9 @@ static const struct { const char* alias; RWidgetType type; } g_aliases[] = {
 	{ "DiffViewer", R_WIDGET_DIFF_VIEW },
 	{ "Mermaid", R_WIDGET_MERMAID_VIEW },
 	{ "TreeGrid", R_WIDGET_TREE_TABLE },
-	{ "TreeListView", R_WIDGET_TREE_TABLE }
+	{ "TreeListView", R_WIDGET_TREE_TABLE },
+	{ "RichText", R_WIDGET_RICH_TEXT_EDITOR },
+	{ "RichTextBox", R_WIDGET_RICH_TEXT_EDITOR }
 };
 
 const rvn_widget_class_t* rvn_widget_class_by_type(RWidgetType type) {
