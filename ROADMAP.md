@@ -125,6 +125,11 @@ is a plan, not a promise: issues and pull requests can change the order.
   columns, ranges of selected rows), sorting within each folder, icons,
   guide lines, stored nodes or a virtual tree of any size, lazy loading.
   Not yet: dragging rows to move nodes.
+- [x] Rich text editor: paragraphs, titles, nested lists, quotes, code;
+  bold, italic, underline, strikethrough, inline code, links; a toolbar;
+  Markdown typed is formatted; Markdown in and out, HTML out and pasted in.
+- [ ] Rich text editor: images, tables, colors of text and highlights, a
+  caret that moves visually in right-to-left text.
 - [x] Table: several selected rows (`SelectionMode="Multiple"`, kept as
   ranges: a million virtual rows cost nothing), cells that are edited in place
   (`Rtable_set_column_editable`, `Rtable_set_cell_edited_callback`), frozen
