@@ -28,12 +28,16 @@
  * would have it spend seconds making pixels of nothing. A BMP, TGA, PSD, PIC
  * or PNM file has at most 128 pixels per byte (raw pixels, or runs of 128 of
  * them at most); a JPEG has a few hundred (a block of one color in a few
- * bits): 4096 is far from it. PNG and GIF stop where their data ends.
+ * bits): 4096 is far from it. PNG stops where its data ends. A GIF does not:
+ * stb_image fills its whole canvas for each frame, data or not, and LZW
+ * gives at most about 2700 pixels per byte (a code of 12 bits for a run of
+ * 4096): 4096 per byte is above any real GIF.
  */
 #define STBI_MAX_DIMENSIONS 16384
 #define RVN_IMAGE_MAX_PIXELS (1u << 26)
 #define RVN_IMAGE_MAX_PIXELS_PER_BYTE_RAW 128u
 #define RVN_IMAGE_MAX_PIXELS_PER_BYTE_JPEG 4096u
+#define RVN_IMAGE_MAX_PIXELS_PER_BYTE_GIF 4096u
 #define STB_IMAGE_IMPLEMENTATION
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -71,6 +75,7 @@ static uint8_t* rvn_bitmap_decode(const uint8_t* data, size_t size, int* width, 
 		int jpeg = size >= 2 && data[0] == 0xFF && data[1] == 0xD8;
 		if (count > RVN_IMAGE_MAX_PIXELS) return NULL;
 		if (jpeg && count > (uint64_t)size * RVN_IMAGE_MAX_PIXELS_PER_BYTE_JPEG) return NULL;
+		if (gif && count > (uint64_t)size * RVN_IMAGE_MAX_PIXELS_PER_BYTE_GIF) return NULL;
 		if (!png && !gif && !jpeg && count > (uint64_t)size * RVN_IMAGE_MAX_PIXELS_PER_BYTE_RAW) return NULL;
 	}
 	pixels = stbi_load_from_memory(data, (int)size, &w, &h, &channels, 4);
