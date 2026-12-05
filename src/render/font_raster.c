@@ -117,6 +117,9 @@ static int rvn_ttf_check_tables(rvn_ttf_t* ttf, const uint8_t* data, size_t size
 		uint32_t previous = 0;
 		int glyph;
 		if (!rvn_ttf_table(data, start, "loca", &loca, &loca_length)) return R_FALSE;
+		/* (a table at offset 0 overlaps the header of the file; for glyf it would also read as
+		 * "no outlines" in ttf->glyf and in stb, so its glyphs would be read unchecked) */
+		if (glyf == 0 || loca == 0) return R_FALSE;
 		ttf->loca_long = (int16_t)rvn_ttf_u16(data + head + 50) != 0;
 		if ((uint64_t)(ttf->glyph_count + 1) * (ttf->loca_long ? 4 : 2) > loca_length) return R_FALSE;
 		/* every glyph inside glyf, in order */
