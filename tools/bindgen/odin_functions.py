@@ -42,7 +42,7 @@ WIDGET_PARAMS = {
     "date_picker", "viewport", "border", "rating", "parent", "slider", "spin_box", "combo_box", "checkbox",
     "image", "breadcrumb", "pagination", "bar", "scroll_box", "expander", "time_picker", "grid", "button",
     "root", "splitter", "switcher", "progress_bar", "menu_bar", "relative", "source", "scope", "size_box",
-    "spacer", "separator", "area", "timeline", "sender",
+    "spacer", "separator", "area", "timeline", "sender", "tree_table",
 }
 # parameters that mean another kind of handle in a family of functions: (prefix of the function, name)
 FAMILY_PARAM_KIND = {
@@ -55,7 +55,7 @@ FAMILY_PARAM_KIND = {
 RET_KIND = {}
 for _kind, _names in {
     "Window": "Rwindow_create Rwindow_create_from_xml Rwindow_create_from_xml_file Rxml_document_create_window "
-              "Rwidget_get_window Rwindow_get_inspector Rdock_area_float_panel Rdock_area_get_panel_window",
+              "Rwidget_get_window Rwindow_get_inspector Rwindow_get_at Rdock_area_float_panel Rdock_area_get_panel_window",
     "Timer": "Rtimer_create",
     "Font": "Rfont_create Rfont_create_from_file Rfont_get_default Rfont_get_monospace Rfont_get_variant "
             "Rtheme_get_font Rwidget_get_font",
