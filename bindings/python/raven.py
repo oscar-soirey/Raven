@@ -1010,6 +1010,8 @@ class RWidgetType(enum.IntEnum):
     R_WIDGET_SYSTEM_WEB_VIEW = 0x0237
     R_WIDGET_DIFF_VIEW = 0x0238
     R_WIDGET_MERMAID_VIEW = 0x0239
+    R_WIDGET_TREE_TABLE = 0x023A
+    R_WIDGET_RICH_TEXT_EDITOR = 0x023B
 
 R_WIDGET_VBOX = RWidgetType.R_WIDGET_VBOX
 R_WIDGET_HBOX = RWidgetType.R_WIDGET_HBOX
@@ -1069,6 +1071,8 @@ R_WIDGET_CAROUSEL = RWidgetType.R_WIDGET_CAROUSEL
 R_WIDGET_SYSTEM_WEB_VIEW = RWidgetType.R_WIDGET_SYSTEM_WEB_VIEW
 R_WIDGET_DIFF_VIEW = RWidgetType.R_WIDGET_DIFF_VIEW
 R_WIDGET_MERMAID_VIEW = RWidgetType.R_WIDGET_MERMAID_VIEW
+R_WIDGET_TREE_TABLE = RWidgetType.R_WIDGET_TREE_TABLE
+R_WIDGET_RICH_TEXT_EDITOR = RWidgetType.R_WIDGET_RICH_TEXT_EDITOR
 
 class RHAlign(enum.IntEnum):
     R_HALIGN_FILL = 0x0240
@@ -1505,6 +1509,42 @@ class RMarkerKind(enum.IntEnum):
 R_MARKER_ERROR = RMarkerKind.R_MARKER_ERROR
 R_MARKER_WARNING = RMarkerKind.R_MARKER_WARNING
 R_MARKER_INFO = RMarkerKind.R_MARKER_INFO
+
+class RRichTextStyle(enum.IntFlag):
+    """Looks of text: a bitmask."""
+    R_RICH_TEXT_BOLD = 1
+    R_RICH_TEXT_ITALIC = 2
+    R_RICH_TEXT_UNDERLINE = 4
+    R_RICH_TEXT_STRIKETHROUGH = 8
+    R_RICH_TEXT_CODE = 0x0010
+    R_RICH_TEXT_LINK = 0x0020
+
+R_RICH_TEXT_BOLD = RRichTextStyle.R_RICH_TEXT_BOLD
+R_RICH_TEXT_ITALIC = RRichTextStyle.R_RICH_TEXT_ITALIC
+R_RICH_TEXT_UNDERLINE = RRichTextStyle.R_RICH_TEXT_UNDERLINE
+R_RICH_TEXT_STRIKETHROUGH = RRichTextStyle.R_RICH_TEXT_STRIKETHROUGH
+R_RICH_TEXT_CODE = RRichTextStyle.R_RICH_TEXT_CODE
+R_RICH_TEXT_LINK = RRichTextStyle.R_RICH_TEXT_LINK
+
+class RRichTextBlock(enum.IntEnum):
+    """Kinds of paragraphs."""
+    R_RICH_TEXT_PARAGRAPH = 0x0CC0
+    R_RICH_TEXT_HEADING_1 = 0x0CC1
+    R_RICH_TEXT_HEADING_2 = 0x0CC2
+    R_RICH_TEXT_HEADING_3 = 0x0CC3
+    R_RICH_TEXT_BULLET_LIST = 0x0CC4
+    R_RICH_TEXT_NUMBERED_LIST = 0x0CC5
+    R_RICH_TEXT_QUOTE = 0x0CC6
+    R_RICH_TEXT_CODE_BLOCK = 0x0CC7
+
+R_RICH_TEXT_PARAGRAPH = RRichTextBlock.R_RICH_TEXT_PARAGRAPH
+R_RICH_TEXT_HEADING_1 = RRichTextBlock.R_RICH_TEXT_HEADING_1
+R_RICH_TEXT_HEADING_2 = RRichTextBlock.R_RICH_TEXT_HEADING_2
+R_RICH_TEXT_HEADING_3 = RRichTextBlock.R_RICH_TEXT_HEADING_3
+R_RICH_TEXT_BULLET_LIST = RRichTextBlock.R_RICH_TEXT_BULLET_LIST
+R_RICH_TEXT_NUMBERED_LIST = RRichTextBlock.R_RICH_TEXT_NUMBERED_LIST
+R_RICH_TEXT_QUOTE = RRichTextBlock.R_RICH_TEXT_QUOTE
+R_RICH_TEXT_CODE_BLOCK = RRichTextBlock.R_RICH_TEXT_CODE_BLOCK
 
 class RHeaderButtons(enum.IntFlag):
     """Buttons of a header bar."""
@@ -2957,6 +2997,56 @@ def _adapt_RTableCellEditedCallback(function):
         return function(table, row, column, _r(text), user_data) or 0
     return call
 
+RTreeTableExpandCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RTreeTableExpandCallback(function):
+    def call(tree_table, node, expanded, user_data):
+        function(tree_table, node, expanded, user_data)
+    return call
+
+RTreeTableChildCountCallback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RTreeTableChildCountCallback(function):
+    def call(tree_table, node, user_data):
+        return function(tree_table, node, user_data) or 0
+    return call
+
+RTreeTableChildCallback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RTreeTableChildCallback(function):
+    def call(tree_table, parent, index, user_data):
+        return function(tree_table, parent, index, user_data) or 0
+    return call
+
+RTreeTableHasChildrenCallback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RTreeTableHasChildrenCallback(function):
+    def call(tree_table, node, user_data):
+        return function(tree_table, node, user_data) or 0
+    return call
+
+RTreeTableNodeTextCallback = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RTreeTableNodeTextCallback(function):
+    def call(tree_table, node, column, user_data):
+        text = ctypes.create_string_buffer(_s(function(tree_table, node, column, user_data)) or b"")
+        call.text = text
+        return ctypes.cast(text, ctypes.c_void_p).value
+    return call
+
+RTreeTableNodeIconCallback = ctypes.CFUNCTYPE(ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RTreeTableNodeIconCallback(function):
+    def call(tree_table, node, user_data):
+        return function(tree_table, node, user_data) or 0
+    return call
+
 RDateChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
 
 
@@ -3149,6 +3239,22 @@ RTextEditorChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_vo
 def _adapt_RTextEditorChangedCallback(function):
     def call(editor, user_data):
         function(editor, user_data)
+    return call
+
+RRichTextChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_void_p)
+
+
+def _adapt_RRichTextChangedCallback(function):
+    def call(editor, user_data):
+        function(editor, user_data)
+    return call
+
+RRichTextLinkCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_void_p)
+
+
+def _adapt_RRichTextLinkCallback(function):
+    def call(editor, url, user_data):
+        function(editor, _r(url), user_data)
     return call
 
 RTrayClickedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
@@ -4241,6 +4347,37 @@ _lib.Rwindow_is_valid.restype = ctypes.c_int
 
 def Rwindow_is_valid(window):
     return _lib.Rwindow_is_valid(window)
+
+
+_lib.Rwindow_get_count.argtypes = []
+_lib.Rwindow_get_count.restype = ctypes.c_int
+
+
+def Rwindow_get_count():
+    """Number of windows of the application: every window made with
+    Rwindow_create or from XML that is not destroyed yet, the hidden ones,
+    the splash screen, owned windows (Rwindow_set_owner), the floating
+    windows of dock areas and a window Raven opened to show a dialog
+    included. The window of an inspector (Rwindow_get_inspector) and the
+    one that shows an island in the camera housing are not counted: they
+    belong to their window. A window is no longer counted from the moment
+    it starts to be destroyed (Rwindow_destroy, closed, or with its
+    owner). Menus, lists and popups are inside their window
+    (Rwindow_get_popup_count)."""
+    return _lib.Rwindow_get_count()
+
+
+_lib.Rwindow_get_at.argtypes = [ctypes.c_int]
+_lib.Rwindow_get_at.restype = ctypes.c_uint32
+
+
+def Rwindow_get_at(index):
+    """Returns: The index-th window, from 0 to Rwindow_get_count() - 1, in the
+    order they were created; R_INVALID_ID out of range. Destroying a window
+    moves the ones after it down, and takes the windows it owns with it:
+    to destroy several, read the handles first, then destroy the ones that
+    are still valid (Rwindow_is_valid)."""
+    return _lib.Rwindow_get_at(index)
 
 
 _lib.Rwindow_set_content.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
@@ -10004,6 +10141,292 @@ def Rtable_set_cell_checked(table, row, column, checked):
     _lib.Rtable_set_cell_checked(table, row, column, checked)
 
 
+_lib.Rtree_table_add_node.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_char_p]
+_lib.Rtree_table_add_node.restype = ctypes.c_int
+
+
+def Rtree_table_add_node(tree_table, parent, cells):
+    """Adds a node at the end of the children of `parent` (0: the top
+    level), with its cells separated by '|' as in Rtable_add_row (NULL:
+    empty). Returns: The number naming the node (> 0), or 0 on error."""
+    return _lib.Rtree_table_add_node(tree_table, parent, _s(cells))
+
+
+_lib.Rtree_table_insert_node.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_char_p]
+_lib.Rtree_table_insert_node.restype = ctypes.c_int
+
+
+def Rtree_table_insert_node(tree_table, parent, index, cells):
+    """Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last)."""
+    return _lib.Rtree_table_insert_node(tree_table, parent, index, _s(cells))
+
+
+_lib.Rtree_table_remove_node.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_remove_node.restype = None
+
+
+def Rtree_table_remove_node(tree_table, node):
+    """Removes a node and every node under it."""
+    _lib.Rtree_table_remove_node(tree_table, node)
+
+
+_lib.Rtree_table_move_node.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rtree_table_move_node.restype = ctypes.c_int
+
+
+def Rtree_table_move_node(tree_table, node, parent, index):
+    """Moves a node, with its subtree, among the children of `parent` at
+    `index` (-1: last). A node cannot go under itself. Returns: R_TRUE when moved."""
+    return _lib.Rtree_table_move_node(tree_table, node, parent, index)
+
+
+_lib.Rtree_table_is_node_valid.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_is_node_valid.restype = ctypes.c_int
+
+
+def Rtree_table_is_node_valid(tree_table, node):
+    """R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown."""
+    return _lib.Rtree_table_is_node_valid(tree_table, node)
+
+
+_lib.Rtree_table_get_node_count.argtypes = [ctypes.c_uint32]
+_lib.Rtree_table_get_node_count.restype = ctypes.c_int
+
+
+def Rtree_table_get_node_count(tree_table):
+    """Stored nodes, shown or not (the root not counted)."""
+    return _lib.Rtree_table_get_node_count(tree_table)
+
+
+_lib.Rtree_table_get_parent.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_get_parent.restype = ctypes.c_int
+
+
+def Rtree_table_get_parent(tree_table, node):
+    """The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown."""
+    return _lib.Rtree_table_get_parent(tree_table, node)
+
+
+_lib.Rtree_table_get_child_count.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_get_child_count.restype = ctypes.c_int
+
+
+def Rtree_table_get_child_count(tree_table, node):
+    """Children of a node (0: the top-level nodes). Virtual: asks the application."""
+    return _lib.Rtree_table_get_child_count(tree_table, node)
+
+
+_lib.Rtree_table_get_child.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtree_table_get_child.restype = ctypes.c_int
+
+
+def Rtree_table_get_child(tree_table, node, index):
+    """The child of a node at `index`, or 0. Virtual: asks the application."""
+    return _lib.Rtree_table_get_child(tree_table, node, index)
+
+
+_lib.Rtree_table_get_depth.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_get_depth.restype = ctypes.c_int
+
+
+def Rtree_table_get_depth(tree_table, node):
+    """Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown."""
+    return _lib.Rtree_table_get_depth(tree_table, node)
+
+
+_lib.Rtree_table_set_node_cell.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_char_p]
+_lib.Rtree_table_set_node_cell.restype = None
+
+
+def Rtree_table_set_node_cell(tree_table, node, column, text):
+    """The text of a cell of a stored node, shown or not."""
+    _lib.Rtree_table_set_node_cell(tree_table, node, column, _s(text))
+
+
+_lib.Rtree_table_get_node_cell.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtree_table_get_node_cell.restype = ctypes.c_char_p
+
+
+def Rtree_table_get_node_cell(tree_table, node, column):
+    """The text of a cell of a node (virtual: asks the application). "" for none."""
+    return _r(_lib.Rtree_table_get_node_cell(tree_table, node, column))
+
+
+_lib.Rtree_table_set_node_icon.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+_lib.Rtree_table_set_node_icon.restype = None
+
+
+def Rtree_table_set_node_icon(tree_table, node, texture):
+    """An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none."""
+    _lib.Rtree_table_set_node_icon(tree_table, node, texture)
+
+
+_lib.Rtree_table_get_node_icon.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_get_node_icon.restype = ctypes.c_uint32
+
+
+def Rtree_table_get_node_icon(tree_table, node):
+    return _lib.Rtree_table_get_node_icon(tree_table, node)
+
+
+_lib.Rtree_table_set_node_has_children.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtree_table_set_node_has_children.restype = None
+
+
+def Rtree_table_set_node_has_children(tree_table, node, has_children):
+    """A stored node shows a chevron before it has children
+    (HasChildren="true"): opening it calls the expanded callback, where the
+    application adds them (now, or later when they are loaded)."""
+    _lib.Rtree_table_set_node_has_children(tree_table, node, has_children)
+
+
+_lib.Rtree_table_set_expanded.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtree_table_set_expanded.restype = None
+
+
+def Rtree_table_set_expanded(tree_table, node, expanded):
+    """Opens or closes a node (a node inside a closed one keeps the state it is given)."""
+    _lib.Rtree_table_set_expanded(tree_table, node, expanded)
+
+
+_lib.Rtree_table_is_expanded.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_is_expanded.restype = ctypes.c_int
+
+
+def Rtree_table_is_expanded(tree_table, node):
+    return _lib.Rtree_table_is_expanded(tree_table, node)
+
+
+_lib.Rtree_table_expand_all.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_expand_all.restype = None
+
+
+def Rtree_table_expand_all(tree_table, node):
+    """Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it."""
+    _lib.Rtree_table_expand_all(tree_table, node)
+
+
+_lib.Rtree_table_collapse_all.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_collapse_all.restype = None
+
+
+def Rtree_table_collapse_all(tree_table, node):
+    """Closes a node and every node under it (0: the whole tree)."""
+    _lib.Rtree_table_collapse_all(tree_table, node)
+
+
+_lib.Rtree_table_get_row_node.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_get_row_node.restype = ctypes.c_int
+
+
+def Rtree_table_get_row_node(tree_table, row):
+    """The node shown at a row, 0 for none."""
+    return _lib.Rtree_table_get_row_node(tree_table, row)
+
+
+_lib.Rtree_table_get_node_row.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_get_node_row.restype = ctypes.c_int
+
+
+def Rtree_table_get_node_row(tree_table, node):
+    """The row a node is shown at, -1 when it is inside a closed node (or does not exist)."""
+    return _lib.Rtree_table_get_node_row(tree_table, node)
+
+
+_lib.Rtree_table_reveal_node.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_reveal_node.restype = None
+
+
+def Rtree_table_reveal_node(tree_table, node):
+    """Opens the parents of a stored node and scrolls to it."""
+    _lib.Rtree_table_reveal_node(tree_table, node)
+
+
+_lib.Rtree_table_select_node.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_select_node.restype = None
+
+
+def Rtree_table_select_node(tree_table, node):
+    """Reveals a node and makes it the selection (0: none); the selection callback is not called."""
+    _lib.Rtree_table_select_node(tree_table, node)
+
+
+_lib.Rtree_table_get_selected_node.argtypes = [ctypes.c_uint32]
+_lib.Rtree_table_get_selected_node.restype = ctypes.c_int
+
+
+def Rtree_table_get_selected_node(tree_table):
+    """The node of the selected row (the last one clicked in multiple selection), 0 for none."""
+    return _lib.Rtree_table_get_selected_node(tree_table)
+
+
+_lib.Rtree_table_set_expanded_callback.argtypes = [ctypes.c_uint32, RTreeTableExpandCallback, ctypes.c_void_p]
+_lib.Rtree_table_set_expanded_callback.restype = None
+
+
+def Rtree_table_set_expanded_callback(tree_table, callback, user_data=None):
+    """Called when the user or the application opens or closes a node (lazy loading)."""
+    _lib.Rtree_table_set_expanded_callback(tree_table, _callback(RTreeTableExpandCallback, _adapt_RTreeTableExpandCallback, callback), user_data)
+
+
+_lib.Rtree_table_set_virtual.argtypes = [ctypes.c_uint32, RTreeTableChildCountCallback, RTreeTableChildCallback, RTreeTableHasChildrenCallback, RTreeTableNodeTextCallback, ctypes.c_void_p]
+_lib.Rtree_table_set_virtual.restype = None
+
+
+def Rtree_table_set_virtual(tree_table, child_count, child, has_children, cell_text, user_data=None):
+    """Makes the tree virtual: the stored nodes are removed and the
+    application gives the tree with the callbacks, asked for the rows
+    drawn only. `has_children` may be NULL (the count is asked then).
+    `child_count` NULL makes the tree stored again, empty."""
+    _lib.Rtree_table_set_virtual(tree_table, _callback(RTreeTableChildCountCallback, _adapt_RTreeTableChildCountCallback, child_count), _callback(RTreeTableChildCallback, _adapt_RTreeTableChildCallback, child), _callback(RTreeTableHasChildrenCallback, _adapt_RTreeTableHasChildrenCallback, has_children), _callback(RTreeTableNodeTextCallback, _adapt_RTreeTableNodeTextCallback, cell_text), user_data)
+
+
+_lib.Rtree_table_set_icon_callback.argtypes = [ctypes.c_uint32, RTreeTableNodeIconCallback, ctypes.c_void_p]
+_lib.Rtree_table_set_icon_callback.restype = None
+
+
+def Rtree_table_set_icon_callback(tree_table, callback, user_data=None):
+    """Virtual tree: the icons of the nodes."""
+    _lib.Rtree_table_set_icon_callback(tree_table, _callback(RTreeTableNodeIconCallback, _adapt_RTreeTableNodeIconCallback, callback), user_data)
+
+
+_lib.Rtree_table_refresh.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_refresh.restype = None
+
+
+def Rtree_table_refresh(tree_table, node):
+    """Virtual tree: the children of `node` changed (0: anything, after a
+    sort for instance). Their counts are asked again; the nodes that were
+    open stay open, found again by their numbers."""
+    _lib.Rtree_table_refresh(tree_table, node)
+
+
+_lib.Rtree_table_set_guide_lines.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_set_guide_lines.restype = None
+
+
+def Rtree_table_set_guide_lines(tree_table, visible):
+    """Vertical lines that join the children of a node (GuideLines="true")."""
+    _lib.Rtree_table_set_guide_lines(tree_table, visible)
+
+
+_lib.Rtree_table_get_guide_lines.argtypes = [ctypes.c_uint32]
+_lib.Rtree_table_get_guide_lines.restype = ctypes.c_int
+
+
+def Rtree_table_get_guide_lines(tree_table):
+    return _lib.Rtree_table_get_guide_lines(tree_table)
+
+
+_lib.Rtree_table_set_type_search.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtree_table_set_type_search.restype = None
+
+
+def Rtree_table_set_type_search(tree_table, enabled):
+    """Typing the first letters of a name goes to it (TypeSearch, on by default)."""
+    _lib.Rtree_table_set_type_search(tree_table, enabled)
+
+
 _lib.Rdate_picker_set_date.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int]
 _lib.Rdate_picker_set_date.restype = None
 
@@ -13547,6 +13970,415 @@ _lib.Rtext_editor_set_changed_callback.restype = None
 
 def Rtext_editor_set_changed_callback(editor, callback, user_data=None):
     _lib.Rtext_editor_set_changed_callback(editor, _callback(RTextEditorChangedCallback, _adapt_RTextEditorChangedCallback, callback), user_data)
+
+
+_lib.Rrich_text_editor_create.argtypes = []
+_lib.Rrich_text_editor_create.restype = ctypes.c_uint32
+
+
+def Rrich_text_editor_create():
+    return _lib.Rrich_text_editor_create()
+
+
+_lib.Rrich_text_editor_set_markdown.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_set_markdown.restype = None
+
+
+def Rrich_text_editor_set_markdown(editor, markdown):
+    """Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown."""
+    _lib.Rrich_text_editor_set_markdown(editor, _s(markdown))
+
+
+_lib.Rrich_text_editor_get_markdown.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_markdown.restype = ctypes.c_char_p
+
+
+def Rrich_text_editor_get_markdown(editor):
+    """The document as Markdown; set_markdown gives the same document back. Valid until the next call."""
+    return _r(_lib.Rrich_text_editor_get_markdown(editor))
+
+
+_lib.Rrich_text_editor_set_html.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_set_html.restype = None
+
+
+def Rrich_text_editor_set_html(editor, html):
+    """Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html."""
+    _lib.Rrich_text_editor_set_html(editor, _s(html))
+
+
+_lib.Rrich_text_editor_get_html.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_html.restype = ctypes.c_char_p
+
+
+def Rrich_text_editor_get_html(editor):
+    """The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call."""
+    return _r(_lib.Rrich_text_editor_get_html(editor))
+
+
+_lib.Rrich_text_editor_set_text.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_set_text.restype = None
+
+
+def Rrich_text_editor_set_text(editor, text):
+    """Replaces the document with plain text: a paragraph per line. Clears the history."""
+    _lib.Rrich_text_editor_set_text(editor, _s(text))
+
+
+_lib.Rrich_text_editor_get_text.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_text.restype = ctypes.c_char_p
+
+
+def Rrich_text_editor_get_text(editor):
+    """The text without its looks, a line per paragraph. Valid until the next call."""
+    return _r(_lib.Rrich_text_editor_get_text(editor))
+
+
+_lib.Rrich_text_editor_insert_text.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_insert_text.restype = None
+
+
+def Rrich_text_editor_insert_text(editor, text):
+    """Types plain text in place of the selection, as one step of the history (the changed callback is called)."""
+    _lib.Rrich_text_editor_insert_text(editor, _s(text))
+
+
+_lib.Rrich_text_editor_insert_html.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_insert_html.restype = None
+
+
+def Rrich_text_editor_insert_html(editor, html):
+    """Puts HTML in place of the selection, as pasting it would (one step of the history)."""
+    _lib.Rrich_text_editor_insert_html(editor, _s(html))
+
+
+_lib.Rrich_text_editor_insert_markdown.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_insert_markdown.restype = None
+
+
+def Rrich_text_editor_insert_markdown(editor, markdown):
+    """Puts Markdown in place of the selection (one step of the history)."""
+    _lib.Rrich_text_editor_insert_markdown(editor, _s(markdown))
+
+
+_lib.Rrich_text_editor_get_paragraph_count.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_paragraph_count.restype = ctypes.c_int
+
+
+def Rrich_text_editor_get_paragraph_count(editor):
+    return _lib.Rrich_text_editor_get_paragraph_count(editor)
+
+
+_lib.Rrich_text_editor_get_paragraph_text.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_get_paragraph_text.restype = ctypes.c_char_p
+
+
+def Rrich_text_editor_get_paragraph_text(editor, paragraph):
+    """The text of a paragraph, without its looks. Valid until the next call."""
+    return _r(_lib.Rrich_text_editor_get_paragraph_text(editor, paragraph))
+
+
+_lib.Rrich_text_editor_get_paragraph_block.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_get_paragraph_block.restype = ctypes.c_int
+
+
+def Rrich_text_editor_get_paragraph_block(editor, paragraph):
+    return _e(RRichTextBlock, _lib.Rrich_text_editor_get_paragraph_block(editor, paragraph))
+
+
+_lib.Rrich_text_editor_get_paragraph_indent.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_get_paragraph_indent.restype = ctypes.c_int
+
+
+def Rrich_text_editor_get_paragraph_indent(editor, paragraph):
+    """How deep an item of a list is (0: not in another list)."""
+    return _lib.Rrich_text_editor_get_paragraph_indent(editor, paragraph)
+
+
+_lib.Rrich_text_editor_get_style_at.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rrich_text_editor_get_style_at.restype = ctypes.c_uint32
+
+
+def Rrich_text_editor_get_style_at(editor, paragraph, offset):
+    """The looks (RRichTextStyle) of the character at `offset` of a paragraph."""
+    return _lib.Rrich_text_editor_get_style_at(editor, paragraph, offset)
+
+
+_lib.Rrich_text_editor_set_selection.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rrich_text_editor_set_selection.restype = None
+
+
+def Rrich_text_editor_set_selection(editor, anchor_paragraph, anchor_offset, caret_paragraph, caret_offset):
+    """Selects from the anchor to the caret (equal: no selection, the caret there)."""
+    _lib.Rrich_text_editor_set_selection(editor, anchor_paragraph, anchor_offset, caret_paragraph, caret_offset)
+
+
+_lib.Rrich_text_editor_get_selection.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+_lib.Rrich_text_editor_get_selection.restype = None
+
+
+def Rrich_text_editor_get_selection(editor):
+    anchor_paragraph_ = ctypes.c_int()
+    anchor_offset_ = ctypes.c_int()
+    caret_paragraph_ = ctypes.c_int()
+    caret_offset_ = ctypes.c_int()
+    _lib.Rrich_text_editor_get_selection(editor, ctypes.byref(anchor_paragraph_), ctypes.byref(anchor_offset_), ctypes.byref(caret_paragraph_), ctypes.byref(caret_offset_))
+    return (anchor_paragraph_.value, anchor_offset_.value, caret_paragraph_.value, caret_offset_.value)
+
+
+_lib.Rrich_text_editor_select_all.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_select_all.restype = None
+
+
+def Rrich_text_editor_select_all(editor):
+    _lib.Rrich_text_editor_select_all(editor)
+
+
+_lib.Rrich_text_editor_get_selected_text.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_selected_text.restype = ctypes.c_char_p
+
+
+def Rrich_text_editor_get_selected_text(editor):
+    """The selected text, without its looks. Valid until the next call."""
+    return _r(_lib.Rrich_text_editor_get_selected_text(editor))
+
+
+_lib.Rrich_text_editor_set_style.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_set_style.restype = None
+
+
+def Rrich_text_editor_set_style(editor, style, enabled):
+    """Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+    over the selection; with no selection, for what is typed next at the
+    caret."""
+    _lib.Rrich_text_editor_set_style(editor, style, enabled)
+
+
+_lib.Rrich_text_editor_toggle_style.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+_lib.Rrich_text_editor_toggle_style.restype = None
+
+
+def Rrich_text_editor_toggle_style(editor, style):
+    """Turns a look off where all the selection has it, else on (Ctrl+B...)."""
+    _lib.Rrich_text_editor_toggle_style(editor, style)
+
+
+_lib.Rrich_text_editor_get_style.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_style.restype = ctypes.c_uint32
+
+
+def Rrich_text_editor_get_style(editor):
+    """The looks the whole selection has (with no selection: those
+    that what is typed will have), R_RICH_TEXT_LINK when some of it is a link."""
+    return _lib.Rrich_text_editor_get_style(editor)
+
+
+_lib.Rrich_text_editor_set_block.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_set_block.restype = None
+
+
+def Rrich_text_editor_set_block(editor, block):
+    """Makes the paragraphs of the selection of a kind. Lines of code lose their looks."""
+    _lib.Rrich_text_editor_set_block(editor, int(block))
+
+
+_lib.Rrich_text_editor_get_block.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_block.restype = ctypes.c_int
+
+
+def Rrich_text_editor_get_block(editor):
+    """The kind of the paragraph of the caret."""
+    return _e(RRichTextBlock, _lib.Rrich_text_editor_get_block(editor))
+
+
+_lib.Rrich_text_editor_indent.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_indent.restype = None
+
+
+def Rrich_text_editor_indent(editor, levels):
+    """Indents (`levels` > 0) or outdents the items of lists of the selection (Tab, Shift+Tab)."""
+    _lib.Rrich_text_editor_indent(editor, levels)
+
+
+_lib.Rrich_text_editor_set_link.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_set_link.restype = None
+
+
+def Rrich_text_editor_set_link(editor, url):
+    """Makes the selection a link to `url` (NULL or "": no link any
+    more). With no selection: the link the caret is in; outside of any, the
+    address is typed as a link."""
+    _lib.Rrich_text_editor_set_link(editor, _s(url))
+
+
+_lib.Rrich_text_editor_get_link.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_link.restype = ctypes.c_char_p
+
+
+def Rrich_text_editor_get_link(editor):
+    """The address of the link at the caret (or at the start of the selection), NULL when there is none."""
+    return _r(_lib.Rrich_text_editor_get_link(editor))
+
+
+_lib.Rrich_text_editor_edit_link.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_edit_link.restype = None
+
+
+def Rrich_text_editor_edit_link(editor):
+    """Opens the bar where the address of the link of the selection is typed (Ctrl+K)."""
+    _lib.Rrich_text_editor_edit_link(editor)
+
+
+_lib.Rrich_text_editor_undo.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_undo.restype = ctypes.c_int
+
+
+def Rrich_text_editor_undo(editor):
+    return _lib.Rrich_text_editor_undo(editor)
+
+
+_lib.Rrich_text_editor_redo.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_redo.restype = ctypes.c_int
+
+
+def Rrich_text_editor_redo(editor):
+    return _lib.Rrich_text_editor_redo(editor)
+
+
+_lib.Rrich_text_editor_can_undo.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_can_undo.restype = ctypes.c_int
+
+
+def Rrich_text_editor_can_undo(editor):
+    return _lib.Rrich_text_editor_can_undo(editor)
+
+
+_lib.Rrich_text_editor_can_redo.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_can_redo.restype = ctypes.c_int
+
+
+def Rrich_text_editor_can_redo(editor):
+    return _lib.Rrich_text_editor_can_redo(editor)
+
+
+_lib.Rrich_text_editor_clear_history.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_clear_history.restype = None
+
+
+def Rrich_text_editor_clear_history(editor):
+    _lib.Rrich_text_editor_clear_history(editor)
+
+
+_lib.Rrich_text_editor_set_read_only.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_set_read_only.restype = None
+
+
+def Rrich_text_editor_set_read_only(editor, read_only):
+    """The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly."""
+    _lib.Rrich_text_editor_set_read_only(editor, read_only)
+
+
+_lib.Rrich_text_editor_is_read_only.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_is_read_only.restype = ctypes.c_int
+
+
+def Rrich_text_editor_is_read_only(editor):
+    return _lib.Rrich_text_editor_is_read_only(editor)
+
+
+_lib.Rrich_text_editor_set_placeholder.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_set_placeholder.restype = None
+
+
+def Rrich_text_editor_set_placeholder(editor, text):
+    """Text shown while the document is empty. XML: Placeholder."""
+    _lib.Rrich_text_editor_set_placeholder(editor, _s(text))
+
+
+_lib.Rrich_text_editor_set_toolbar.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_set_toolbar.restype = None
+
+
+def Rrich_text_editor_set_toolbar(editor, visible):
+    """Shows or hides the toolbar (shown by default). XML: Toolbar."""
+    _lib.Rrich_text_editor_set_toolbar(editor, visible)
+
+
+_lib.Rrich_text_editor_get_toolbar.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_get_toolbar.restype = ctypes.c_int
+
+
+def Rrich_text_editor_get_toolbar(editor):
+    return _lib.Rrich_text_editor_get_toolbar(editor)
+
+
+_lib.Rrich_text_editor_set_markdown_shortcuts.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_set_markdown_shortcuts.restype = None
+
+
+def Rrich_text_editor_set_markdown_shortcuts(editor, enabled):
+    """Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts."""
+    _lib.Rrich_text_editor_set_markdown_shortcuts(editor, enabled)
+
+
+_lib.Rrich_text_editor_set_spell_check.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rrich_text_editor_set_spell_check.restype = None
+
+
+def Rrich_text_editor_set_spell_check(editor, enabled):
+    """Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage."""
+    _lib.Rrich_text_editor_set_spell_check(editor, enabled)
+
+
+_lib.Rrich_text_editor_set_spell_language.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rrich_text_editor_set_spell_language.restype = None
+
+
+def Rrich_text_editor_set_spell_language(editor, language):
+    _lib.Rrich_text_editor_set_spell_language(editor, _s(language))
+
+
+_lib.Rrich_text_editor_set_font.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_float]
+_lib.Rrich_text_editor_set_font.restype = None
+
+
+def Rrich_text_editor_set_font(editor, font, size):
+    """The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize."""
+    _lib.Rrich_text_editor_set_font(editor, font, size)
+
+
+_lib.Rrich_text_editor_scroll_to_caret.argtypes = [ctypes.c_uint32]
+_lib.Rrich_text_editor_scroll_to_caret.restype = None
+
+
+def Rrich_text_editor_scroll_to_caret(editor):
+    """Scrolls so that the caret is seen."""
+    _lib.Rrich_text_editor_scroll_to_caret(editor)
+
+
+_lib.Rrich_text_editor_set_changed_callback.argtypes = [ctypes.c_uint32, RRichTextChangedCallback, ctypes.c_void_p]
+_lib.Rrich_text_editor_set_changed_callback.restype = None
+
+
+def Rrich_text_editor_set_changed_callback(editor, callback, user_data=None):
+    _lib.Rrich_text_editor_set_changed_callback(editor, _callback(RRichTextChangedCallback, _adapt_RRichTextChangedCallback, callback), user_data)
+
+
+_lib.Rrich_text_editor_set_selection_callback.argtypes = [ctypes.c_uint32, RRichTextChangedCallback, ctypes.c_void_p]
+_lib.Rrich_text_editor_set_selection_callback.restype = None
+
+
+def Rrich_text_editor_set_selection_callback(editor, callback, user_data=None):
+    """Called when the selection or the caret moved (to update a toolbar of the application)."""
+    _lib.Rrich_text_editor_set_selection_callback(editor, _callback(RRichTextChangedCallback, _adapt_RRichTextChangedCallback, callback), user_data)
+
+
+_lib.Rrich_text_editor_set_link_callback.argtypes = [ctypes.c_uint32, RRichTextLinkCallback, ctypes.c_void_p]
+_lib.Rrich_text_editor_set_link_callback.restype = None
+
+
+def Rrich_text_editor_set_link_callback(editor, callback, user_data=None):
+    _lib.Rrich_text_editor_set_link_callback(editor, _callback(RRichTextLinkCallback, _adapt_RRichTextLinkCallback, callback), user_data)
 
 
 _lib.Rheader_bar_create.argtypes = [ctypes.c_char_p]

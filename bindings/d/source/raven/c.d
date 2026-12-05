@@ -851,6 +851,10 @@ enum : RWidgetType
     R_WIDGET_DIFF_VIEW = 0x0238,
     /// A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
     R_WIDGET_MERMAID_VIEW = 0x0239,
+    /// A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
+    R_WIDGET_TREE_TABLE = 0x023A,
+    /// Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h).
+    R_WIDGET_RICH_TEXT_EDITOR = 0x023B,
 }
 
 alias RHAlign = int;
@@ -1308,6 +1312,37 @@ enum : RMarkerKind
     R_MARKER_ERROR = 0x0350,
     R_MARKER_WARNING = 0x0351,
     R_MARKER_INFO = 0x0352,
+}
+
+/// Looks of text: a bitmask.
+alias RRichTextStyle = int;
+enum : RRichTextStyle
+{
+    R_RICH_TEXT_BOLD = 1,
+    R_RICH_TEXT_ITALIC = 2,
+    R_RICH_TEXT_UNDERLINE = 4,
+    R_RICH_TEXT_STRIKETHROUGH = 8,
+    /// Inline code: a monospace font on a tile.
+    R_RICH_TEXT_CODE = 0x0010,
+    /// Only in what Rrich_text_editor_get_style returns: the text is a link (Rrich_text_editor_set_link sets it).
+    R_RICH_TEXT_LINK = 0x0020,
+}
+
+/// Kinds of paragraphs.
+alias RRichTextBlock = int;
+enum : RRichTextBlock
+{
+    R_RICH_TEXT_PARAGRAPH = 0x0CC0,
+    R_RICH_TEXT_HEADING_1 = 0x0CC1,
+    R_RICH_TEXT_HEADING_2 = 0x0CC2,
+    R_RICH_TEXT_HEADING_3 = 0x0CC3,
+    /// An item of a bulleted list.
+    R_RICH_TEXT_BULLET_LIST = 0x0CC4,
+    /// An item of a numbered list: numbered 1, 2, 3... in its list and its level.
+    R_RICH_TEXT_NUMBERED_LIST = 0x0CC5,
+    R_RICH_TEXT_QUOTE = 0x0CC6,
+    /// A line of a block of code: monospace, kept as typed, no looks.
+    R_RICH_TEXT_CODE_BLOCK = 0x0CC7,
 }
 
 /// Buttons of a header bar.
@@ -1980,6 +2015,18 @@ alias RTableSortCallback = extern (C) void function(Rid table, int column, int d
 /// user can correct it; after a click elsewhere the edit is dropped.
 /// Without a callback, a stored table keeps every text.
 alias RTableCellEditedCallback = extern (C) int function(Rid table, int row, int column, const(char)* text, void* user_data);
+/// Called when a node opens (before its children are asked: they can be added or loaded then) or closes.
+alias RTreeTableExpandCallback = extern (C) void function(Rid tree_table, int node, int expanded, void* user_data);
+/// Virtual tree: how many children `node` has (0: the top-level nodes).
+alias RTreeTableChildCountCallback = extern (C) int function(Rid tree_table, int node, void* user_data);
+/// Virtual tree: the child of `parent` at `index` (0 .. count - 1), a positive number naming it.
+alias RTreeTableChildCallback = extern (C) int function(Rid tree_table, int parent, int index, void* user_data);
+/// Virtual tree: whether `node` has children (or may have: a folder not read yet), to draw its chevron.
+alias RTreeTableHasChildrenCallback = extern (C) int function(Rid tree_table, int node, void* user_data);
+/// Virtual tree: the text of a cell of `node`. NULL is "".
+alias RTreeTableNodeTextCallback = extern (C) const(char)* function(Rid tree_table, int node, int column, void* user_data);
+/// Virtual tree: the icon of `node` (a texture, Ricon_get("folder")), or R_INVALID_ID.
+alias RTreeTableNodeIconCallback = extern (C) Rid function(Rid tree_table, int node, void* user_data);
 /// Called when the user chooses a date. This also fires the action of the widget.
 alias RDateChangedCallback = extern (C) void function(Rid date_picker, int year, int month, int day, void* user_data);
 /// Called once per range the user chooses (in the calendar or with a
@@ -2044,6 +2091,13 @@ alias RTextEditorHoverCallback = extern (C) const(char)* function(Rid editor, in
 /// undoing...) or by Rtext_editor_insert_text. The action of the widget
 /// (OnChanged in XML) fires at the same time.
 alias RTextEditorChangedCallback = extern (C) void function(Rid editor, void* user_data);
+/// Called after each change of the document (typing, pasting, undoing, formatting, the set functions). The action of the widget (OnChanged) fires too.
+alias RRichTextChangedCallback = extern (C) void function(Rid editor, void* user_data);
+/// Called when a link is followed: Ctrl+click (Cmd+click), or a
+/// click when the editor is read-only. Without a callback, a link
+/// written action:name fires the action "name" and http, https and mailto
+/// links open in the browser (Ropen_url).
+alias RRichTextLinkCallback = extern (C) void function(Rid editor, const(char)* url, void* user_data);
 /// Called when the tray icon is clicked (Rtray_set_clicked_callback).
 alias RTrayClickedCallback = extern (C) void function(Rid tray, RMouseButton button, void* user_data);
 /// Called when the user closes a panel, before it is deleted.
@@ -3118,6 +3172,23 @@ Rid Rwindow_create(const(char)* title, int width, int height, uint flags);
 /// Closes a window and deletes its content widgets.
 void Rwindow_destroy(Rid window);
 int Rwindow_is_valid(Rid window);
+/// Number of windows of the application: every window made with
+/// Rwindow_create or from XML that is not destroyed yet, the hidden ones,
+/// the splash screen, owned windows (Rwindow_set_owner), the floating
+/// windows of dock areas and a window Raven opened to show a dialog
+/// included. The window of an inspector (Rwindow_get_inspector) and the
+/// one that shows an island in the camera housing are not counted: they
+/// belong to their window. A window is no longer counted from the moment
+/// it starts to be destroyed (Rwindow_destroy, closed, or with its
+/// owner). Menus, lists and popups are inside their window
+/// (Rwindow_get_popup_count).
+int Rwindow_get_count();
+/// Returns: The index-th window, from 0 to Rwindow_get_count() - 1, in the
+/// order they were created; R_INVALID_ID out of range. Destroying a window
+/// moves the ones after it down, and takes the windows it owns with it:
+/// to destroy several, read the handles first, then destroy the ones that
+/// are still valid (Rwindow_is_valid).
+Rid Rwindow_get_at(int index);
 /// Sets the root widget of the window. The window takes ownership of
 /// the widget; the previous content is deleted.
 void Rwindow_set_content(Rid window, Rid widget);
@@ -4568,6 +4639,75 @@ RTableColumnKind Rtable_get_column_kind(Rid table, int column);
 int Rtable_is_cell_checked(Rid table, int row, int column);
 /// Stored rows: writes "1" or "0" in the cell (no callback is called).
 void Rtable_set_cell_checked(Rid table, int row, int column, int checked);
+/// Adds a node at the end of the children of `parent` (0: the top
+/// level), with its cells separated by '|' as in Rtable_add_row (NULL:
+/// empty). Returns: The number naming the node (> 0), or 0 on error.
+int Rtree_table_add_node(Rid tree_table, int parent, const(char)* cells);
+/// Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last).
+int Rtree_table_insert_node(Rid tree_table, int parent, int index, const(char)* cells);
+/// Removes a node and every node under it.
+void Rtree_table_remove_node(Rid tree_table, int node);
+/// Moves a node, with its subtree, among the children of `parent` at
+/// `index` (-1: last). A node cannot go under itself. Returns: R_TRUE when moved.
+int Rtree_table_move_node(Rid tree_table, int node, int parent, int index);
+/// R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown.
+int Rtree_table_is_node_valid(Rid tree_table, int node);
+/// Stored nodes, shown or not (the root not counted).
+int Rtree_table_get_node_count(Rid tree_table);
+/// The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown.
+int Rtree_table_get_parent(Rid tree_table, int node);
+/// Children of a node (0: the top-level nodes). Virtual: asks the application.
+int Rtree_table_get_child_count(Rid tree_table, int node);
+/// The child of a node at `index`, or 0. Virtual: asks the application.
+int Rtree_table_get_child(Rid tree_table, int node, int index);
+/// Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown.
+int Rtree_table_get_depth(Rid tree_table, int node);
+/// The text of a cell of a stored node, shown or not.
+void Rtree_table_set_node_cell(Rid tree_table, int node, int column, const(char)* text);
+/// The text of a cell of a node (virtual: asks the application). "" for none.
+const(char)* Rtree_table_get_node_cell(Rid tree_table, int node, int column);
+/// An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none.
+void Rtree_table_set_node_icon(Rid tree_table, int node, Rid texture);
+Rid Rtree_table_get_node_icon(Rid tree_table, int node);
+/// A stored node shows a chevron before it has children
+/// (HasChildren="true"): opening it calls the expanded callback, where the
+/// application adds them (now, or later when they are loaded).
+void Rtree_table_set_node_has_children(Rid tree_table, int node, int has_children);
+/// Opens or closes a node (a node inside a closed one keeps the state it is given).
+void Rtree_table_set_expanded(Rid tree_table, int node, int expanded);
+int Rtree_table_is_expanded(Rid tree_table, int node);
+/// Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it.
+void Rtree_table_expand_all(Rid tree_table, int node);
+/// Closes a node and every node under it (0: the whole tree).
+void Rtree_table_collapse_all(Rid tree_table, int node);
+/// The node shown at a row, 0 for none.
+int Rtree_table_get_row_node(Rid tree_table, int row);
+/// The row a node is shown at, -1 when it is inside a closed node (or does not exist).
+int Rtree_table_get_node_row(Rid tree_table, int node);
+/// Opens the parents of a stored node and scrolls to it.
+void Rtree_table_reveal_node(Rid tree_table, int node);
+/// Reveals a node and makes it the selection (0: none); the selection callback is not called.
+void Rtree_table_select_node(Rid tree_table, int node);
+/// The node of the selected row (the last one clicked in multiple selection), 0 for none.
+int Rtree_table_get_selected_node(Rid tree_table);
+/// Called when the user or the application opens or closes a node (lazy loading).
+void Rtree_table_set_expanded_callback(Rid tree_table, RTreeTableExpandCallback callback, void* user_data);
+/// Makes the tree virtual: the stored nodes are removed and the
+/// application gives the tree with the callbacks, asked for the rows
+/// drawn only. `has_children` may be NULL (the count is asked then).
+/// `child_count` NULL makes the tree stored again, empty.
+void Rtree_table_set_virtual(Rid tree_table, RTreeTableChildCountCallback child_count, RTreeTableChildCallback child, RTreeTableHasChildrenCallback has_children, RTreeTableNodeTextCallback cell_text, void* user_data);
+/// Virtual tree: the icons of the nodes.
+void Rtree_table_set_icon_callback(Rid tree_table, RTreeTableNodeIconCallback callback, void* user_data);
+/// Virtual tree: the children of `node` changed (0: anything, after a
+/// sort for instance). Their counts are asked again; the nodes that were
+/// open stay open, found again by their numbers.
+void Rtree_table_refresh(Rid tree_table, int node);
+/// Vertical lines that join the children of a node (GuideLines="true").
+void Rtree_table_set_guide_lines(Rid tree_table, int visible);
+int Rtree_table_get_guide_lines(Rid tree_table);
+/// Typing the first letters of a name goes to it (TypeSearch, on by default).
+void Rtree_table_set_type_search(Rid tree_table, int enabled);
 /// Sets the date (today when the picker is created). An invalid date is refused.
 void Rdate_picker_set_date(Rid date_picker, int year, int month, int day);
 void Rdate_picker_get_date(Rid date_picker, int* year, int* month, int* day);
@@ -5345,6 +5485,88 @@ void Rtheme_get_token_color(RToken token, float* r, float* g, float* b, float* a
 /// Back to the colors Raven picks.
 void Rtheme_clear_token_colors();
 void Rtext_editor_set_changed_callback(Rid editor, RTextEditorChangedCallback callback, void* user_data);
+Rid Rrich_text_editor_create();
+/// Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown.
+void Rrich_text_editor_set_markdown(Rid editor, const(char)* markdown);
+/// The document as Markdown; set_markdown gives the same document back. Valid until the next call.
+const(char)* Rrich_text_editor_get_markdown(Rid editor);
+/// Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html.
+void Rrich_text_editor_set_html(Rid editor, const(char)* html);
+/// The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call.
+const(char)* Rrich_text_editor_get_html(Rid editor);
+/// Replaces the document with plain text: a paragraph per line. Clears the history.
+void Rrich_text_editor_set_text(Rid editor, const(char)* text);
+/// The text without its looks, a line per paragraph. Valid until the next call.
+const(char)* Rrich_text_editor_get_text(Rid editor);
+/// Types plain text in place of the selection, as one step of the history (the changed callback is called).
+void Rrich_text_editor_insert_text(Rid editor, const(char)* text);
+/// Puts HTML in place of the selection, as pasting it would (one step of the history).
+void Rrich_text_editor_insert_html(Rid editor, const(char)* html);
+/// Puts Markdown in place of the selection (one step of the history).
+void Rrich_text_editor_insert_markdown(Rid editor, const(char)* markdown);
+int Rrich_text_editor_get_paragraph_count(Rid editor);
+/// The text of a paragraph, without its looks. Valid until the next call.
+const(char)* Rrich_text_editor_get_paragraph_text(Rid editor, int paragraph);
+RRichTextBlock Rrich_text_editor_get_paragraph_block(Rid editor, int paragraph);
+/// How deep an item of a list is (0: not in another list).
+int Rrich_text_editor_get_paragraph_indent(Rid editor, int paragraph);
+/// The looks (RRichTextStyle) of the character at `offset` of a paragraph.
+uint Rrich_text_editor_get_style_at(Rid editor, int paragraph, int offset);
+/// Selects from the anchor to the caret (equal: no selection, the caret there).
+void Rrich_text_editor_set_selection(Rid editor, int anchor_paragraph, int anchor_offset, int caret_paragraph, int caret_offset);
+void Rrich_text_editor_get_selection(Rid editor, int* anchor_paragraph, int* anchor_offset, int* caret_paragraph, int* caret_offset);
+void Rrich_text_editor_select_all(Rid editor);
+/// The selected text, without its looks. Valid until the next call.
+const(char)* Rrich_text_editor_get_selected_text(Rid editor);
+/// Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+/// over the selection; with no selection, for what is typed next at the
+/// caret.
+void Rrich_text_editor_set_style(Rid editor, uint style, int enabled);
+/// Turns a look off where all the selection has it, else on (Ctrl+B...).
+void Rrich_text_editor_toggle_style(Rid editor, uint style);
+/// The looks the whole selection has (with no selection: those
+/// that what is typed will have), R_RICH_TEXT_LINK when some of it is a link.
+uint Rrich_text_editor_get_style(Rid editor);
+/// Makes the paragraphs of the selection of a kind. Lines of code lose their looks.
+void Rrich_text_editor_set_block(Rid editor, RRichTextBlock block);
+/// The kind of the paragraph of the caret.
+RRichTextBlock Rrich_text_editor_get_block(Rid editor);
+/// Indents (`levels` > 0) or outdents the items of lists of the selection (Tab, Shift+Tab).
+void Rrich_text_editor_indent(Rid editor, int levels);
+/// Makes the selection a link to `url` (NULL or "": no link any
+/// more). With no selection: the link the caret is in; outside of any, the
+/// address is typed as a link.
+void Rrich_text_editor_set_link(Rid editor, const(char)* url);
+/// The address of the link at the caret (or at the start of the selection), NULL when there is none.
+const(char)* Rrich_text_editor_get_link(Rid editor);
+/// Opens the bar where the address of the link of the selection is typed (Ctrl+K).
+void Rrich_text_editor_edit_link(Rid editor);
+int Rrich_text_editor_undo(Rid editor);
+int Rrich_text_editor_redo(Rid editor);
+int Rrich_text_editor_can_undo(Rid editor);
+int Rrich_text_editor_can_redo(Rid editor);
+void Rrich_text_editor_clear_history(Rid editor);
+/// The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly.
+void Rrich_text_editor_set_read_only(Rid editor, int read_only);
+int Rrich_text_editor_is_read_only(Rid editor);
+/// Text shown while the document is empty. XML: Placeholder.
+void Rrich_text_editor_set_placeholder(Rid editor, const(char)* text);
+/// Shows or hides the toolbar (shown by default). XML: Toolbar.
+void Rrich_text_editor_set_toolbar(Rid editor, int visible);
+int Rrich_text_editor_get_toolbar(Rid editor);
+/// Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts.
+void Rrich_text_editor_set_markdown_shortcuts(Rid editor, int enabled);
+/// Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage.
+void Rrich_text_editor_set_spell_check(Rid editor, int enabled);
+void Rrich_text_editor_set_spell_language(Rid editor, const(char)* language);
+/// The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize.
+void Rrich_text_editor_set_font(Rid editor, Rid font, float size);
+/// Scrolls so that the caret is seen.
+void Rrich_text_editor_scroll_to_caret(Rid editor);
+void Rrich_text_editor_set_changed_callback(Rid editor, RRichTextChangedCallback callback, void* user_data);
+/// Called when the selection or the caret moved (to update a toolbar of the application).
+void Rrich_text_editor_set_selection_callback(Rid editor, RRichTextChangedCallback callback, void* user_data);
+void Rrich_text_editor_set_link_callback(Rid editor, RRichTextLinkCallback callback, void* user_data);
 /// title Text shown in the bar; NULL shows the title of the window.
 Rid Rheader_bar_create(const(char)* title);
 /// title NULL shows the title of the window.

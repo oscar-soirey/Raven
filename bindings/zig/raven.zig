@@ -756,6 +756,10 @@ pub const R_WIDGET_SYSTEM_WEB_VIEW: RWidgetType = 0x0237;
 pub const R_WIDGET_DIFF_VIEW: RWidgetType = 0x0238;
 /// A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
 pub const R_WIDGET_MERMAID_VIEW: RWidgetType = 0x0239;
+/// A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
+pub const R_WIDGET_TREE_TABLE: RWidgetType = 0x023A;
+/// Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h).
+pub const R_WIDGET_RICH_TEXT_EDITOR: RWidgetType = 0x023B;
 
 pub const RHAlign = c_int;
 pub const R_HALIGN_FILL: RHAlign = 0x0240;
@@ -1108,6 +1112,31 @@ pub const RMarkerKind = c_int;
 pub const R_MARKER_ERROR: RMarkerKind = 0x0350;
 pub const R_MARKER_WARNING: RMarkerKind = 0x0351;
 pub const R_MARKER_INFO: RMarkerKind = 0x0352;
+
+/// Looks of text: a bitmask.
+pub const RRichTextStyle = c_int;
+pub const R_RICH_TEXT_BOLD: RRichTextStyle = 1;
+pub const R_RICH_TEXT_ITALIC: RRichTextStyle = 2;
+pub const R_RICH_TEXT_UNDERLINE: RRichTextStyle = 4;
+pub const R_RICH_TEXT_STRIKETHROUGH: RRichTextStyle = 8;
+/// Inline code: a monospace font on a tile.
+pub const R_RICH_TEXT_CODE: RRichTextStyle = 0x0010;
+/// Only in what Rrich_text_editor_get_style returns: the text is a link (Rrich_text_editor_set_link sets it).
+pub const R_RICH_TEXT_LINK: RRichTextStyle = 0x0020;
+
+/// Kinds of paragraphs.
+pub const RRichTextBlock = c_int;
+pub const R_RICH_TEXT_PARAGRAPH: RRichTextBlock = 0x0CC0;
+pub const R_RICH_TEXT_HEADING_1: RRichTextBlock = 0x0CC1;
+pub const R_RICH_TEXT_HEADING_2: RRichTextBlock = 0x0CC2;
+pub const R_RICH_TEXT_HEADING_3: RRichTextBlock = 0x0CC3;
+/// An item of a bulleted list.
+pub const R_RICH_TEXT_BULLET_LIST: RRichTextBlock = 0x0CC4;
+/// An item of a numbered list: numbered 1, 2, 3... in its list and its level.
+pub const R_RICH_TEXT_NUMBERED_LIST: RRichTextBlock = 0x0CC5;
+pub const R_RICH_TEXT_QUOTE: RRichTextBlock = 0x0CC6;
+/// A line of a block of code: monospace, kept as typed, no looks.
+pub const R_RICH_TEXT_CODE_BLOCK: RRichTextBlock = 0x0CC7;
 
 /// Buttons of a header bar.
 pub const RHeaderButtons = c_int;
@@ -1674,6 +1703,18 @@ pub const RTableSortCallback = ?*const fn (table: Rid, column: c_int, descending
 /// user can correct it; after a click elsewhere the edit is dropped.
 /// Without a callback, a stored table keeps every text.
 pub const RTableCellEditedCallback = ?*const fn (table: Rid, row: c_int, column: c_int, text: ?[*:0]const u8, user_data: ?*anyopaque) callconv(.c) c_int;
+/// Called when a node opens (before its children are asked: they can be added or loaded then) or closes.
+pub const RTreeTableExpandCallback = ?*const fn (tree_table: Rid, node: c_int, expanded: c_int, user_data: ?*anyopaque) callconv(.c) void;
+/// Virtual tree: how many children `node` has (0: the top-level nodes).
+pub const RTreeTableChildCountCallback = ?*const fn (tree_table: Rid, node: c_int, user_data: ?*anyopaque) callconv(.c) c_int;
+/// Virtual tree: the child of `parent` at `index` (0 .. count - 1), a positive number naming it.
+pub const RTreeTableChildCallback = ?*const fn (tree_table: Rid, parent: c_int, index: c_int, user_data: ?*anyopaque) callconv(.c) c_int;
+/// Virtual tree: whether `node` has children (or may have: a folder not read yet), to draw its chevron.
+pub const RTreeTableHasChildrenCallback = ?*const fn (tree_table: Rid, node: c_int, user_data: ?*anyopaque) callconv(.c) c_int;
+/// Virtual tree: the text of a cell of `node`. NULL is "".
+pub const RTreeTableNodeTextCallback = ?*const fn (tree_table: Rid, node: c_int, column: c_int, user_data: ?*anyopaque) callconv(.c) ?[*:0]const u8;
+/// Virtual tree: the icon of `node` (a texture, Ricon_get("folder")), or R_INVALID_ID.
+pub const RTreeTableNodeIconCallback = ?*const fn (tree_table: Rid, node: c_int, user_data: ?*anyopaque) callconv(.c) Rid;
 /// Called when the user chooses a date. This also fires the action of the widget.
 pub const RDateChangedCallback = ?*const fn (date_picker: Rid, year: c_int, month: c_int, day: c_int, user_data: ?*anyopaque) callconv(.c) void;
 /// Called once per range the user chooses (in the calendar or with a
@@ -1738,6 +1779,13 @@ pub const RTextEditorHoverCallback = ?*const fn (editor: Rid, line: c_int, colum
 /// undoing...) or by Rtext_editor_insert_text. The action of the widget
 /// (OnChanged in XML) fires at the same time.
 pub const RTextEditorChangedCallback = ?*const fn (editor: Rid, user_data: ?*anyopaque) callconv(.c) void;
+/// Called after each change of the document (typing, pasting, undoing, formatting, the set functions). The action of the widget (OnChanged) fires too.
+pub const RRichTextChangedCallback = ?*const fn (editor: Rid, user_data: ?*anyopaque) callconv(.c) void;
+/// Called when a link is followed: Ctrl+click (Cmd+click), or a
+/// click when the editor is read-only. Without a callback, a link
+/// written action:name fires the action "name" and http, https and mailto
+/// links open in the browser (Ropen_url).
+pub const RRichTextLinkCallback = ?*const fn (editor: Rid, url: ?[*:0]const u8, user_data: ?*anyopaque) callconv(.c) void;
 /// Called when the tray icon is clicked (Rtray_set_clicked_callback).
 pub const RTrayClickedCallback = ?*const fn (tray: Rid, button: RMouseButton, user_data: ?*anyopaque) callconv(.c) void;
 /// Called when the user closes a panel, before it is deleted.
@@ -2777,6 +2825,23 @@ pub extern fn Rwindow_create(title: ?[*:0]const u8, width: c_int, height: c_int,
 /// Closes a window and deletes its content widgets.
 pub extern fn Rwindow_destroy(window: Rid) void;
 pub extern fn Rwindow_is_valid(window: Rid) c_int;
+/// Number of windows of the application: every window made with
+/// Rwindow_create or from XML that is not destroyed yet, the hidden ones,
+/// the splash screen, owned windows (Rwindow_set_owner), the floating
+/// windows of dock areas and a window Raven opened to show a dialog
+/// included. The window of an inspector (Rwindow_get_inspector) and the
+/// one that shows an island in the camera housing are not counted: they
+/// belong to their window. A window is no longer counted from the moment
+/// it starts to be destroyed (Rwindow_destroy, closed, or with its
+/// owner). Menus, lists and popups are inside their window
+/// (Rwindow_get_popup_count).
+pub extern fn Rwindow_get_count() c_int;
+/// Returns: The index-th window, from 0 to Rwindow_get_count() - 1, in the
+/// order they were created; R_INVALID_ID out of range. Destroying a window
+/// moves the ones after it down, and takes the windows it owns with it:
+/// to destroy several, read the handles first, then destroy the ones that
+/// are still valid (Rwindow_is_valid).
+pub extern fn Rwindow_get_at(index: c_int) Rid;
 /// Sets the root widget of the window. The window takes ownership of
 /// the widget; the previous content is deleted.
 pub extern fn Rwindow_set_content(window: Rid, widget: Rid) void;
@@ -4227,6 +4292,75 @@ pub extern fn Rtable_get_column_kind(table: Rid, column: c_int) RTableColumnKind
 pub extern fn Rtable_is_cell_checked(table: Rid, row: c_int, column: c_int) c_int;
 /// Stored rows: writes "1" or "0" in the cell (no callback is called).
 pub extern fn Rtable_set_cell_checked(table: Rid, row: c_int, column: c_int, checked: c_int) void;
+/// Adds a node at the end of the children of `parent` (0: the top
+/// level), with its cells separated by '|' as in Rtable_add_row (NULL:
+/// empty). Returns: The number naming the node (> 0), or 0 on error.
+pub extern fn Rtree_table_add_node(tree_table: Rid, parent: c_int, cells: ?[*:0]const u8) c_int;
+/// Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last).
+pub extern fn Rtree_table_insert_node(tree_table: Rid, parent: c_int, index: c_int, cells: ?[*:0]const u8) c_int;
+/// Removes a node and every node under it.
+pub extern fn Rtree_table_remove_node(tree_table: Rid, node: c_int) void;
+/// Moves a node, with its subtree, among the children of `parent` at
+/// `index` (-1: last). A node cannot go under itself. Returns: R_TRUE when moved.
+pub extern fn Rtree_table_move_node(tree_table: Rid, node: c_int, parent: c_int, index: c_int) c_int;
+/// R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown.
+pub extern fn Rtree_table_is_node_valid(tree_table: Rid, node: c_int) c_int;
+/// Stored nodes, shown or not (the root not counted).
+pub extern fn Rtree_table_get_node_count(tree_table: Rid) c_int;
+/// The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown.
+pub extern fn Rtree_table_get_parent(tree_table: Rid, node: c_int) c_int;
+/// Children of a node (0: the top-level nodes). Virtual: asks the application.
+pub extern fn Rtree_table_get_child_count(tree_table: Rid, node: c_int) c_int;
+/// The child of a node at `index`, or 0. Virtual: asks the application.
+pub extern fn Rtree_table_get_child(tree_table: Rid, node: c_int, index: c_int) c_int;
+/// Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown.
+pub extern fn Rtree_table_get_depth(tree_table: Rid, node: c_int) c_int;
+/// The text of a cell of a stored node, shown or not.
+pub extern fn Rtree_table_set_node_cell(tree_table: Rid, node: c_int, column: c_int, text: ?[*:0]const u8) void;
+/// The text of a cell of a node (virtual: asks the application). "" for none.
+pub extern fn Rtree_table_get_node_cell(tree_table: Rid, node: c_int, column: c_int) ?[*:0]const u8;
+/// An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none.
+pub extern fn Rtree_table_set_node_icon(tree_table: Rid, node: c_int, texture: Rid) void;
+pub extern fn Rtree_table_get_node_icon(tree_table: Rid, node: c_int) Rid;
+/// A stored node shows a chevron before it has children
+/// (HasChildren="true"): opening it calls the expanded callback, where the
+/// application adds them (now, or later when they are loaded).
+pub extern fn Rtree_table_set_node_has_children(tree_table: Rid, node: c_int, has_children: c_int) void;
+/// Opens or closes a node (a node inside a closed one keeps the state it is given).
+pub extern fn Rtree_table_set_expanded(tree_table: Rid, node: c_int, expanded: c_int) void;
+pub extern fn Rtree_table_is_expanded(tree_table: Rid, node: c_int) c_int;
+/// Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it.
+pub extern fn Rtree_table_expand_all(tree_table: Rid, node: c_int) void;
+/// Closes a node and every node under it (0: the whole tree).
+pub extern fn Rtree_table_collapse_all(tree_table: Rid, node: c_int) void;
+/// The node shown at a row, 0 for none.
+pub extern fn Rtree_table_get_row_node(tree_table: Rid, row: c_int) c_int;
+/// The row a node is shown at, -1 when it is inside a closed node (or does not exist).
+pub extern fn Rtree_table_get_node_row(tree_table: Rid, node: c_int) c_int;
+/// Opens the parents of a stored node and scrolls to it.
+pub extern fn Rtree_table_reveal_node(tree_table: Rid, node: c_int) void;
+/// Reveals a node and makes it the selection (0: none); the selection callback is not called.
+pub extern fn Rtree_table_select_node(tree_table: Rid, node: c_int) void;
+/// The node of the selected row (the last one clicked in multiple selection), 0 for none.
+pub extern fn Rtree_table_get_selected_node(tree_table: Rid) c_int;
+/// Called when the user or the application opens or closes a node (lazy loading).
+pub extern fn Rtree_table_set_expanded_callback(tree_table: Rid, callback: RTreeTableExpandCallback, user_data: ?*anyopaque) void;
+/// Makes the tree virtual: the stored nodes are removed and the
+/// application gives the tree with the callbacks, asked for the rows
+/// drawn only. `has_children` may be NULL (the count is asked then).
+/// `child_count` NULL makes the tree stored again, empty.
+pub extern fn Rtree_table_set_virtual(tree_table: Rid, child_count: RTreeTableChildCountCallback, child: RTreeTableChildCallback, has_children: RTreeTableHasChildrenCallback, cell_text: RTreeTableNodeTextCallback, user_data: ?*anyopaque) void;
+/// Virtual tree: the icons of the nodes.
+pub extern fn Rtree_table_set_icon_callback(tree_table: Rid, callback: RTreeTableNodeIconCallback, user_data: ?*anyopaque) void;
+/// Virtual tree: the children of `node` changed (0: anything, after a
+/// sort for instance). Their counts are asked again; the nodes that were
+/// open stay open, found again by their numbers.
+pub extern fn Rtree_table_refresh(tree_table: Rid, node: c_int) void;
+/// Vertical lines that join the children of a node (GuideLines="true").
+pub extern fn Rtree_table_set_guide_lines(tree_table: Rid, visible: c_int) void;
+pub extern fn Rtree_table_get_guide_lines(tree_table: Rid) c_int;
+/// Typing the first letters of a name goes to it (TypeSearch, on by default).
+pub extern fn Rtree_table_set_type_search(tree_table: Rid, enabled: c_int) void;
 /// Sets the date (today when the picker is created). An invalid date is refused.
 pub extern fn Rdate_picker_set_date(date_picker: Rid, year: c_int, month: c_int, day: c_int) void;
 pub extern fn Rdate_picker_get_date(date_picker: Rid, year: ?*c_int, month: ?*c_int, day: ?*c_int) void;
@@ -5004,6 +5138,88 @@ pub extern fn Rtheme_get_token_color(token: RToken, r: ?*f32, g: ?*f32, b: ?*f32
 /// Back to the colors Raven picks.
 pub extern fn Rtheme_clear_token_colors() void;
 pub extern fn Rtext_editor_set_changed_callback(editor: Rid, callback: RTextEditorChangedCallback, user_data: ?*anyopaque) void;
+pub extern fn Rrich_text_editor_create() Rid;
+/// Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown.
+pub extern fn Rrich_text_editor_set_markdown(editor: Rid, markdown: ?[*:0]const u8) void;
+/// The document as Markdown; set_markdown gives the same document back. Valid until the next call.
+pub extern fn Rrich_text_editor_get_markdown(editor: Rid) ?[*:0]const u8;
+/// Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html.
+pub extern fn Rrich_text_editor_set_html(editor: Rid, html: ?[*:0]const u8) void;
+/// The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call.
+pub extern fn Rrich_text_editor_get_html(editor: Rid) ?[*:0]const u8;
+/// Replaces the document with plain text: a paragraph per line. Clears the history.
+pub extern fn Rrich_text_editor_set_text(editor: Rid, text: ?[*:0]const u8) void;
+/// The text without its looks, a line per paragraph. Valid until the next call.
+pub extern fn Rrich_text_editor_get_text(editor: Rid) ?[*:0]const u8;
+/// Types plain text in place of the selection, as one step of the history (the changed callback is called).
+pub extern fn Rrich_text_editor_insert_text(editor: Rid, text: ?[*:0]const u8) void;
+/// Puts HTML in place of the selection, as pasting it would (one step of the history).
+pub extern fn Rrich_text_editor_insert_html(editor: Rid, html: ?[*:0]const u8) void;
+/// Puts Markdown in place of the selection (one step of the history).
+pub extern fn Rrich_text_editor_insert_markdown(editor: Rid, markdown: ?[*:0]const u8) void;
+pub extern fn Rrich_text_editor_get_paragraph_count(editor: Rid) c_int;
+/// The text of a paragraph, without its looks. Valid until the next call.
+pub extern fn Rrich_text_editor_get_paragraph_text(editor: Rid, paragraph: c_int) ?[*:0]const u8;
+pub extern fn Rrich_text_editor_get_paragraph_block(editor: Rid, paragraph: c_int) RRichTextBlock;
+/// How deep an item of a list is (0: not in another list).
+pub extern fn Rrich_text_editor_get_paragraph_indent(editor: Rid, paragraph: c_int) c_int;
+/// The looks (RRichTextStyle) of the character at `offset` of a paragraph.
+pub extern fn Rrich_text_editor_get_style_at(editor: Rid, paragraph: c_int, offset: c_int) u32;
+/// Selects from the anchor to the caret (equal: no selection, the caret there).
+pub extern fn Rrich_text_editor_set_selection(editor: Rid, anchor_paragraph: c_int, anchor_offset: c_int, caret_paragraph: c_int, caret_offset: c_int) void;
+pub extern fn Rrich_text_editor_get_selection(editor: Rid, anchor_paragraph: ?*c_int, anchor_offset: ?*c_int, caret_paragraph: ?*c_int, caret_offset: ?*c_int) void;
+pub extern fn Rrich_text_editor_select_all(editor: Rid) void;
+/// The selected text, without its looks. Valid until the next call.
+pub extern fn Rrich_text_editor_get_selected_text(editor: Rid) ?[*:0]const u8;
+/// Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+/// over the selection; with no selection, for what is typed next at the
+/// caret.
+pub extern fn Rrich_text_editor_set_style(editor: Rid, style: u32, enabled: c_int) void;
+/// Turns a look off where all the selection has it, else on (Ctrl+B...).
+pub extern fn Rrich_text_editor_toggle_style(editor: Rid, style: u32) void;
+/// The looks the whole selection has (with no selection: those
+/// that what is typed will have), R_RICH_TEXT_LINK when some of it is a link.
+pub extern fn Rrich_text_editor_get_style(editor: Rid) u32;
+/// Makes the paragraphs of the selection of a kind. Lines of code lose their looks.
+pub extern fn Rrich_text_editor_set_block(editor: Rid, block: RRichTextBlock) void;
+/// The kind of the paragraph of the caret.
+pub extern fn Rrich_text_editor_get_block(editor: Rid) RRichTextBlock;
+/// Indents (`levels` > 0) or outdents the items of lists of the selection (Tab, Shift+Tab).
+pub extern fn Rrich_text_editor_indent(editor: Rid, levels: c_int) void;
+/// Makes the selection a link to `url` (NULL or "": no link any
+/// more). With no selection: the link the caret is in; outside of any, the
+/// address is typed as a link.
+pub extern fn Rrich_text_editor_set_link(editor: Rid, url: ?[*:0]const u8) void;
+/// The address of the link at the caret (or at the start of the selection), NULL when there is none.
+pub extern fn Rrich_text_editor_get_link(editor: Rid) ?[*:0]const u8;
+/// Opens the bar where the address of the link of the selection is typed (Ctrl+K).
+pub extern fn Rrich_text_editor_edit_link(editor: Rid) void;
+pub extern fn Rrich_text_editor_undo(editor: Rid) c_int;
+pub extern fn Rrich_text_editor_redo(editor: Rid) c_int;
+pub extern fn Rrich_text_editor_can_undo(editor: Rid) c_int;
+pub extern fn Rrich_text_editor_can_redo(editor: Rid) c_int;
+pub extern fn Rrich_text_editor_clear_history(editor: Rid) void;
+/// The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly.
+pub extern fn Rrich_text_editor_set_read_only(editor: Rid, read_only: c_int) void;
+pub extern fn Rrich_text_editor_is_read_only(editor: Rid) c_int;
+/// Text shown while the document is empty. XML: Placeholder.
+pub extern fn Rrich_text_editor_set_placeholder(editor: Rid, text: ?[*:0]const u8) void;
+/// Shows or hides the toolbar (shown by default). XML: Toolbar.
+pub extern fn Rrich_text_editor_set_toolbar(editor: Rid, visible: c_int) void;
+pub extern fn Rrich_text_editor_get_toolbar(editor: Rid) c_int;
+/// Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts.
+pub extern fn Rrich_text_editor_set_markdown_shortcuts(editor: Rid, enabled: c_int) void;
+/// Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage.
+pub extern fn Rrich_text_editor_set_spell_check(editor: Rid, enabled: c_int) void;
+pub extern fn Rrich_text_editor_set_spell_language(editor: Rid, language: ?[*:0]const u8) void;
+/// The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize.
+pub extern fn Rrich_text_editor_set_font(editor: Rid, font: Rid, size: f32) void;
+/// Scrolls so that the caret is seen.
+pub extern fn Rrich_text_editor_scroll_to_caret(editor: Rid) void;
+pub extern fn Rrich_text_editor_set_changed_callback(editor: Rid, callback: RRichTextChangedCallback, user_data: ?*anyopaque) void;
+/// Called when the selection or the caret moved (to update a toolbar of the application).
+pub extern fn Rrich_text_editor_set_selection_callback(editor: Rid, callback: RRichTextChangedCallback, user_data: ?*anyopaque) void;
+pub extern fn Rrich_text_editor_set_link_callback(editor: Rid, callback: RRichTextLinkCallback, user_data: ?*anyopaque) void;
 /// title Text shown in the bar; NULL shows the title of the window.
 pub extern fn Rheader_bar_create(title: ?[*:0]const u8) Rid;
 /// title NULL shows the title of the window.

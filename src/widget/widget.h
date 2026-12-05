@@ -1253,6 +1253,8 @@ float rvn_table_column_wanted_width(const rvn_widget_t* table, int column);
 const char* rvn_table_accessible_cell(rvn_widget_t* table, int row, int column);
 rvn_rect_t rvn_table_accessible_rect(rvn_widget_t* table, int row);
 int rvn_table_accessible_row_at(rvn_widget_t* table, float x, float y);
+/** A row of a TreeTable: level (1 at the top), position among its siblings (from 1), their count, and whether it opens. */
+int rvn_tree_table_accessible_row(rvn_widget_t* table, int row, int* level, int* position, int* size, int* expandable, int* expanded);
 /** Destroys the native child windows of the viewports inside a subtree leaving the window. */
 void rvn_window_release_natives(rvn_window_t* window, rvn_widget_t* subtree);
 /** Native viewports (widgets/viewport.c): release the child window / apply its state after a paint. */
@@ -1305,6 +1307,8 @@ void rvn_toast_close_notification(Rid toast, const char* tag);
 void rvn_inspector_update(void);
 /** A window goes: its inspector with it, or it was the window of an inspector. */
 void rvn_inspector_window_destroyed(rvn_window_t* window);
+/** R_TRUE for the window of an inspector (not one of the application: Rwindow_get_count leaves it out). */
+int  rvn_inspector_is_window(Rid window);
 /** Outlines, over the window, the widget selected in its inspector. */
 void rvn_inspector_paint(rvn_window_t* window, RPainter* painter);
 /** While "Pick" is on: the pointer shows which widget a click selects, and the click goes to the inspector only. */

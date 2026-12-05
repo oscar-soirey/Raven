@@ -297,6 +297,7 @@ set(RAVEN_WIDGETS_SOURCES
 	src/widgets/tree_view.c
 	src/widgets/viewport.c
 	src/widgets/table.c
+	src/widgets/tree_table.c
 	src/widgets/date_picker.c
 	src/widgets/time_picker.c
 	src/widgets/toast.c
@@ -311,6 +312,9 @@ set(RAVEN_WIDGETS_SOURCES
 	src/widgets/system_web_view.c
 	src/widgets/diff_view.c
 	src/widgets/mermaid_view.c
+	src/widgets/rich_text.c
+	src/widgets/rich_text.h
+	src/widgets/rich_text_doc.c
 	src/widgets/pdf_document.c
 	src/widgets/pdf_print.c
 )

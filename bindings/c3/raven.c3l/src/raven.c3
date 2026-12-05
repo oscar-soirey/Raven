@@ -957,6 +957,10 @@ constset WidgetType : CInt
 	DIFF_VIEW = 0x0238,
 	<* A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h). *>
 	MERMAID_VIEW = 0x0239,
+	<* A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h). *>
+	TREE_TABLE = 0x023A,
+	<* Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h). *>
+	RICH_TEXT_EDITOR = 0x023B,
 }
 
 constset HAlign : CInt
@@ -1409,6 +1413,38 @@ constset MarkerKind : CInt
 	ERROR = 0x0350,
 	WARNING = 0x0351,
 	INFO = 0x0352,
+}
+
+<* Looks of text: a bitmask. *>
+constset RichTextStyle : CInt
+{
+	BOLD = 1,
+	ITALIC = 2,
+	UNDERLINE = 4,
+	STRIKETHROUGH = 8,
+	<* Inline code: a monospace font on a tile. *>
+	CODE = 0x0010,
+	<* Only in what Rrich_text_editor_get_style returns: the text is a link (Rrich_text_editor_set_link sets it). *>
+	LINK = 0x0020,
+}
+
+<* Whether every flag of `flags` is set. *>
+fn bool RichTextStyle.has(self, RichTextStyle flags) @inline => (self & flags) == flags;
+
+<* Kinds of paragraphs. *>
+constset RichTextBlock : CInt
+{
+	PARAGRAPH = 0x0CC0,
+	HEADING_1 = 0x0CC1,
+	HEADING_2 = 0x0CC2,
+	HEADING_3 = 0x0CC3,
+	<* An item of a bulleted list. *>
+	BULLET_LIST = 0x0CC4,
+	<* An item of a numbered list: numbered 1, 2, 3... in its list and its level. *>
+	NUMBERED_LIST = 0x0CC5,
+	QUOTE = 0x0CC6,
+	<* A line of a block of code: monospace, kept as typed, no looks. *>
+	CODE_BLOCK = 0x0CC7,
 }
 
 <* Buttons of a header bar. *>
@@ -2164,6 +2200,18 @@ alias TableSortCallback = fn void(Id table, CInt column, CInt descending, void* 
  Without a callback, a stored table keeps every text.
 *>
 alias TableCellEditedCallback = fn CInt(Id table, CInt row, CInt column, ZString text, void* user_data);
+<* Called when a node opens (before its children are asked: they can be added or loaded then) or closes. *>
+alias TreeTableExpandCallback = fn void(Id tree_table, CInt node, CInt expanded, void* user_data);
+<* Virtual tree: how many children `node` has (0: the top-level nodes). *>
+alias TreeTableChildCountCallback = fn CInt(Id tree_table, CInt node, void* user_data);
+<* Virtual tree: the child of `parent` at `index` (0 .. count - 1), a positive number naming it. *>
+alias TreeTableChildCallback = fn CInt(Id tree_table, CInt parent, CInt index, void* user_data);
+<* Virtual tree: whether `node` has children (or may have: a folder not read yet), to draw its chevron. *>
+alias TreeTableHasChildrenCallback = fn CInt(Id tree_table, CInt node, void* user_data);
+<* Virtual tree: the text of a cell of `node`. NULL is "". *>
+alias TreeTableNodeTextCallback = fn ZString(Id tree_table, CInt node, CInt column, void* user_data);
+<* Virtual tree: the icon of `node` (a texture, Ricon_get("folder")), or R_INVALID_ID. *>
+alias TreeTableNodeIconCallback = fn Id(Id tree_table, CInt node, void* user_data);
 <* Called when the user chooses a date. This also fires the action of the widget. *>
 alias DateChangedCallback = fn void(Id date_picker, CInt year, CInt month, CInt day, void* user_data);
 <*
@@ -2242,6 +2290,15 @@ alias TextEditorHoverCallback = fn ZString(Id editor, CInt line, CInt column, vo
  (OnChanged in XML) fires at the same time.
 *>
 alias TextEditorChangedCallback = fn void(Id editor, void* user_data);
+<* Called after each change of the document (typing, pasting, undoing, formatting, the set functions). The action of the widget (OnChanged) fires too. *>
+alias RichTextChangedCallback = fn void(Id editor, void* user_data);
+<*
+ Called when a link is followed: Ctrl+click (Cmd+click), or a
+ click when the editor is read-only. Without a callback, a link
+ written action:name fires the action "name" and http, https and mailto
+ links open in the browser (Ropen_url).
+*>
+alias RichTextLinkCallback = fn void(Id editor, ZString url, void* user_data);
 <* Called when the tray icon is clicked (Rtray_set_clicked_callback). *>
 alias TrayClickedCallback = fn void(Id tray, MouseButton button, void* user_data);
 <*
@@ -7296,6 +7353,261 @@ fn CInt MermaidView.save_svg(self, ZString path) @inline => c::r_mermaid_view_sa
 *>
 fn ZString MermaidView.to_svg(self, usz* size) @inline => (ZString)c::r_mermaid_view_to_svg((c::Rid)self, size);
 
+// ---- TreeTable
+
+typedef TreeTable = inline Widget;
+
+<* A new TreeTable (widget_create(WidgetType.TREE_TABLE)). *>
+fn TreeTable tree_table_create() @inline => (TreeTable)c::r_widget_create(c::R_WIDGET_TREE_TABLE);
+
+<*
+ Adds a node at the end of the children of `parent` (0: the top
+ level), with its cells separated by '|' as in Rtable_add_row (NULL:
+ empty). @return The number naming the node (> 0), or 0 on error.
+*>
+fn CInt TreeTable.add_node(self, CInt parent, ZString cells) @inline => c::r_tree_table_add_node((c::Rid)self, parent, (char*)cells);
+
+<* Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last). *>
+fn CInt TreeTable.insert_node(self, CInt parent, CInt index, ZString cells) @inline => c::r_tree_table_insert_node((c::Rid)self, parent, index, (char*)cells);
+
+<* Removes a node and every node under it. *>
+fn void TreeTable.remove_node(self, CInt node) @inline => c::r_tree_table_remove_node((c::Rid)self, node);
+
+<*
+ Moves a node, with its subtree, among the children of `parent` at
+ `index` (-1: last). A node cannot go under itself. @return R_TRUE when moved.
+*>
+fn bool TreeTable.move_node(self, CInt node, CInt parent, CInt index) @inline => c::r_tree_table_move_node((c::Rid)self, node, parent, index) != 0;
+
+<* R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown. *>
+fn bool TreeTable.is_node_valid(self, CInt node) @inline => c::r_tree_table_is_node_valid((c::Rid)self, node) != 0;
+
+<* Stored nodes, shown or not (the root not counted). *>
+fn CInt TreeTable.get_node_count(self) @inline => c::r_tree_table_get_node_count((c::Rid)self);
+
+<* The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown. *>
+fn CInt TreeTable.get_parent(self, CInt node) @inline => c::r_tree_table_get_parent((c::Rid)self, node);
+
+<* Children of a node (0: the top-level nodes). Virtual: asks the application. *>
+fn CInt TreeTable.get_child_count(self, CInt node) @inline => c::r_tree_table_get_child_count((c::Rid)self, node);
+
+<* The child of a node at `index`, or 0. Virtual: asks the application. *>
+fn CInt TreeTable.get_child(self, CInt node, CInt index) @inline => c::r_tree_table_get_child((c::Rid)self, node, index);
+
+<* Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown. *>
+fn CInt TreeTable.get_depth(self, CInt node) @inline => c::r_tree_table_get_depth((c::Rid)self, node);
+
+<* The text of a cell of a stored node, shown or not. *>
+fn void TreeTable.set_node_cell(self, CInt node, CInt column, ZString text) @inline => c::r_tree_table_set_node_cell((c::Rid)self, node, column, (char*)text);
+
+<* The text of a cell of a node (virtual: asks the application). "" for none. *>
+fn ZString TreeTable.get_node_cell(self, CInt node, CInt column) @inline => (ZString)c::r_tree_table_get_node_cell((c::Rid)self, node, column);
+
+<* An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none. *>
+fn void TreeTable.set_node_icon(self, CInt node, Id texture) @inline => c::r_tree_table_set_node_icon((c::Rid)self, node, (c::Rid)texture);
+
+fn Id TreeTable.get_node_icon(self, CInt node) @inline => (Id)c::r_tree_table_get_node_icon((c::Rid)self, node);
+
+<*
+ A stored node shows a chevron before it has children
+ (HasChildren="true"): opening it calls the expanded callback, where the
+ application adds them (now, or later when they are loaded).
+*>
+fn void TreeTable.set_node_has_children(self, CInt node, CInt has_children) @inline => c::r_tree_table_set_node_has_children((c::Rid)self, node, has_children);
+
+<* Opens or closes a node (a node inside a closed one keeps the state it is given). *>
+fn void TreeTable.set_expanded(self, CInt node, bool expanded) @inline => c::r_tree_table_set_expanded((c::Rid)self, node, (CInt)expanded);
+
+fn bool TreeTable.is_expanded(self, CInt node) @inline => c::r_tree_table_is_expanded((c::Rid)self, node) != 0;
+
+<* Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it. *>
+fn void TreeTable.expand_all(self, CInt node) @inline => c::r_tree_table_expand_all((c::Rid)self, node);
+
+<* Closes a node and every node under it (0: the whole tree). *>
+fn void TreeTable.collapse_all(self, CInt node) @inline => c::r_tree_table_collapse_all((c::Rid)self, node);
+
+<* The node shown at a row, 0 for none. *>
+fn CInt TreeTable.get_row_node(self, CInt row) @inline => c::r_tree_table_get_row_node((c::Rid)self, row);
+
+<* The row a node is shown at, -1 when it is inside a closed node (or does not exist). *>
+fn CInt TreeTable.get_node_row(self, CInt node) @inline => c::r_tree_table_get_node_row((c::Rid)self, node);
+
+<* Opens the parents of a stored node and scrolls to it. *>
+fn void TreeTable.reveal_node(self, CInt node) @inline => c::r_tree_table_reveal_node((c::Rid)self, node);
+
+<* Reveals a node and makes it the selection (0: none); the selection callback is not called. *>
+fn void TreeTable.select_node(self, CInt node) @inline => c::r_tree_table_select_node((c::Rid)self, node);
+
+<* The node of the selected row (the last one clicked in multiple selection), 0 for none. *>
+fn CInt TreeTable.get_selected_node(self) @inline => c::r_tree_table_get_selected_node((c::Rid)self);
+
+<* Called when the user or the application opens or closes a node (lazy loading). *>
+fn void TreeTable.set_expanded_callback(self, TreeTableExpandCallback callback, void* user_data) @inline => c::r_tree_table_set_expanded_callback((c::Rid)self, (c::RTreeTableExpandCallback)callback, user_data);
+
+<*
+ Makes the tree virtual: the stored nodes are removed and the
+ application gives the tree with the callbacks, asked for the rows
+ drawn only. `has_children` may be NULL (the count is asked then).
+ `child_count` NULL makes the tree stored again, empty.
+*>
+fn void TreeTable.set_virtual(self, TreeTableChildCountCallback child_count, TreeTableChildCallback child, TreeTableHasChildrenCallback has_children, TreeTableNodeTextCallback cell_text, void* user_data) @inline => c::r_tree_table_set_virtual((c::Rid)self, (c::RTreeTableChildCountCallback)child_count, (c::RTreeTableChildCallback)child, (c::RTreeTableHasChildrenCallback)has_children, (c::RTreeTableNodeTextCallback)cell_text, user_data);
+
+<* Virtual tree: the icons of the nodes. *>
+fn void TreeTable.set_icon_callback(self, TreeTableNodeIconCallback callback, void* user_data) @inline => c::r_tree_table_set_icon_callback((c::Rid)self, (c::RTreeTableNodeIconCallback)callback, user_data);
+
+<*
+ Virtual tree: the children of `node` changed (0: anything, after a
+ sort for instance). Their counts are asked again; the nodes that were
+ open stay open, found again by their numbers.
+*>
+fn void TreeTable.refresh(self, CInt node) @inline => c::r_tree_table_refresh((c::Rid)self, node);
+
+<* Vertical lines that join the children of a node (GuideLines="true"). *>
+fn void TreeTable.set_guide_lines(self, bool visible) @inline => c::r_tree_table_set_guide_lines((c::Rid)self, (CInt)visible);
+
+fn CInt TreeTable.get_guide_lines(self) @inline => c::r_tree_table_get_guide_lines((c::Rid)self);
+
+<* Typing the first letters of a name goes to it (TypeSearch, on by default). *>
+fn void TreeTable.set_type_search(self, bool enabled) @inline => c::r_tree_table_set_type_search((c::Rid)self, (CInt)enabled);
+
+// ---- RichTextEditor
+
+typedef RichTextEditor = inline Widget;
+
+fn RichTextEditor rich_text_editor_create() @inline => (RichTextEditor)c::r_rich_text_editor_create();
+
+<* Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown. *>
+fn void RichTextEditor.set_markdown(self, ZString markdown) @inline => c::r_rich_text_editor_set_markdown((c::Rid)self, (char*)markdown);
+
+<* The document as Markdown; set_markdown gives the same document back. Valid until the next call. *>
+fn ZString RichTextEditor.get_markdown(self) @inline => (ZString)c::r_rich_text_editor_get_markdown((c::Rid)self);
+
+<* Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html. *>
+fn void RichTextEditor.set_html(self, ZString html) @inline => c::r_rich_text_editor_set_html((c::Rid)self, (char*)html);
+
+<* The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call. *>
+fn ZString RichTextEditor.get_html(self) @inline => (ZString)c::r_rich_text_editor_get_html((c::Rid)self);
+
+<* Replaces the document with plain text: a paragraph per line. Clears the history. *>
+fn void RichTextEditor.set_text(self, ZString text) @inline => c::r_rich_text_editor_set_text((c::Rid)self, (char*)text);
+
+<* The text without its looks, a line per paragraph. Valid until the next call. *>
+fn ZString RichTextEditor.get_text(self) @inline => (ZString)c::r_rich_text_editor_get_text((c::Rid)self);
+
+<* Types plain text in place of the selection, as one step of the history (the changed callback is called). *>
+fn void RichTextEditor.insert_text(self, ZString text) @inline => c::r_rich_text_editor_insert_text((c::Rid)self, (char*)text);
+
+<* Puts HTML in place of the selection, as pasting it would (one step of the history). *>
+fn void RichTextEditor.insert_html(self, ZString html) @inline => c::r_rich_text_editor_insert_html((c::Rid)self, (char*)html);
+
+<* Puts Markdown in place of the selection (one step of the history). *>
+fn void RichTextEditor.insert_markdown(self, ZString markdown) @inline => c::r_rich_text_editor_insert_markdown((c::Rid)self, (char*)markdown);
+
+fn CInt RichTextEditor.get_paragraph_count(self) @inline => c::r_rich_text_editor_get_paragraph_count((c::Rid)self);
+
+<* The text of a paragraph, without its looks. Valid until the next call. *>
+fn ZString RichTextEditor.get_paragraph_text(self, CInt paragraph) @inline => (ZString)c::r_rich_text_editor_get_paragraph_text((c::Rid)self, paragraph);
+
+fn RichTextBlock RichTextEditor.get_paragraph_block(self, CInt paragraph) @inline => (RichTextBlock)c::r_rich_text_editor_get_paragraph_block((c::Rid)self, paragraph);
+
+<* How deep an item of a list is (0: not in another list). *>
+fn CInt RichTextEditor.get_paragraph_indent(self, CInt paragraph) @inline => c::r_rich_text_editor_get_paragraph_indent((c::Rid)self, paragraph);
+
+<* The looks (RRichTextStyle) of the character at `offset` of a paragraph. *>
+fn uint RichTextEditor.get_style_at(self, CInt paragraph, CInt offset) @inline => c::r_rich_text_editor_get_style_at((c::Rid)self, paragraph, offset);
+
+<* Selects from the anchor to the caret (equal: no selection, the caret there). *>
+fn void RichTextEditor.set_selection(self, CInt anchor_paragraph, CInt anchor_offset, CInt caret_paragraph, CInt caret_offset) @inline => c::r_rich_text_editor_set_selection((c::Rid)self, anchor_paragraph, anchor_offset, caret_paragraph, caret_offset);
+
+fn void RichTextEditor.get_selection(self, CInt* anchor_paragraph, CInt* anchor_offset, CInt* caret_paragraph, CInt* caret_offset) @inline => c::r_rich_text_editor_get_selection((c::Rid)self, anchor_paragraph, anchor_offset, caret_paragraph, caret_offset);
+
+fn void RichTextEditor.select_all(self) @inline => c::r_rich_text_editor_select_all((c::Rid)self);
+
+<* The selected text, without its looks. Valid until the next call. *>
+fn ZString RichTextEditor.get_selected_text(self) @inline => (ZString)c::r_rich_text_editor_get_selected_text((c::Rid)self);
+
+<*
+ Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+ over the selection; with no selection, for what is typed next at the
+ caret.
+*>
+fn void RichTextEditor.set_style(self, uint style, bool enabled) @inline => c::r_rich_text_editor_set_style((c::Rid)self, style, (CInt)enabled);
+
+<* Turns a look off where all the selection has it, else on (Ctrl+B...). *>
+fn void RichTextEditor.toggle_style(self, uint style) @inline => c::r_rich_text_editor_toggle_style((c::Rid)self, style);
+
+<*
+ The looks the whole selection has (with no selection: those
+ that what is typed will have), R_RICH_TEXT_LINK when some of it is a link.
+*>
+fn uint RichTextEditor.get_style(self) @inline => c::r_rich_text_editor_get_style((c::Rid)self);
+
+<* Makes the paragraphs of the selection of a kind. Lines of code lose their looks. *>
+fn void RichTextEditor.set_block(self, RichTextBlock block) @inline => c::r_rich_text_editor_set_block((c::Rid)self, (c::RRichTextBlock)block);
+
+<* The kind of the paragraph of the caret. *>
+fn RichTextBlock RichTextEditor.get_block(self) @inline => (RichTextBlock)c::r_rich_text_editor_get_block((c::Rid)self);
+
+<* Indents (`levels` > 0) or outdents the items of lists of the selection (Tab, Shift+Tab). *>
+fn void RichTextEditor.indent(self, CInt levels) @inline => c::r_rich_text_editor_indent((c::Rid)self, levels);
+
+<*
+ Makes the selection a link to `url` (NULL or "": no link any
+ more). With no selection: the link the caret is in; outside of any, the
+ address is typed as a link.
+*>
+fn void RichTextEditor.set_link(self, ZString url) @inline => c::r_rich_text_editor_set_link((c::Rid)self, (char*)url);
+
+<* The address of the link at the caret (or at the start of the selection), NULL when there is none. *>
+fn ZString RichTextEditor.get_link(self) @inline => (ZString)c::r_rich_text_editor_get_link((c::Rid)self);
+
+<* Opens the bar where the address of the link of the selection is typed (Ctrl+K). *>
+fn void RichTextEditor.edit_link(self) @inline => c::r_rich_text_editor_edit_link((c::Rid)self);
+
+fn CInt RichTextEditor.undo(self) @inline => c::r_rich_text_editor_undo((c::Rid)self);
+
+fn CInt RichTextEditor.redo(self) @inline => c::r_rich_text_editor_redo((c::Rid)self);
+
+fn bool RichTextEditor.can_undo(self) @inline => c::r_rich_text_editor_can_undo((c::Rid)self) != 0;
+
+fn bool RichTextEditor.can_redo(self) @inline => c::r_rich_text_editor_can_redo((c::Rid)self) != 0;
+
+fn void RichTextEditor.clear_history(self) @inline => c::r_rich_text_editor_clear_history((c::Rid)self);
+
+<* The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly. *>
+fn void RichTextEditor.set_read_only(self, bool read_only) @inline => c::r_rich_text_editor_set_read_only((c::Rid)self, (CInt)read_only);
+
+fn bool RichTextEditor.is_read_only(self) @inline => c::r_rich_text_editor_is_read_only((c::Rid)self) != 0;
+
+<* Text shown while the document is empty. XML: Placeholder. *>
+fn void RichTextEditor.set_placeholder(self, ZString text) @inline => c::r_rich_text_editor_set_placeholder((c::Rid)self, (char*)text);
+
+<* Shows or hides the toolbar (shown by default). XML: Toolbar. *>
+fn void RichTextEditor.set_toolbar(self, bool visible) @inline => c::r_rich_text_editor_set_toolbar((c::Rid)self, (CInt)visible);
+
+fn CInt RichTextEditor.get_toolbar(self) @inline => c::r_rich_text_editor_get_toolbar((c::Rid)self);
+
+<* Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts. *>
+fn void RichTextEditor.set_markdown_shortcuts(self, bool enabled) @inline => c::r_rich_text_editor_set_markdown_shortcuts((c::Rid)self, (CInt)enabled);
+
+<* Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage. *>
+fn void RichTextEditor.set_spell_check(self, bool enabled) @inline => c::r_rich_text_editor_set_spell_check((c::Rid)self, (CInt)enabled);
+
+fn void RichTextEditor.set_spell_language(self, ZString language) @inline => c::r_rich_text_editor_set_spell_language((c::Rid)self, (char*)language);
+
+<* The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize. *>
+fn void RichTextEditor.set_font(self, Id font, float size) @inline => c::r_rich_text_editor_set_font((c::Rid)self, (c::Rid)font, size);
+
+<* Scrolls so that the caret is seen. *>
+fn void RichTextEditor.scroll_to_caret(self) @inline => c::r_rich_text_editor_scroll_to_caret((c::Rid)self);
+
+fn void RichTextEditor.set_changed_callback(self, RichTextChangedCallback callback, void* user_data) @inline => c::r_rich_text_editor_set_changed_callback((c::Rid)self, (c::RRichTextChangedCallback)callback, user_data);
+
+<* Called when the selection or the caret moved (to update a toolbar of the application). *>
+fn void RichTextEditor.set_selection_callback(self, RichTextChangedCallback callback, void* user_data) @inline => c::r_rich_text_editor_set_selection_callback((c::Rid)self, (c::RRichTextChangedCallback)callback, user_data);
+
+fn void RichTextEditor.set_link_callback(self, RichTextLinkCallback callback, void* user_data) @inline => c::r_rich_text_editor_set_link_callback((c::Rid)self, (c::RRichTextLinkCallback)callback, user_data);
+
 // ---- Window
 
 typedef Window = inline Id;
@@ -7309,6 +7621,29 @@ fn Window window_create(ZString title, CInt width, CInt height, WindowFlags flag
 fn void Window.destroy(self) @inline => c::r_window_destroy((c::Rid)self);
 
 fn bool Window.is_valid(self) @inline => c::r_window_is_valid((c::Rid)self) != 0;
+
+<*
+ Number of windows of the application: every window made with
+ Rwindow_create or from XML that is not destroyed yet, the hidden ones,
+ the splash screen, owned windows (Rwindow_set_owner), the floating
+ windows of dock areas and a window Raven opened to show a dialog
+ included. The window of an inspector (Rwindow_get_inspector) and the
+ one that shows an island in the camera housing are not counted: they
+ belong to their window. A window is no longer counted from the moment
+ it starts to be destroyed (Rwindow_destroy, closed, or with its
+ owner). Menus, lists and popups are inside their window
+ (Rwindow_get_popup_count).
+*>
+alias window_get_count = c::r_window_get_count;
+
+<*
+ Returns The index-th window, from 0 to Rwindow_get_count() - 1, in the
+ order they were created; R_INVALID_ID out of range. Destroying a window
+ moves the ones after it down, and takes the windows it owns with it:
+ to destroy several, read the handles first, then destroy the ones that
+ are still valid (Rwindow_is_valid).
+*>
+fn Window window_get_at(CInt index) @inline => (Window)c::r_window_get_at(index);
 
 <*
  Sets the root widget of the window. The window takes ownership of

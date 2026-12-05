@@ -766,6 +766,10 @@ R_WIDGET_SYSTEM_WEB_VIEW :: 0x0237
 R_WIDGET_DIFF_VIEW :: 0x0238
 // A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
 R_WIDGET_MERMAID_VIEW :: 0x0239
+// A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
+R_WIDGET_TREE_TABLE :: 0x023A
+// Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h).
+R_WIDGET_RICH_TEXT_EDITOR :: 0x023B
 
 RHAlign :: i32
 R_HALIGN_FILL :: 0x0240
@@ -1118,6 +1122,31 @@ RMarkerKind :: i32
 R_MARKER_ERROR :: 0x0350
 R_MARKER_WARNING :: 0x0351
 R_MARKER_INFO :: 0x0352
+
+// Looks of text: a bitmask.
+RRichTextStyle :: i32
+R_RICH_TEXT_BOLD :: 1
+R_RICH_TEXT_ITALIC :: 2
+R_RICH_TEXT_UNDERLINE :: 4
+R_RICH_TEXT_STRIKETHROUGH :: 8
+// Inline code: a monospace font on a tile.
+R_RICH_TEXT_CODE :: 0x0010
+// Only in what Rrich_text_editor_get_style returns: the text is a link (Rrich_text_editor_set_link sets it).
+R_RICH_TEXT_LINK :: 0x0020
+
+// Kinds of paragraphs.
+RRichTextBlock :: i32
+R_RICH_TEXT_PARAGRAPH :: 0x0CC0
+R_RICH_TEXT_HEADING_1 :: 0x0CC1
+R_RICH_TEXT_HEADING_2 :: 0x0CC2
+R_RICH_TEXT_HEADING_3 :: 0x0CC3
+// An item of a bulleted list.
+R_RICH_TEXT_BULLET_LIST :: 0x0CC4
+// An item of a numbered list: numbered 1, 2, 3... in its list and its level.
+R_RICH_TEXT_NUMBERED_LIST :: 0x0CC5
+R_RICH_TEXT_QUOTE :: 0x0CC6
+// A line of a block of code: monospace, kept as typed, no looks.
+R_RICH_TEXT_CODE_BLOCK :: 0x0CC7
 
 // Buttons of a header bar.
 RHeaderButtons :: i32
@@ -1684,6 +1713,18 @@ RTableSortCallback :: #type proc "c" (table: Rid, column: i32, descending: i32, 
 // user can correct it; after a click elsewhere the edit is dropped.
 // Without a callback, a stored table keeps every text.
 RTableCellEditedCallback :: #type proc "c" (table: Rid, row: i32, column: i32, text: cstring, user_data: rawptr) -> i32
+// Called when a node opens (before its children are asked: they can be added or loaded then) or closes.
+RTreeTableExpandCallback :: #type proc "c" (tree_table: Rid, node: i32, expanded: i32, user_data: rawptr)
+// Virtual tree: how many children `node` has (0: the top-level nodes).
+RTreeTableChildCountCallback :: #type proc "c" (tree_table: Rid, node: i32, user_data: rawptr) -> i32
+// Virtual tree: the child of `parent` at `index` (0 .. count - 1), a positive number naming it.
+RTreeTableChildCallback :: #type proc "c" (tree_table: Rid, parent: i32, index: i32, user_data: rawptr) -> i32
+// Virtual tree: whether `node` has children (or may have: a folder not read yet), to draw its chevron.
+RTreeTableHasChildrenCallback :: #type proc "c" (tree_table: Rid, node: i32, user_data: rawptr) -> i32
+// Virtual tree: the text of a cell of `node`. NULL is "".
+RTreeTableNodeTextCallback :: #type proc "c" (tree_table: Rid, node: i32, column: i32, user_data: rawptr) -> cstring
+// Virtual tree: the icon of `node` (a texture, Ricon_get("folder")), or R_INVALID_ID.
+RTreeTableNodeIconCallback :: #type proc "c" (tree_table: Rid, node: i32, user_data: rawptr) -> Rid
 // Called when the user chooses a date. This also fires the action of the widget.
 RDateChangedCallback :: #type proc "c" (date_picker: Rid, year: i32, month: i32, day: i32, user_data: rawptr)
 // Called once per range the user chooses (in the calendar or with a
@@ -1748,6 +1789,13 @@ RTextEditorHoverCallback :: #type proc "c" (editor: Rid, line: i32, column: i32,
 // undoing...) or by Rtext_editor_insert_text. The action of the widget
 // (OnChanged in XML) fires at the same time.
 RTextEditorChangedCallback :: #type proc "c" (editor: Rid, user_data: rawptr)
+// Called after each change of the document (typing, pasting, undoing, formatting, the set functions). The action of the widget (OnChanged) fires too.
+RRichTextChangedCallback :: #type proc "c" (editor: Rid, user_data: rawptr)
+// Called when a link is followed: Ctrl+click (Cmd+click), or a
+// click when the editor is read-only. Without a callback, a link
+// written action:name fires the action "name" and http, https and mailto
+// links open in the browser (Ropen_url).
+RRichTextLinkCallback :: #type proc "c" (editor: Rid, url: cstring, user_data: rawptr)
 // Called when the tray icon is clicked (Rtray_set_clicked_callback).
 RTrayClickedCallback :: #type proc "c" (tray: Rid, button: RMouseButton, user_data: rawptr)
 // Called when the user closes a panel, before it is deleted.
@@ -2789,6 +2837,23 @@ foreign lib {
 	// Closes a window and deletes its content widgets.
 	Rwindow_destroy :: proc(window: Rid) ---
 	Rwindow_is_valid :: proc(window: Rid) -> i32 ---
+	// Number of windows of the application: every window made with
+	// Rwindow_create or from XML that is not destroyed yet, the hidden ones,
+	// the splash screen, owned windows (Rwindow_set_owner), the floating
+	// windows of dock areas and a window Raven opened to show a dialog
+	// included. The window of an inspector (Rwindow_get_inspector) and the
+	// one that shows an island in the camera housing are not counted: they
+	// belong to their window. A window is no longer counted from the moment
+	// it starts to be destroyed (Rwindow_destroy, closed, or with its
+	// owner). Menus, lists and popups are inside their window
+	// (Rwindow_get_popup_count).
+	Rwindow_get_count :: proc() -> i32 ---
+	// Returns: The index-th window, from 0 to Rwindow_get_count() - 1, in the
+	// order they were created; R_INVALID_ID out of range. Destroying a window
+	// moves the ones after it down, and takes the windows it owns with it:
+	// to destroy several, read the handles first, then destroy the ones that
+	// are still valid (Rwindow_is_valid).
+	Rwindow_get_at :: proc(index: i32) -> Rid ---
 	// Sets the root widget of the window. The window takes ownership of
 	// the widget; the previous content is deleted.
 	Rwindow_set_content :: proc(window: Rid, widget: Rid) ---
@@ -4239,6 +4304,75 @@ foreign lib {
 	Rtable_is_cell_checked :: proc(table: Rid, row: i32, column: i32) -> i32 ---
 	// Stored rows: writes "1" or "0" in the cell (no callback is called).
 	Rtable_set_cell_checked :: proc(table: Rid, row: i32, column: i32, checked: i32) ---
+	// Adds a node at the end of the children of `parent` (0: the top
+	// level), with its cells separated by '|' as in Rtable_add_row (NULL:
+	// empty). Returns: The number naming the node (> 0), or 0 on error.
+	Rtree_table_add_node :: proc(tree_table: Rid, parent: i32, cells: cstring) -> i32 ---
+	// Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last).
+	Rtree_table_insert_node :: proc(tree_table: Rid, parent: i32, index: i32, cells: cstring) -> i32 ---
+	// Removes a node and every node under it.
+	Rtree_table_remove_node :: proc(tree_table: Rid, node: i32) ---
+	// Moves a node, with its subtree, among the children of `parent` at
+	// `index` (-1: last). A node cannot go under itself. Returns: R_TRUE when moved.
+	Rtree_table_move_node :: proc(tree_table: Rid, node: i32, parent: i32, index: i32) -> i32 ---
+	// R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown.
+	Rtree_table_is_node_valid :: proc(tree_table: Rid, node: i32) -> i32 ---
+	// Stored nodes, shown or not (the root not counted).
+	Rtree_table_get_node_count :: proc(tree_table: Rid) -> i32 ---
+	// The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown.
+	Rtree_table_get_parent :: proc(tree_table: Rid, node: i32) -> i32 ---
+	// Children of a node (0: the top-level nodes). Virtual: asks the application.
+	Rtree_table_get_child_count :: proc(tree_table: Rid, node: i32) -> i32 ---
+	// The child of a node at `index`, or 0. Virtual: asks the application.
+	Rtree_table_get_child :: proc(tree_table: Rid, node: i32, index: i32) -> i32 ---
+	// Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown.
+	Rtree_table_get_depth :: proc(tree_table: Rid, node: i32) -> i32 ---
+	// The text of a cell of a stored node, shown or not.
+	Rtree_table_set_node_cell :: proc(tree_table: Rid, node: i32, column: i32, text: cstring) ---
+	// The text of a cell of a node (virtual: asks the application). "" for none.
+	Rtree_table_get_node_cell :: proc(tree_table: Rid, node: i32, column: i32) -> cstring ---
+	// An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none.
+	Rtree_table_set_node_icon :: proc(tree_table: Rid, node: i32, texture: Rid) ---
+	Rtree_table_get_node_icon :: proc(tree_table: Rid, node: i32) -> Rid ---
+	// A stored node shows a chevron before it has children
+	// (HasChildren="true"): opening it calls the expanded callback, where the
+	// application adds them (now, or later when they are loaded).
+	Rtree_table_set_node_has_children :: proc(tree_table: Rid, node: i32, has_children: i32) ---
+	// Opens or closes a node (a node inside a closed one keeps the state it is given).
+	Rtree_table_set_expanded :: proc(tree_table: Rid, node: i32, expanded: i32) ---
+	Rtree_table_is_expanded :: proc(tree_table: Rid, node: i32) -> i32 ---
+	// Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it.
+	Rtree_table_expand_all :: proc(tree_table: Rid, node: i32) ---
+	// Closes a node and every node under it (0: the whole tree).
+	Rtree_table_collapse_all :: proc(tree_table: Rid, node: i32) ---
+	// The node shown at a row, 0 for none.
+	Rtree_table_get_row_node :: proc(tree_table: Rid, row: i32) -> i32 ---
+	// The row a node is shown at, -1 when it is inside a closed node (or does not exist).
+	Rtree_table_get_node_row :: proc(tree_table: Rid, node: i32) -> i32 ---
+	// Opens the parents of a stored node and scrolls to it.
+	Rtree_table_reveal_node :: proc(tree_table: Rid, node: i32) ---
+	// Reveals a node and makes it the selection (0: none); the selection callback is not called.
+	Rtree_table_select_node :: proc(tree_table: Rid, node: i32) ---
+	// The node of the selected row (the last one clicked in multiple selection), 0 for none.
+	Rtree_table_get_selected_node :: proc(tree_table: Rid) -> i32 ---
+	// Called when the user or the application opens or closes a node (lazy loading).
+	Rtree_table_set_expanded_callback :: proc(tree_table: Rid, callback: RTreeTableExpandCallback, user_data: rawptr) ---
+	// Makes the tree virtual: the stored nodes are removed and the
+	// application gives the tree with the callbacks, asked for the rows
+	// drawn only. `has_children` may be NULL (the count is asked then).
+	// `child_count` NULL makes the tree stored again, empty.
+	Rtree_table_set_virtual :: proc(tree_table: Rid, child_count: RTreeTableChildCountCallback, child: RTreeTableChildCallback, has_children: RTreeTableHasChildrenCallback, cell_text: RTreeTableNodeTextCallback, user_data: rawptr) ---
+	// Virtual tree: the icons of the nodes.
+	Rtree_table_set_icon_callback :: proc(tree_table: Rid, callback: RTreeTableNodeIconCallback, user_data: rawptr) ---
+	// Virtual tree: the children of `node` changed (0: anything, after a
+	// sort for instance). Their counts are asked again; the nodes that were
+	// open stay open, found again by their numbers.
+	Rtree_table_refresh :: proc(tree_table: Rid, node: i32) ---
+	// Vertical lines that join the children of a node (GuideLines="true").
+	Rtree_table_set_guide_lines :: proc(tree_table: Rid, visible: i32) ---
+	Rtree_table_get_guide_lines :: proc(tree_table: Rid) -> i32 ---
+	// Typing the first letters of a name goes to it (TypeSearch, on by default).
+	Rtree_table_set_type_search :: proc(tree_table: Rid, enabled: i32) ---
 	// Sets the date (today when the picker is created). An invalid date is refused.
 	Rdate_picker_set_date :: proc(date_picker: Rid, year: i32, month: i32, day: i32) ---
 	Rdate_picker_get_date :: proc(date_picker: Rid, year: ^i32, month: ^i32, day: ^i32) ---
@@ -5016,6 +5150,88 @@ foreign lib {
 	// Back to the colors Raven picks.
 	Rtheme_clear_token_colors :: proc() ---
 	Rtext_editor_set_changed_callback :: proc(editor: Rid, callback: RTextEditorChangedCallback, user_data: rawptr) ---
+	Rrich_text_editor_create :: proc() -> Rid ---
+	// Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown.
+	Rrich_text_editor_set_markdown :: proc(editor: Rid, markdown: cstring) ---
+	// The document as Markdown; set_markdown gives the same document back. Valid until the next call.
+	Rrich_text_editor_get_markdown :: proc(editor: Rid) -> cstring ---
+	// Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html.
+	Rrich_text_editor_set_html :: proc(editor: Rid, html: cstring) ---
+	// The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call.
+	Rrich_text_editor_get_html :: proc(editor: Rid) -> cstring ---
+	// Replaces the document with plain text: a paragraph per line. Clears the history.
+	Rrich_text_editor_set_text :: proc(editor: Rid, text: cstring) ---
+	// The text without its looks, a line per paragraph. Valid until the next call.
+	Rrich_text_editor_get_text :: proc(editor: Rid) -> cstring ---
+	// Types plain text in place of the selection, as one step of the history (the changed callback is called).
+	Rrich_text_editor_insert_text :: proc(editor: Rid, text: cstring) ---
+	// Puts HTML in place of the selection, as pasting it would (one step of the history).
+	Rrich_text_editor_insert_html :: proc(editor: Rid, html: cstring) ---
+	// Puts Markdown in place of the selection (one step of the history).
+	Rrich_text_editor_insert_markdown :: proc(editor: Rid, markdown: cstring) ---
+	Rrich_text_editor_get_paragraph_count :: proc(editor: Rid) -> i32 ---
+	// The text of a paragraph, without its looks. Valid until the next call.
+	Rrich_text_editor_get_paragraph_text :: proc(editor: Rid, paragraph: i32) -> cstring ---
+	Rrich_text_editor_get_paragraph_block :: proc(editor: Rid, paragraph: i32) -> RRichTextBlock ---
+	// How deep an item of a list is (0: not in another list).
+	Rrich_text_editor_get_paragraph_indent :: proc(editor: Rid, paragraph: i32) -> i32 ---
+	// The looks (RRichTextStyle) of the character at `offset` of a paragraph.
+	Rrich_text_editor_get_style_at :: proc(editor: Rid, paragraph: i32, offset: i32) -> u32 ---
+	// Selects from the anchor to the caret (equal: no selection, the caret there).
+	Rrich_text_editor_set_selection :: proc(editor: Rid, anchor_paragraph: i32, anchor_offset: i32, caret_paragraph: i32, caret_offset: i32) ---
+	Rrich_text_editor_get_selection :: proc(editor: Rid, anchor_paragraph: ^i32, anchor_offset: ^i32, caret_paragraph: ^i32, caret_offset: ^i32) ---
+	Rrich_text_editor_select_all :: proc(editor: Rid) ---
+	// The selected text, without its looks. Valid until the next call.
+	Rrich_text_editor_get_selected_text :: proc(editor: Rid) -> cstring ---
+	// Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+	// over the selection; with no selection, for what is typed next at the
+	// caret.
+	Rrich_text_editor_set_style :: proc(editor: Rid, style: u32, enabled: i32) ---
+	// Turns a look off where all the selection has it, else on (Ctrl+B...).
+	Rrich_text_editor_toggle_style :: proc(editor: Rid, style: u32) ---
+	// The looks the whole selection has (with no selection: those
+	// that what is typed will have), R_RICH_TEXT_LINK when some of it is a link.
+	Rrich_text_editor_get_style :: proc(editor: Rid) -> u32 ---
+	// Makes the paragraphs of the selection of a kind. Lines of code lose their looks.
+	Rrich_text_editor_set_block :: proc(editor: Rid, block: RRichTextBlock) ---
+	// The kind of the paragraph of the caret.
+	Rrich_text_editor_get_block :: proc(editor: Rid) -> RRichTextBlock ---
+	// Indents (`levels` > 0) or outdents the items of lists of the selection (Tab, Shift+Tab).
+	Rrich_text_editor_indent :: proc(editor: Rid, levels: i32) ---
+	// Makes the selection a link to `url` (NULL or "": no link any
+	// more). With no selection: the link the caret is in; outside of any, the
+	// address is typed as a link.
+	Rrich_text_editor_set_link :: proc(editor: Rid, url: cstring) ---
+	// The address of the link at the caret (or at the start of the selection), NULL when there is none.
+	Rrich_text_editor_get_link :: proc(editor: Rid) -> cstring ---
+	// Opens the bar where the address of the link of the selection is typed (Ctrl+K).
+	Rrich_text_editor_edit_link :: proc(editor: Rid) ---
+	Rrich_text_editor_undo :: proc(editor: Rid) -> i32 ---
+	Rrich_text_editor_redo :: proc(editor: Rid) -> i32 ---
+	Rrich_text_editor_can_undo :: proc(editor: Rid) -> i32 ---
+	Rrich_text_editor_can_redo :: proc(editor: Rid) -> i32 ---
+	Rrich_text_editor_clear_history :: proc(editor: Rid) ---
+	// The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly.
+	Rrich_text_editor_set_read_only :: proc(editor: Rid, read_only: i32) ---
+	Rrich_text_editor_is_read_only :: proc(editor: Rid) -> i32 ---
+	// Text shown while the document is empty. XML: Placeholder.
+	Rrich_text_editor_set_placeholder :: proc(editor: Rid, text: cstring) ---
+	// Shows or hides the toolbar (shown by default). XML: Toolbar.
+	Rrich_text_editor_set_toolbar :: proc(editor: Rid, visible: i32) ---
+	Rrich_text_editor_get_toolbar :: proc(editor: Rid) -> i32 ---
+	// Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts.
+	Rrich_text_editor_set_markdown_shortcuts :: proc(editor: Rid, enabled: i32) ---
+	// Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage.
+	Rrich_text_editor_set_spell_check :: proc(editor: Rid, enabled: i32) ---
+	Rrich_text_editor_set_spell_language :: proc(editor: Rid, language: cstring) ---
+	// The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize.
+	Rrich_text_editor_set_font :: proc(editor: Rid, font: Rid, size: f32) ---
+	// Scrolls so that the caret is seen.
+	Rrich_text_editor_scroll_to_caret :: proc(editor: Rid) ---
+	Rrich_text_editor_set_changed_callback :: proc(editor: Rid, callback: RRichTextChangedCallback, user_data: rawptr) ---
+	// Called when the selection or the caret moved (to update a toolbar of the application).
+	Rrich_text_editor_set_selection_callback :: proc(editor: Rid, callback: RRichTextChangedCallback, user_data: rawptr) ---
+	Rrich_text_editor_set_link_callback :: proc(editor: Rid, callback: RRichTextLinkCallback, user_data: rawptr) ---
 	// title Text shown in the bar; NULL shows the title of the window.
 	Rheader_bar_create :: proc(title: cstring) -> Rid ---
 	// title NULL shows the title of the window.

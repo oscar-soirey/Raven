@@ -235,6 +235,8 @@ const _symbols = {
 	Rwindow_create: { args: ["ptr", "i32", "i32", "u32"], returns: "u32" },
 	Rwindow_destroy: { args: ["u32"], returns: "void" },
 	Rwindow_is_valid: { args: ["u32"], returns: "i32" },
+	Rwindow_get_count: { args: [], returns: "i32" },
+	Rwindow_get_at: { args: ["i32"], returns: "u32" },
 	Rwindow_set_content: { args: ["u32", "u32"], returns: "void" },
 	Rwindow_get_content: { args: ["u32"], returns: "u32" },
 	Rwindow_set_title: { args: ["u32", "ptr"], returns: "void" },
@@ -838,6 +840,37 @@ const _symbols = {
 	Rtable_get_column_kind: { args: ["u32", "i32"], returns: "i32" },
 	Rtable_is_cell_checked: { args: ["u32", "i32", "i32"], returns: "i32" },
 	Rtable_set_cell_checked: { args: ["u32", "i32", "i32", "i32"], returns: "void" },
+	Rtree_table_add_node: { args: ["u32", "i32", "ptr"], returns: "i32" },
+	Rtree_table_insert_node: { args: ["u32", "i32", "i32", "ptr"], returns: "i32" },
+	Rtree_table_remove_node: { args: ["u32", "i32"], returns: "void" },
+	Rtree_table_move_node: { args: ["u32", "i32", "i32", "i32"], returns: "i32" },
+	Rtree_table_is_node_valid: { args: ["u32", "i32"], returns: "i32" },
+	Rtree_table_get_node_count: { args: ["u32"], returns: "i32" },
+	Rtree_table_get_parent: { args: ["u32", "i32"], returns: "i32" },
+	Rtree_table_get_child_count: { args: ["u32", "i32"], returns: "i32" },
+	Rtree_table_get_child: { args: ["u32", "i32", "i32"], returns: "i32" },
+	Rtree_table_get_depth: { args: ["u32", "i32"], returns: "i32" },
+	Rtree_table_set_node_cell: { args: ["u32", "i32", "i32", "ptr"], returns: "void" },
+	Rtree_table_get_node_cell: { args: ["u32", "i32", "i32"], returns: "cstring" },
+	Rtree_table_set_node_icon: { args: ["u32", "i32", "u32"], returns: "void" },
+	Rtree_table_get_node_icon: { args: ["u32", "i32"], returns: "u32" },
+	Rtree_table_set_node_has_children: { args: ["u32", "i32", "i32"], returns: "void" },
+	Rtree_table_set_expanded: { args: ["u32", "i32", "i32"], returns: "void" },
+	Rtree_table_is_expanded: { args: ["u32", "i32"], returns: "i32" },
+	Rtree_table_expand_all: { args: ["u32", "i32"], returns: "void" },
+	Rtree_table_collapse_all: { args: ["u32", "i32"], returns: "void" },
+	Rtree_table_get_row_node: { args: ["u32", "i32"], returns: "i32" },
+	Rtree_table_get_node_row: { args: ["u32", "i32"], returns: "i32" },
+	Rtree_table_reveal_node: { args: ["u32", "i32"], returns: "void" },
+	Rtree_table_select_node: { args: ["u32", "i32"], returns: "void" },
+	Rtree_table_get_selected_node: { args: ["u32"], returns: "i32" },
+	Rtree_table_set_expanded_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rtree_table_set_virtual: { args: ["u32", "ptr", "ptr", "ptr", "ptr", "ptr"], returns: "void" },
+	Rtree_table_set_icon_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rtree_table_refresh: { args: ["u32", "i32"], returns: "void" },
+	Rtree_table_set_guide_lines: { args: ["u32", "i32"], returns: "void" },
+	Rtree_table_get_guide_lines: { args: ["u32"], returns: "i32" },
+	Rtree_table_set_type_search: { args: ["u32", "i32"], returns: "void" },
 	Rdate_picker_set_date: { args: ["u32", "i32", "i32", "i32"], returns: "void" },
 	Rdate_picker_get_date: { args: ["u32", "ptr", "ptr", "ptr"], returns: "void" },
 	Rdate_picker_set_range: { args: ["u32", "i32", "i32", "i32", "i32", "i32", "i32"], returns: "void" },
@@ -1221,6 +1254,52 @@ const _symbols = {
 	Rtheme_get_token_color: { args: ["i32", "ptr", "ptr", "ptr", "ptr"], returns: "void" },
 	Rtheme_clear_token_colors: { args: [], returns: "void" },
 	Rtext_editor_set_changed_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rrich_text_editor_create: { args: [], returns: "u32" },
+	Rrich_text_editor_set_markdown: { args: ["u32", "ptr"], returns: "void" },
+	Rrich_text_editor_get_markdown: { args: ["u32"], returns: "cstring" },
+	Rrich_text_editor_set_html: { args: ["u32", "ptr"], returns: "void" },
+	Rrich_text_editor_get_html: { args: ["u32"], returns: "cstring" },
+	Rrich_text_editor_set_text: { args: ["u32", "ptr"], returns: "void" },
+	Rrich_text_editor_get_text: { args: ["u32"], returns: "cstring" },
+	Rrich_text_editor_insert_text: { args: ["u32", "ptr"], returns: "void" },
+	Rrich_text_editor_insert_html: { args: ["u32", "ptr"], returns: "void" },
+	Rrich_text_editor_insert_markdown: { args: ["u32", "ptr"], returns: "void" },
+	Rrich_text_editor_get_paragraph_count: { args: ["u32"], returns: "i32" },
+	Rrich_text_editor_get_paragraph_text: { args: ["u32", "i32"], returns: "cstring" },
+	Rrich_text_editor_get_paragraph_block: { args: ["u32", "i32"], returns: "i32" },
+	Rrich_text_editor_get_paragraph_indent: { args: ["u32", "i32"], returns: "i32" },
+	Rrich_text_editor_get_style_at: { args: ["u32", "i32", "i32"], returns: "u32" },
+	Rrich_text_editor_set_selection: { args: ["u32", "i32", "i32", "i32", "i32"], returns: "void" },
+	Rrich_text_editor_get_selection: { args: ["u32", "ptr", "ptr", "ptr", "ptr"], returns: "void" },
+	Rrich_text_editor_select_all: { args: ["u32"], returns: "void" },
+	Rrich_text_editor_get_selected_text: { args: ["u32"], returns: "cstring" },
+	Rrich_text_editor_set_style: { args: ["u32", "u32", "i32"], returns: "void" },
+	Rrich_text_editor_toggle_style: { args: ["u32", "u32"], returns: "void" },
+	Rrich_text_editor_get_style: { args: ["u32"], returns: "u32" },
+	Rrich_text_editor_set_block: { args: ["u32", "i32"], returns: "void" },
+	Rrich_text_editor_get_block: { args: ["u32"], returns: "i32" },
+	Rrich_text_editor_indent: { args: ["u32", "i32"], returns: "void" },
+	Rrich_text_editor_set_link: { args: ["u32", "ptr"], returns: "void" },
+	Rrich_text_editor_get_link: { args: ["u32"], returns: "cstring" },
+	Rrich_text_editor_edit_link: { args: ["u32"], returns: "void" },
+	Rrich_text_editor_undo: { args: ["u32"], returns: "i32" },
+	Rrich_text_editor_redo: { args: ["u32"], returns: "i32" },
+	Rrich_text_editor_can_undo: { args: ["u32"], returns: "i32" },
+	Rrich_text_editor_can_redo: { args: ["u32"], returns: "i32" },
+	Rrich_text_editor_clear_history: { args: ["u32"], returns: "void" },
+	Rrich_text_editor_set_read_only: { args: ["u32", "i32"], returns: "void" },
+	Rrich_text_editor_is_read_only: { args: ["u32"], returns: "i32" },
+	Rrich_text_editor_set_placeholder: { args: ["u32", "ptr"], returns: "void" },
+	Rrich_text_editor_set_toolbar: { args: ["u32", "i32"], returns: "void" },
+	Rrich_text_editor_get_toolbar: { args: ["u32"], returns: "i32" },
+	Rrich_text_editor_set_markdown_shortcuts: { args: ["u32", "i32"], returns: "void" },
+	Rrich_text_editor_set_spell_check: { args: ["u32", "i32"], returns: "void" },
+	Rrich_text_editor_set_spell_language: { args: ["u32", "ptr"], returns: "void" },
+	Rrich_text_editor_set_font: { args: ["u32", "u32", "f32"], returns: "void" },
+	Rrich_text_editor_scroll_to_caret: { args: ["u32"], returns: "void" },
+	Rrich_text_editor_set_changed_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rrich_text_editor_set_selection_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rrich_text_editor_set_link_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rheader_bar_create: { args: ["ptr"], returns: "u32" },
 	Rheader_bar_set_title: { args: ["u32", "ptr"], returns: "void" },
 	Rheader_bar_set_buttons: { args: ["u32", "u32"], returns: "void" },
@@ -3010,6 +3089,10 @@ export enum RWidgetType {
 	R_WIDGET_DIFF_VIEW = 0x0238,
 	/** A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h). */
 	R_WIDGET_MERMAID_VIEW = 0x0239,
+	/** A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h). */
+	R_WIDGET_TREE_TABLE = 0x023A,
+	/** Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h). */
+	R_WIDGET_RICH_TEXT_EDITOR = 0x023B,
 }
 
 export const R_WIDGET_VBOX = RWidgetType.R_WIDGET_VBOX;
@@ -3070,6 +3153,8 @@ export const R_WIDGET_CAROUSEL = RWidgetType.R_WIDGET_CAROUSEL;
 export const R_WIDGET_SYSTEM_WEB_VIEW = RWidgetType.R_WIDGET_SYSTEM_WEB_VIEW;
 export const R_WIDGET_DIFF_VIEW = RWidgetType.R_WIDGET_DIFF_VIEW;
 export const R_WIDGET_MERMAID_VIEW = RWidgetType.R_WIDGET_MERMAID_VIEW;
+export const R_WIDGET_TREE_TABLE = RWidgetType.R_WIDGET_TREE_TABLE;
+export const R_WIDGET_RICH_TEXT_EDITOR = RWidgetType.R_WIDGET_RICH_TEXT_EDITOR;
 
 export enum RHAlign {
 	R_HALIGN_FILL = 0x0240,
@@ -3662,6 +3747,49 @@ export enum RMarkerKind {
 export const R_MARKER_ERROR = RMarkerKind.R_MARKER_ERROR;
 export const R_MARKER_WARNING = RMarkerKind.R_MARKER_WARNING;
 export const R_MARKER_INFO = RMarkerKind.R_MARKER_INFO;
+
+/** Looks of text: a bitmask. */
+export enum RRichTextStyle {
+	R_RICH_TEXT_BOLD = 1,
+	R_RICH_TEXT_ITALIC = 2,
+	R_RICH_TEXT_UNDERLINE = 4,
+	R_RICH_TEXT_STRIKETHROUGH = 8,
+	/** Inline code: a monospace font on a tile. */
+	R_RICH_TEXT_CODE = 0x0010,
+	/** Only in what Rrich_text_editor_get_style returns: the text is a link (Rrich_text_editor_set_link sets it). */
+	R_RICH_TEXT_LINK = 0x0020,
+}
+
+export const R_RICH_TEXT_BOLD = RRichTextStyle.R_RICH_TEXT_BOLD;
+export const R_RICH_TEXT_ITALIC = RRichTextStyle.R_RICH_TEXT_ITALIC;
+export const R_RICH_TEXT_UNDERLINE = RRichTextStyle.R_RICH_TEXT_UNDERLINE;
+export const R_RICH_TEXT_STRIKETHROUGH = RRichTextStyle.R_RICH_TEXT_STRIKETHROUGH;
+export const R_RICH_TEXT_CODE = RRichTextStyle.R_RICH_TEXT_CODE;
+export const R_RICH_TEXT_LINK = RRichTextStyle.R_RICH_TEXT_LINK;
+
+/** Kinds of paragraphs. */
+export enum RRichTextBlock {
+	R_RICH_TEXT_PARAGRAPH = 0x0CC0,
+	R_RICH_TEXT_HEADING_1 = 0x0CC1,
+	R_RICH_TEXT_HEADING_2 = 0x0CC2,
+	R_RICH_TEXT_HEADING_3 = 0x0CC3,
+	/** An item of a bulleted list. */
+	R_RICH_TEXT_BULLET_LIST = 0x0CC4,
+	/** An item of a numbered list: numbered 1, 2, 3... in its list and its level. */
+	R_RICH_TEXT_NUMBERED_LIST = 0x0CC5,
+	R_RICH_TEXT_QUOTE = 0x0CC6,
+	/** A line of a block of code: monospace, kept as typed, no looks. */
+	R_RICH_TEXT_CODE_BLOCK = 0x0CC7,
+}
+
+export const R_RICH_TEXT_PARAGRAPH = RRichTextBlock.R_RICH_TEXT_PARAGRAPH;
+export const R_RICH_TEXT_HEADING_1 = RRichTextBlock.R_RICH_TEXT_HEADING_1;
+export const R_RICH_TEXT_HEADING_2 = RRichTextBlock.R_RICH_TEXT_HEADING_2;
+export const R_RICH_TEXT_HEADING_3 = RRichTextBlock.R_RICH_TEXT_HEADING_3;
+export const R_RICH_TEXT_BULLET_LIST = RRichTextBlock.R_RICH_TEXT_BULLET_LIST;
+export const R_RICH_TEXT_NUMBERED_LIST = RRichTextBlock.R_RICH_TEXT_NUMBERED_LIST;
+export const R_RICH_TEXT_QUOTE = RRichTextBlock.R_RICH_TEXT_QUOTE;
+export const R_RICH_TEXT_CODE_BLOCK = RRichTextBlock.R_RICH_TEXT_CODE_BLOCK;
 
 /** Buttons of a header bar. */
 export enum RHeaderButtons {
@@ -8064,6 +8192,109 @@ function _adapt_RTableCellEditedCallback(function_: RTableCellEditedCallback | P
 	}, { args: ["u32", "i32", "i32", "ptr", "ptr"], returns: "i32", threadsafe }));
 }
 
+/** Called when a node opens (before its children are asked: they can be added or loaded then) or closes. */
+export type RTreeTableExpandCallback = (tree_table: Rid, node: number, expanded: number, user_data: Pointer | null) => void;
+
+function _adapt_RTreeTableExpandCallback(function_: RTreeTableExpandCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	return _keep(new _JSCallback((tree_table: number, node: number, expanded: number, user_data: Pointer | null): void => {
+		try {
+			function_(tree_table, node, expanded, user_data);
+		} catch (error) {
+			_report(error as Error);
+		}
+	}, { args: ["u32", "i32", "i32", "ptr"], returns: "void", threadsafe }));
+}
+
+/** Virtual tree: how many children `node` has (0: the top-level nodes). */
+export type RTreeTableChildCountCallback = (tree_table: Rid, node: number, user_data: Pointer | null) => number | boolean;
+
+function _adapt_RTreeTableChildCountCallback(function_: RTreeTableChildCountCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	return _keep(new _JSCallback((tree_table: number, node: number, user_data: Pointer | null): number => {
+		try {
+			return Number(function_(tree_table, node, user_data) ?? 0);
+		} catch (error) {
+			_report(error as Error);
+			return 0;
+		}
+	}, { args: ["u32", "i32", "ptr"], returns: "i32", threadsafe }));
+}
+
+/** Virtual tree: the child of `parent` at `index` (0 .. count - 1), a positive number naming it. */
+export type RTreeTableChildCallback = (tree_table: Rid, parent: number, index: number, user_data: Pointer | null) => number | boolean;
+
+function _adapt_RTreeTableChildCallback(function_: RTreeTableChildCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	return _keep(new _JSCallback((tree_table: number, parent: number, index: number, user_data: Pointer | null): number => {
+		try {
+			return Number(function_(tree_table, parent, index, user_data) ?? 0);
+		} catch (error) {
+			_report(error as Error);
+			return 0;
+		}
+	}, { args: ["u32", "i32", "i32", "ptr"], returns: "i32", threadsafe }));
+}
+
+/** Virtual tree: whether `node` has children (or may have: a folder not read yet), to draw its chevron. */
+export type RTreeTableHasChildrenCallback = (tree_table: Rid, node: number, user_data: Pointer | null) => number | boolean;
+
+function _adapt_RTreeTableHasChildrenCallback(function_: RTreeTableHasChildrenCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	return _keep(new _JSCallback((tree_table: number, node: number, user_data: Pointer | null): number => {
+		try {
+			return Number(function_(tree_table, node, user_data) ?? 0);
+		} catch (error) {
+			_report(error as Error);
+			return 0;
+		}
+	}, { args: ["u32", "i32", "ptr"], returns: "i32", threadsafe }));
+}
+
+/** Virtual tree: the text of a cell of `node`. NULL is "". */
+export type RTreeTableNodeTextCallback = (tree_table: Rid, node: number, column: number, user_data: Pointer | null) => string | null;
+
+function _adapt_RTreeTableNodeTextCallback(function_: RTreeTableNodeTextCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	let text: Buffer = Buffer.from([0]);
+	return _keep(new _JSCallback((tree_table: number, node: number, column: number, user_data: Pointer | null): Pointer | null => {
+		try {
+			text = Buffer.from((function_(tree_table, node, column, user_data) ?? "") + "\0");
+			return _ptr(text);
+		} catch (error) {
+			_report(error as Error);
+			return _ptr(text);
+		}
+	}, { args: ["u32", "i32", "i32", "ptr"], returns: "ptr", threadsafe }));
+}
+
+/** Virtual tree: the icon of `node` (a texture, Ricon_get("folder")), or R_INVALID_ID. */
+export type RTreeTableNodeIconCallback = (tree_table: Rid, node: number, user_data: Pointer | null) => Rid;
+
+function _adapt_RTreeTableNodeIconCallback(function_: RTreeTableNodeIconCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	return _keep(new _JSCallback((tree_table: number, node: number, user_data: Pointer | null): number => {
+		try {
+			return function_(tree_table, node, user_data) ?? R_INVALID_ID;
+		} catch (error) {
+			_report(error as Error);
+			return R_INVALID_ID;
+		}
+	}, { args: ["u32", "i32", "ptr"], returns: "u32", threadsafe }));
+}
+
 /** Called when the user chooses a date. This also fires the action of the widget. */
 export type RDateChangedCallback = (date_picker: Rid, year: number, month: number, day: number, user_data: Pointer | null) => void;
 
@@ -8479,6 +8710,43 @@ function _adapt_RTextEditorChangedCallback(function_: RTextEditorChangedCallback
 			_report(error as Error);
 		}
 	}, { args: ["u32", "ptr"], returns: "void", threadsafe }));
+}
+
+/** Called after each change of the document (typing, pasting, undoing, formatting, the set functions). The action of the widget (OnChanged) fires too. */
+export type RRichTextChangedCallback = (editor: Rid, user_data: Pointer | null) => void;
+
+function _adapt_RRichTextChangedCallback(function_: RRichTextChangedCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	return _keep(new _JSCallback((editor: number, user_data: Pointer | null): void => {
+		try {
+			function_(editor, user_data);
+		} catch (error) {
+			_report(error as Error);
+		}
+	}, { args: ["u32", "ptr"], returns: "void", threadsafe }));
+}
+
+/**
+ * Called when a link is followed: Ctrl+click (Cmd+click), or a
+ * click when the editor is read-only. Without a callback, a link
+ * written action:name fires the action "name" and http, https and mailto
+ * links open in the browser (Ropen_url).
+ */
+export type RRichTextLinkCallback = (editor: Rid, url: string | null, user_data: Pointer | null) => void;
+
+function _adapt_RRichTextLinkCallback(function_: RRichTextLinkCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	return _keep(new _JSCallback((editor: number, url: Pointer | null, user_data: Pointer | null): void => {
+		try {
+			function_(editor, _text(url), user_data);
+		} catch (error) {
+			_report(error as Error);
+		}
+	}, { args: ["u32", "ptr", "ptr"], returns: "void", threadsafe }));
 }
 
 /** Called when the tray icon is clicked (Rtray_set_clicked_callback). */
@@ -9654,6 +9922,33 @@ export function Rwindow_destroy(window: Rid): void {
 
 export function Rwindow_is_valid(window: Rid): number {
 	return _lib.Rwindow_is_valid(window);
+}
+
+/**
+ * Number of windows of the application: every window made with
+ * Rwindow_create or from XML that is not destroyed yet, the hidden ones,
+ * the splash screen, owned windows (Rwindow_set_owner), the floating
+ * windows of dock areas and a window Raven opened to show a dialog
+ * included. The window of an inspector (Rwindow_get_inspector) and the
+ * one that shows an island in the camera housing are not counted: they
+ * belong to their window. A window is no longer counted from the moment
+ * it starts to be destroyed (Rwindow_destroy, closed, or with its
+ * owner). Menus, lists and popups are inside their window
+ * (Rwindow_get_popup_count).
+ */
+export function Rwindow_get_count(): number {
+	return _lib.Rwindow_get_count();
+}
+
+/**
+ * Returns: The index-th window, from 0 to Rwindow_get_count() - 1, in the
+ * order they were created; R_INVALID_ID out of range. Destroying a window
+ * moves the ones after it down, and takes the windows it owns with it:
+ * to destroy several, read the handles first, then destroy the ones that
+ * are still valid (Rwindow_is_valid).
+ */
+export function Rwindow_get_at(index: number): Rid {
+	return _lib.Rwindow_get_at(index);
 }
 
 /**
@@ -13274,6 +13569,178 @@ export function Rtable_set_cell_checked(table: Rid, row: number, column: number,
 	_lib.Rtable_set_cell_checked(table, row, column, checked);
 }
 
+/**
+ * Adds a node at the end of the children of `parent` (0: the top
+ * level), with its cells separated by '|' as in Rtable_add_row (NULL:
+ * empty). Returns: The number naming the node (> 0), or 0 on error.
+ */
+export function Rtree_table_add_node(tree_table: Rid, parent: number, cells: string | null): number {
+	return _lib.Rtree_table_add_node(tree_table, parent, _s(cells));
+}
+
+/** Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last). */
+export function Rtree_table_insert_node(tree_table: Rid, parent: number, index: number, cells: string | null): number {
+	return _lib.Rtree_table_insert_node(tree_table, parent, index, _s(cells));
+}
+
+/** Removes a node and every node under it. */
+export function Rtree_table_remove_node(tree_table: Rid, node: number): void {
+	_lib.Rtree_table_remove_node(tree_table, node);
+}
+
+/**
+ * Moves a node, with its subtree, among the children of `parent` at
+ * `index` (-1: last). A node cannot go under itself. Returns: R_TRUE when moved.
+ */
+export function Rtree_table_move_node(tree_table: Rid, node: number, parent: number, index: number): number {
+	return _lib.Rtree_table_move_node(tree_table, node, parent, index);
+}
+
+/** R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown. */
+export function Rtree_table_is_node_valid(tree_table: Rid, node: number): number {
+	return _lib.Rtree_table_is_node_valid(tree_table, node);
+}
+
+/** Stored nodes, shown or not (the root not counted). */
+export function Rtree_table_get_node_count(tree_table: Rid): number {
+	return _lib.Rtree_table_get_node_count(tree_table);
+}
+
+/** The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown. */
+export function Rtree_table_get_parent(tree_table: Rid, node: number): number {
+	return _lib.Rtree_table_get_parent(tree_table, node);
+}
+
+/** Children of a node (0: the top-level nodes). Virtual: asks the application. */
+export function Rtree_table_get_child_count(tree_table: Rid, node: number): number {
+	return _lib.Rtree_table_get_child_count(tree_table, node);
+}
+
+/** The child of a node at `index`, or 0. Virtual: asks the application. */
+export function Rtree_table_get_child(tree_table: Rid, node: number, index: number): number {
+	return _lib.Rtree_table_get_child(tree_table, node, index);
+}
+
+/** Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown. */
+export function Rtree_table_get_depth(tree_table: Rid, node: number): number {
+	return _lib.Rtree_table_get_depth(tree_table, node);
+}
+
+/** The text of a cell of a stored node, shown or not. */
+export function Rtree_table_set_node_cell(tree_table: Rid, node: number, column: number, text: string | null): void {
+	_lib.Rtree_table_set_node_cell(tree_table, node, column, _s(text));
+}
+
+/** The text of a cell of a node (virtual: asks the application). "" for none. */
+export function Rtree_table_get_node_cell(tree_table: Rid, node: number, column: number): string | null {
+	return _lib.Rtree_table_get_node_cell(tree_table, node, column);
+}
+
+/** An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none. */
+export function Rtree_table_set_node_icon(tree_table: Rid, node: number, texture: Rid): void {
+	_lib.Rtree_table_set_node_icon(tree_table, node, texture);
+}
+
+export function Rtree_table_get_node_icon(tree_table: Rid, node: number): Rid {
+	return _lib.Rtree_table_get_node_icon(tree_table, node);
+}
+
+/**
+ * A stored node shows a chevron before it has children
+ * (HasChildren="true"): opening it calls the expanded callback, where the
+ * application adds them (now, or later when they are loaded).
+ */
+export function Rtree_table_set_node_has_children(tree_table: Rid, node: number, has_children: number): void {
+	_lib.Rtree_table_set_node_has_children(tree_table, node, has_children);
+}
+
+/** Opens or closes a node (a node inside a closed one keeps the state it is given). */
+export function Rtree_table_set_expanded(tree_table: Rid, node: number, expanded: number): void {
+	_lib.Rtree_table_set_expanded(tree_table, node, expanded);
+}
+
+export function Rtree_table_is_expanded(tree_table: Rid, node: number): number {
+	return _lib.Rtree_table_is_expanded(tree_table, node);
+}
+
+/** Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it. */
+export function Rtree_table_expand_all(tree_table: Rid, node: number): void {
+	_lib.Rtree_table_expand_all(tree_table, node);
+}
+
+/** Closes a node and every node under it (0: the whole tree). */
+export function Rtree_table_collapse_all(tree_table: Rid, node: number): void {
+	_lib.Rtree_table_collapse_all(tree_table, node);
+}
+
+/** The node shown at a row, 0 for none. */
+export function Rtree_table_get_row_node(tree_table: Rid, row: number): number {
+	return _lib.Rtree_table_get_row_node(tree_table, row);
+}
+
+/** The row a node is shown at, -1 when it is inside a closed node (or does not exist). */
+export function Rtree_table_get_node_row(tree_table: Rid, node: number): number {
+	return _lib.Rtree_table_get_node_row(tree_table, node);
+}
+
+/** Opens the parents of a stored node and scrolls to it. */
+export function Rtree_table_reveal_node(tree_table: Rid, node: number): void {
+	_lib.Rtree_table_reveal_node(tree_table, node);
+}
+
+/** Reveals a node and makes it the selection (0: none); the selection callback is not called. */
+export function Rtree_table_select_node(tree_table: Rid, node: number): void {
+	_lib.Rtree_table_select_node(tree_table, node);
+}
+
+/** The node of the selected row (the last one clicked in multiple selection), 0 for none. */
+export function Rtree_table_get_selected_node(tree_table: Rid): number {
+	return _lib.Rtree_table_get_selected_node(tree_table);
+}
+
+/** Called when the user or the application opens or closes a node (lazy loading). */
+export function Rtree_table_set_expanded_callback(tree_table: Rid, callback: RTreeTableExpandCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rtree_table_set_expanded_callback(tree_table, _adapt_RTreeTableExpandCallback(callback), user_data);
+}
+
+/**
+ * Makes the tree virtual: the stored nodes are removed and the
+ * application gives the tree with the callbacks, asked for the rows
+ * drawn only. `has_children` may be NULL (the count is asked then).
+ * `child_count` NULL makes the tree stored again, empty.
+ */
+export function Rtree_table_set_virtual(tree_table: Rid, child_count: RTreeTableChildCountCallback | Pointer | null, child: RTreeTableChildCallback | Pointer | null, has_children: RTreeTableHasChildrenCallback | Pointer | null, cell_text: RTreeTableNodeTextCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rtree_table_set_virtual(tree_table, _adapt_RTreeTableChildCountCallback(child_count), _adapt_RTreeTableChildCallback(child), _adapt_RTreeTableHasChildrenCallback(has_children), _adapt_RTreeTableNodeTextCallback(cell_text), user_data);
+}
+
+/** Virtual tree: the icons of the nodes. */
+export function Rtree_table_set_icon_callback(tree_table: Rid, callback: RTreeTableNodeIconCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rtree_table_set_icon_callback(tree_table, _adapt_RTreeTableNodeIconCallback(callback), user_data);
+}
+
+/**
+ * Virtual tree: the children of `node` changed (0: anything, after a
+ * sort for instance). Their counts are asked again; the nodes that were
+ * open stay open, found again by their numbers.
+ */
+export function Rtree_table_refresh(tree_table: Rid, node: number): void {
+	_lib.Rtree_table_refresh(tree_table, node);
+}
+
+/** Vertical lines that join the children of a node (GuideLines="true"). */
+export function Rtree_table_set_guide_lines(tree_table: Rid, visible: number): void {
+	_lib.Rtree_table_set_guide_lines(tree_table, visible);
+}
+
+export function Rtree_table_get_guide_lines(tree_table: Rid): number {
+	return _lib.Rtree_table_get_guide_lines(tree_table);
+}
+
+/** Typing the first letters of a name goes to it (TypeSearch, on by default). */
+export function Rtree_table_set_type_search(tree_table: Rid, enabled: number): void {
+	_lib.Rtree_table_set_type_search(tree_table, enabled);
+}
+
 /** Sets the date (today when the picker is created). An invalid date is refused. */
 export function Rdate_picker_set_date(date_picker: Rid, year: number, month: number, day: number): void {
 	_lib.Rdate_picker_set_date(date_picker, year, month, day);
@@ -15406,6 +15873,237 @@ export function Rtheme_clear_token_colors(): void {
 
 export function Rtext_editor_set_changed_callback(editor: Rid, callback: RTextEditorChangedCallback | Pointer | null, user_data: RPointer = null): void {
 	_lib.Rtext_editor_set_changed_callback(editor, _adapt_RTextEditorChangedCallback(callback), user_data);
+}
+
+export function Rrich_text_editor_create(): Rid {
+	return _lib.Rrich_text_editor_create();
+}
+
+/** Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown. */
+export function Rrich_text_editor_set_markdown(editor: Rid, markdown: string | null): void {
+	_lib.Rrich_text_editor_set_markdown(editor, _s(markdown));
+}
+
+/** The document as Markdown; set_markdown gives the same document back. Valid until the next call. */
+export function Rrich_text_editor_get_markdown(editor: Rid): string | null {
+	return _lib.Rrich_text_editor_get_markdown(editor);
+}
+
+/** Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html. */
+export function Rrich_text_editor_set_html(editor: Rid, html: string | null): void {
+	_lib.Rrich_text_editor_set_html(editor, _s(html));
+}
+
+/** The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call. */
+export function Rrich_text_editor_get_html(editor: Rid): string | null {
+	return _lib.Rrich_text_editor_get_html(editor);
+}
+
+/** Replaces the document with plain text: a paragraph per line. Clears the history. */
+export function Rrich_text_editor_set_text(editor: Rid, text: string | null): void {
+	_lib.Rrich_text_editor_set_text(editor, _s(text));
+}
+
+/** The text without its looks, a line per paragraph. Valid until the next call. */
+export function Rrich_text_editor_get_text(editor: Rid): string | null {
+	return _lib.Rrich_text_editor_get_text(editor);
+}
+
+/** Types plain text in place of the selection, as one step of the history (the changed callback is called). */
+export function Rrich_text_editor_insert_text(editor: Rid, text: string | null): void {
+	_lib.Rrich_text_editor_insert_text(editor, _s(text));
+}
+
+/** Puts HTML in place of the selection, as pasting it would (one step of the history). */
+export function Rrich_text_editor_insert_html(editor: Rid, html: string | null): void {
+	_lib.Rrich_text_editor_insert_html(editor, _s(html));
+}
+
+/** Puts Markdown in place of the selection (one step of the history). */
+export function Rrich_text_editor_insert_markdown(editor: Rid, markdown: string | null): void {
+	_lib.Rrich_text_editor_insert_markdown(editor, _s(markdown));
+}
+
+export function Rrich_text_editor_get_paragraph_count(editor: Rid): number {
+	return _lib.Rrich_text_editor_get_paragraph_count(editor);
+}
+
+/** The text of a paragraph, without its looks. Valid until the next call. */
+export function Rrich_text_editor_get_paragraph_text(editor: Rid, paragraph: number): string | null {
+	return _lib.Rrich_text_editor_get_paragraph_text(editor, paragraph);
+}
+
+export function Rrich_text_editor_get_paragraph_block(editor: Rid, paragraph: number): RRichTextBlock {
+	return _lib.Rrich_text_editor_get_paragraph_block(editor, paragraph) as RRichTextBlock;
+}
+
+/** How deep an item of a list is (0: not in another list). */
+export function Rrich_text_editor_get_paragraph_indent(editor: Rid, paragraph: number): number {
+	return _lib.Rrich_text_editor_get_paragraph_indent(editor, paragraph);
+}
+
+/** The looks (RRichTextStyle) of the character at `offset` of a paragraph. */
+export function Rrich_text_editor_get_style_at(editor: Rid, paragraph: number, offset: number): number {
+	return _lib.Rrich_text_editor_get_style_at(editor, paragraph, offset);
+}
+
+/** Selects from the anchor to the caret (equal: no selection, the caret there). */
+export function Rrich_text_editor_set_selection(editor: Rid, anchor_paragraph: number, anchor_offset: number, caret_paragraph: number, caret_offset: number): void {
+	_lib.Rrich_text_editor_set_selection(editor, anchor_paragraph, anchor_offset, caret_paragraph, caret_offset);
+}
+
+export function Rrich_text_editor_get_selection(editor: Rid): [anchor_paragraph: number, anchor_offset: number, caret_paragraph: number, caret_offset: number] {
+	const anchor_paragraph_ = new Int32Array(1);
+	const anchor_offset_ = new Int32Array(1);
+	const caret_paragraph_ = new Int32Array(1);
+	const caret_offset_ = new Int32Array(1);
+	_lib.Rrich_text_editor_get_selection(editor, anchor_paragraph_, anchor_offset_, caret_paragraph_, caret_offset_);
+	return [anchor_paragraph_[0]!, anchor_offset_[0]!, caret_paragraph_[0]!, caret_offset_[0]!];
+}
+
+export function Rrich_text_editor_select_all(editor: Rid): void {
+	_lib.Rrich_text_editor_select_all(editor);
+}
+
+/** The selected text, without its looks. Valid until the next call. */
+export function Rrich_text_editor_get_selected_text(editor: Rid): string | null {
+	return _lib.Rrich_text_editor_get_selected_text(editor);
+}
+
+/**
+ * Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+ * over the selection; with no selection, for what is typed next at the
+ * caret.
+ */
+export function Rrich_text_editor_set_style(editor: Rid, style: number, enabled: number): void {
+	_lib.Rrich_text_editor_set_style(editor, style, enabled);
+}
+
+/** Turns a look off where all the selection has it, else on (Ctrl+B...). */
+export function Rrich_text_editor_toggle_style(editor: Rid, style: number): void {
+	_lib.Rrich_text_editor_toggle_style(editor, style);
+}
+
+/**
+ * The looks the whole selection has (with no selection: those
+ * that what is typed will have), R_RICH_TEXT_LINK when some of it is a link.
+ */
+export function Rrich_text_editor_get_style(editor: Rid): number {
+	return _lib.Rrich_text_editor_get_style(editor);
+}
+
+/** Makes the paragraphs of the selection of a kind. Lines of code lose their looks. */
+export function Rrich_text_editor_set_block(editor: Rid, block: RRichTextBlock): void {
+	_lib.Rrich_text_editor_set_block(editor, block);
+}
+
+/** The kind of the paragraph of the caret. */
+export function Rrich_text_editor_get_block(editor: Rid): RRichTextBlock {
+	return _lib.Rrich_text_editor_get_block(editor) as RRichTextBlock;
+}
+
+/** Indents (`levels` > 0) or outdents the items of lists of the selection (Tab, Shift+Tab). */
+export function Rrich_text_editor_indent(editor: Rid, levels: number): void {
+	_lib.Rrich_text_editor_indent(editor, levels);
+}
+
+/**
+ * Makes the selection a link to `url` (NULL or "": no link any
+ * more). With no selection: the link the caret is in; outside of any, the
+ * address is typed as a link.
+ */
+export function Rrich_text_editor_set_link(editor: Rid, url: string | null): void {
+	_lib.Rrich_text_editor_set_link(editor, _s(url));
+}
+
+/** The address of the link at the caret (or at the start of the selection), NULL when there is none. */
+export function Rrich_text_editor_get_link(editor: Rid): string | null {
+	return _lib.Rrich_text_editor_get_link(editor);
+}
+
+/** Opens the bar where the address of the link of the selection is typed (Ctrl+K). */
+export function Rrich_text_editor_edit_link(editor: Rid): void {
+	_lib.Rrich_text_editor_edit_link(editor);
+}
+
+export function Rrich_text_editor_undo(editor: Rid): number {
+	return _lib.Rrich_text_editor_undo(editor);
+}
+
+export function Rrich_text_editor_redo(editor: Rid): number {
+	return _lib.Rrich_text_editor_redo(editor);
+}
+
+export function Rrich_text_editor_can_undo(editor: Rid): number {
+	return _lib.Rrich_text_editor_can_undo(editor);
+}
+
+export function Rrich_text_editor_can_redo(editor: Rid): number {
+	return _lib.Rrich_text_editor_can_redo(editor);
+}
+
+export function Rrich_text_editor_clear_history(editor: Rid): void {
+	_lib.Rrich_text_editor_clear_history(editor);
+}
+
+/** The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly. */
+export function Rrich_text_editor_set_read_only(editor: Rid, read_only: number): void {
+	_lib.Rrich_text_editor_set_read_only(editor, read_only);
+}
+
+export function Rrich_text_editor_is_read_only(editor: Rid): number {
+	return _lib.Rrich_text_editor_is_read_only(editor);
+}
+
+/** Text shown while the document is empty. XML: Placeholder. */
+export function Rrich_text_editor_set_placeholder(editor: Rid, text: string | null): void {
+	_lib.Rrich_text_editor_set_placeholder(editor, _s(text));
+}
+
+/** Shows or hides the toolbar (shown by default). XML: Toolbar. */
+export function Rrich_text_editor_set_toolbar(editor: Rid, visible: number): void {
+	_lib.Rrich_text_editor_set_toolbar(editor, visible);
+}
+
+export function Rrich_text_editor_get_toolbar(editor: Rid): number {
+	return _lib.Rrich_text_editor_get_toolbar(editor);
+}
+
+/** Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts. */
+export function Rrich_text_editor_set_markdown_shortcuts(editor: Rid, enabled: number): void {
+	_lib.Rrich_text_editor_set_markdown_shortcuts(editor, enabled);
+}
+
+/** Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage. */
+export function Rrich_text_editor_set_spell_check(editor: Rid, enabled: number): void {
+	_lib.Rrich_text_editor_set_spell_check(editor, enabled);
+}
+
+export function Rrich_text_editor_set_spell_language(editor: Rid, language: string | null): void {
+	_lib.Rrich_text_editor_set_spell_language(editor, _s(language));
+}
+
+/** The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize. */
+export function Rrich_text_editor_set_font(editor: Rid, font: Rid, size: number): void {
+	_lib.Rrich_text_editor_set_font(editor, font, size);
+}
+
+/** Scrolls so that the caret is seen. */
+export function Rrich_text_editor_scroll_to_caret(editor: Rid): void {
+	_lib.Rrich_text_editor_scroll_to_caret(editor);
+}
+
+export function Rrich_text_editor_set_changed_callback(editor: Rid, callback: RRichTextChangedCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rrich_text_editor_set_changed_callback(editor, _adapt_RRichTextChangedCallback(callback), user_data);
+}
+
+/** Called when the selection or the caret moved (to update a toolbar of the application). */
+export function Rrich_text_editor_set_selection_callback(editor: Rid, callback: RRichTextChangedCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rrich_text_editor_set_selection_callback(editor, _adapt_RRichTextChangedCallback(callback), user_data);
+}
+
+export function Rrich_text_editor_set_link_callback(editor: Rid, callback: RRichTextLinkCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rrich_text_editor_set_link_callback(editor, _adapt_RRichTextLinkCallback(callback), user_data);
 }
 
 /** title Text shown in the bar; NULL shows the title of the window. */
