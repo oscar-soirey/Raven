@@ -712,8 +712,10 @@ The build trees are in `build\dist\`.
 | `examples/notifications` | notifications of the system with a tag, buttons and an icon, replaced and closed; what the user did with them; a toast where the system shows none |
 | `examples/animated_images` | animated GIF and APNG files in `Image` widgets: a spinner with a transparent color, a ball with an alpha channel, a countdown that plays once and fires its action; play, pause, stop, a frame chosen with a slider, reduced motion |
 | `examples/mermaid` | a Markdown document with Mermaid diagrams (a flowchart with subgraphs and decisions, a sequence diagram with a loop, alternatives and notes, a state diagram, a pie) and a live editor whose diagram follows the text; SVG and PNG export |
+| `examples/rich_text` | a small notes application: a `RichTextEditor` with its toolbar (the looks of the selection lit), the Markdown of the note kept up to date beside it, read-only mode, the HTML copied, links followed |
 | `examples/diff_view` | two versions of a C file compared by a `DiffView`: side by side or in one column, spaces that count or not, the context, previous / next change, a note on a line |
 | `examples/date_range` | a booking form: a `DatePicker` that chooses the nights of a stay in two months side by side, presets (a weekend, a week), at least one night and at most four weeks, the nights counted; a report period with the presets of Raven |
+| `examples/tree_table` | a file explorer made of a `TreeTable`: generated folders and files with sizes, kinds, dates and icons, the share of its folder as a progress bar, sorting inside every folder, several rows selected, a network share read when it is opened |
 | `examples/pdf` | a PDF viewer: open, save, print, pages, zoom and fit around a `PdfView`, and an invoice of three pages that it writes itself with `Rpdf_document_*`. Needs PDFium (`RAVEN_PDFIUM`) to show the pages |
 | `examples/map` | a `MapView` that works offline: its tiles are drawn by the example on worker threads (a coarse world, a graticule, the z/x/y of each tile), markers for sixteen cities that fly there when clicked. `RAVEN_MAP_TILE_DIR` reads real tiles from files instead |
 | `examples/overlay` | a window that is seen through, the backdrops of the system, and the four ways to blur what is behind a panel |
@@ -1651,6 +1653,59 @@ reached by the mouse and the keyboard. Screen readers see a list of tabs, one
 per page (its `Slot.Title`, else "Page 2 of 5").
 
 
+### Rich text editor
+
+```xml
+<RichTextEditor Name="note" Placeholder="Write a note" Slot.Fill="1">
+    # Groceries
+    - **eggs**, *milk*
+</RichTextEditor>
+```
+
+```c
+Rid note = Rrich_text_editor_create();
+Rrich_text_editor_set_markdown(note, "# Groceries\n\n- **eggs**, *milk*");
+Rrich_text_editor_set_changed_callback(note, on_changed, NULL);   /* save it: */
+const char* markdown = Rrich_text_editor_get_markdown(note);       /* the same document back */
+const char* html = Rrich_text_editor_get_html(note);               /* for a mail */
+Rrich_text_editor_toggle_style(note, R_RICH_TEXT_BOLD);            /* what the toolbar and Ctrl+B do */
+Rrich_text_editor_set_block(note, R_RICH_TEXT_NUMBERED_LIST);
+Rrich_text_editor_set_link(note, "https://raven.dev");
+```
+
+![examples/rich_text: a note with titles, looks, a link, lists, a quote and code; the toolbar lit for the bold word of a list the caret is in, the Markdown beside it](docs/images/rich_text.png)
+
+A `RichTextEditor` edits styled text: notes, mails, messages, comments
+(`TextEditor` is for code, a Markdown `Label` only shows). The document is a
+list of paragraphs (text, titles of three levels, items of bulleted and
+numbered lists with lists inside them, quotes, lines of code) whose text is
+bold, italic, underlined, struck, inline code, or a link. A toolbar above
+the text gives the looks and the kinds of paragraphs, lit for the
+selection; `Rrich_text_editor_set_toolbar(note, R_FALSE)` hides it for an
+application that makes its own from `toggle_style`, `set_block`,
+`get_style`, `get_block` and the selection callback. The keys are those of
+word processors (Ctrl+B, I, U, Ctrl+K for a link, Ctrl+Shift+1 to 3 for
+titles, Ctrl+Shift+7 / 8 for lists, Tab and Shift+Tab in a list; Cmd on
+macOS), and Markdown typed is formatted as it is typed: `# ` starts a title,
+`- ` or `1. ` a list, `> ` a quote, three backquotes a block of code,
+`**bold**`, `*italic*`, `~~struck~~` and `` `code` `` take their look when
+they are closed (Ctrl+Z gives back what was typed). Enter on an empty item
+ends its list. Ctrl+click on a link calls the link callback (or opens it).
+
+The document is read and written as Markdown (CommonMark; `<u>` for
+underlined text): what the editor holds comes back unchanged, through
+Markdown and through HTML. Copying puts HTML, plain text and Markdown on the
+clipboard; pasting takes HTML (from a browser, a word processor, Google
+Docs: what the document cannot hold is dropped, and so are scripts, styles,
+attributes and links that would run code), else plain text. Undo and redo
+go by steps (the characters typed in a row are one) and give the selection
+back. Input methods compose in place; spell checking is that of `TextEditor`
+(`SpellCheck="true"`). Each paragraph is laid out once and kept until it
+changes, and only those on screen are drawn: in a note of 5 000 paragraphs a
+character typed lays out one paragraph again (well under a millisecond in
+the tests). Screen readers
+see a document whose value is its text.
+
 ### Diff view
 
 ```xml
@@ -1697,6 +1752,59 @@ in a few milliseconds. `R_DIFF_IGNORE_TRAILING_SPACE`, `R_DIFF_IGNORE_SPACE`
 and `R_DIFF_IGNORE_CASE` decide which lines are the same. The colors are the
 theme roles `R_COLOR_DIFF_ADDED`, `R_COLOR_DIFF_REMOVED` and their `_WORD`
 shades. Screen readers read each row ("added line 12: return 0;").
+
+### Tree table
+
+```xml
+<TreeTable Name="files" SelectionMode="Multiple" GuideLines="true" Slot.Fill="1">
+    <Column Header="Name" Width="300"/>
+    <Column Header="Size (KB)" Width="100" Align="Right"/>
+    <Column Header="Share of its folder" Kind="Progress" Fill="1"/>
+    <Row Cells="src|599|0.6" Icon="raven:folder" Expanded="true">
+        <Row Cells="table.c|104|0.17" Icon="raven:file"/>
+    </Row>
+    <Row Cells="Network share" Icon="raven:folder" HasChildren="true"/>
+</TreeTable>
+```
+
+```c
+int src = Rtree_table_add_node(files, 0, "src|599|0.6");        /* 0: the top level */
+int file = Rtree_table_add_node(files, src, "table.c|104|0.17");
+Rtree_table_set_node_icon(files, file, Ricon_get("file"));
+Rtree_table_set_expanded(files, src, R_TRUE);
+Rtree_table_set_expanded_callback(files, on_expanded, NULL);      /* load the children of a folder when it opens */
+Rtable_sort(files, 1, R_TRUE);                                    /* every Rtable_* function works on it */
+
+/* a tree of any size: the application gives it, row by row */
+Rtree_table_set_virtual(files, child_count, child, has_children, cell_text, NULL);
+```
+
+![A file explorer made of a TreeTable: nested folders with icons, sizes sorted, a selection and a progress column](docs/images/tree_table.png)
+
+A `TreeTable` is a `Table` whose rows nest: files and folders, an outline,
+the variables of a debugger. It is the same widget, so everything a table
+does it does too, with the `Rtable_*` functions: columns that are resized,
+check and progress columns, cells edited in place, frozen columns, one or
+several selected rows (kept as ranges of the rows shown, following their
+nodes when folders open, close or are sorted). The first column shows the
+hierarchy: the indentation, a chevron, an icon and, with `GuideLines`, a
+line down each level. Nodes are named by numbers that never change
+(`Rtree_table_add_node`, `insert_node`, `remove_node` with its subtree,
+`move_node`); `Rtree_table_get_row_node` and `get_node_row` go between the
+nodes and the rows shown. Sorting a column sorts the children of each node
+among themselves.
+
+A click on a chevron or a double click opens and closes a node. Right opens
+it or goes to its first child, Left closes it or goes to its parent, `+` and
+`-` open and close, `*` opens everything under it, and typing the first
+letters of a name goes to it. The expanded callback is called before a node
+opens: a folder marked `HasChildren` gets its children then (lazy loading).
+A virtual tree (`Rtree_table_set_virtual`) stores nothing: the application
+says how many children a node has, which one is at an index and what its
+cells read, only for the rows drawn, so a hundred thousand files open and
+scroll as fast as ten. Screen readers see a tree grid: each row with its
+level, its place among its siblings and whether it is open. The
+`tree_table` example is a small file explorer.
 
 ### Tables, dates and the small controls
 
@@ -1837,14 +1945,16 @@ for (int i = 0; i < Ricon_get_count(); i++)     /* "add", "arrow-down"... in ord
     printf("%s\n", Ricon_get_name(i));
 ```
 
-Raven ships a set of 63 icons for the usual actions: add, remove, close,
+Raven ships a set of 75 icons for the usual actions: add, remove, close,
 check, chevrons and arrows, menu, search, settings, edit, delete, copy, cut,
 paste, undo, redo, save, open, folder, file, home, user, info, warning, error,
 help, refresh, download, upload, share, link, lock, eye, star, heart,
 calendar, clock, bell, mail, play, pause, stop, filter, sort, more,
-external-link, zoom, print, sun, moon... They are the icons of
+external-link, zoom, print, sun, moon, and those of text formatting (bold,
+italic, underline, strikethrough, code, code-block, heading-1 to 3, list,
+list-ordered, quote)... They are the icons of
 [Lucide](https://lucide.dev) (ISC License), drawn with lines on a grid of
-24 x 24, and take 7 KB in the library. `Ricon_get` gives one by its name, and
+24 x 24, and take 9 KB in the library. `Ricon_get` gives one by its name, and
 XML names one with `raven:` wherever an image goes: `Image Source`,
 `MenuItem Icon`, the `Icon` of a `TreeView` item, `Slot.Icon` (the tab of a
 `TabView` with `Documents="true"`, a docked panel), a `Node Icon`, a Markdown
@@ -2680,7 +2790,7 @@ What Raven does not do yet, by area. Contributions are welcome.
 `stb_truetype` and `stb_image` (public domain / MIT, Sean Barrett), `nanosvg`
 (zlib, Mikko Mononen), a subset
 of the Roboto font (Apache 2.0, Google), a subset of Roboto Mono (SIL Open
-Font License 1.1) and 63 icons of Lucide (ISC, some MIT from Feather) are
+Font License 1.1) and 75 icons of Lucide (ISC, some MIT from Feather) are
 included under `third_party/`; see
 [THIRD_PARTY.md](THIRD_PARTY.md). The Vulkan headers (Apache 2.0 / MIT,
 Khronos) are needed to build but are not part of this repository.

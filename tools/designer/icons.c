@@ -55,7 +55,7 @@ typedef enum glyph_t {
 	G_TEXT, G_PICTURE, G_LINES, G_LIST, G_TREE, G_TIMELINE, G_BLOCKS, G_NODES, G_ITEM, G_WINDOW, G_HEADER,
 	G_MENUBAR, G_MENU, G_MENUITEM, G_DOCK, G_ISLAND, G_BLUR, G_COLOR, G_VIEWPORT, G_SPARK, G_FOLDER, G_KEY,
 	G_CODE, G_REPEAT, G_IF, G_INCLUDE, G_CHILDREN, G_PUZZLE, G_COMMENT, G_PALETTE, G_TABLE, G_FILE,
-	G_CALENDAR, G_CLOCK, G_TOAST, G_CRUMBS, G_STAR, G_PAGER, G_PLOT, G_PIE, G_CAROUSEL, G_GLOBE, G_DIFF, G_FLOW
+	G_CALENDAR, G_CLOCK, G_TOAST, G_CRUMBS, G_STAR, G_PAGER, G_PLOT, G_PIE, G_CAROUSEL, G_GLOBE, G_DIFF, G_FLOW, G_TREE_TABLE, G_RICH
 } glyph_t;
 
 /* Every picture: the tag (or "#..." for what is not a tag), its family, its glyph. The order of a family is the order of the palette. */
@@ -75,12 +75,13 @@ static const struct { const char* key; unsigned char family; unsigned char glyph
 	/* text and pictures */
 	{ "Label", FAMILY_TEXT, G_TEXT }, { "Image", FAMILY_TEXT, G_PICTURE }, { "TextEditor", FAMILY_TEXT, G_LINES },
 	{ "DiffView", FAMILY_TEXT, G_DIFF }, { "MermaidView", FAMILY_TEXT, G_FLOW },
+	{ "RichTextEditor", FAMILY_TEXT, G_RICH }, { "DiffView", FAMILY_TEXT, G_DIFF },
 	{ "Separator", FAMILY_TEXT, G_LINE }, { "Viewport", FAMILY_TEXT, G_VIEWPORT }, { "Custom", FAMILY_TEXT, G_SPARK },
 	/* lists and data */
 	{ "ListView", FAMILY_DATA, G_LIST }, { "TreeView", FAMILY_DATA, G_TREE }, { "TileView", FAMILY_DATA, G_TILES },
 	{ "Item", FAMILY_DATA, G_ITEM }, { "Timeline", FAMILY_DATA, G_TIMELINE }, { "NodeGraph", FAMILY_DATA, G_NODES },
 	{ "BlockEditor", FAMILY_DATA, G_BLOCKS }, { "FileBrowser", FAMILY_DATA, G_FOLDER },
-	{ "Table", FAMILY_DATA, G_TABLE }, { "Column", FAMILY_DATA, G_ITEM }, { "Row", FAMILY_DATA, G_ITEM },
+	{ "Table", FAMILY_DATA, G_TABLE }, { "TreeTable", FAMILY_DATA, G_TREE_TABLE }, { "Column", FAMILY_DATA, G_ITEM }, { "Row", FAMILY_DATA, G_ITEM },
 	{ "Cell", FAMILY_DATA, G_ITEM }, { "Pagination", FAMILY_DATA, G_PAGER }, { "Plot", FAMILY_DATA, G_PLOT },
 	{ "Chart", FAMILY_DATA, G_PIE }, { "Slice", FAMILY_DATA, G_ITEM }, { "Band", FAMILY_DATA, G_ITEM },
 	{ "PdfView", FAMILY_DATA, G_FILE },
@@ -332,6 +333,12 @@ static void draw_glyph(cell_t* c, glyph_t glyph) {
 			line(c, 8, 9, 24, 9, STROKE, 1); line(c, 8, 13.5f, 20, 13.5f, STROKE, 0.8f); line(c, 8, 18, 24, 18, STROKE, 0.8f);
 			line(c, 8, 22.5f, 16, 22.5f, STROKE, 0.6f);
 			break;
+		case G_RICH:
+			/* a title, a line of text, a bulleted list */
+			line(c, 7, 8.5f, 23, 8.5f, 3.4f, 1); line(c, 7, 14, 25, 14, STROKE, 0.7f);
+			disc(c, 8.5f, 19.5f, 1.7f, 0.9f); line(c, 12.5f, 19.5f, 24, 19.5f, STROKE, 0.8f);
+			disc(c, 8.5f, 24.5f, 1.7f, 0.9f); line(c, 12.5f, 24.5f, 20, 24.5f, STROKE, 0.6f);
+			break;
 		case G_LIST:
 			disc(c, 9.5f, 10, 1.8f, 1); disc(c, 9.5f, 16, 1.8f, 1); disc(c, 9.5f, 22, 1.8f, 1);
 			line(c, 14, 10, 24, 10, STROKE, 1); line(c, 14, 16, 24, 16, STROKE, 0.8f); line(c, 14, 22, 21, 22, STROKE, 0.6f);
@@ -480,6 +487,13 @@ static void draw_glyph(cell_t* c, glyph_t glyph) {
 			outline(c, 11, 4, 21, 10, 1.5f, STROKE, 1); line(c, 16, 10, 16, 14, 1.6f, 0.8f);
 			line(c, 9, 14, 23, 14, 1.6f, 0.8f); line(c, 9, 14, 9, 19, 1.6f, 0.8f); line(c, 23, 14, 23, 19, 1.6f, 0.8f);
 			outline(c, 4, 19, 14, 26, 1.5f, STROKE, 1); box(c, 18, 19, 28, 26, 1.5f, 0.7f);
+			break;
+		case G_TREE_TABLE:
+			/* a table whose second and third rows are indented under the first */
+			outline(c, 6, 8, 26, 24, 2.5f, STROKE, 1); box(c, 6, 8, 26, 12, 2.5f, 1); line(c, 20, 12, 20, 24, 1.6f, 0.6f);
+			box(c, 8.5f, 14, 12, 16.5f, 0.8f, 1); line(c, 13.5f, 15.25f, 18, 15.25f, 1.6f, 0.8f);
+			line(c, 10.25f, 16.5f, 10.25f, 21, 1.2f, 0.5f); line(c, 13, 18.5f, 18, 18.5f, 1.6f, 0.7f); line(c, 13, 21.5f, 18, 21.5f, 1.6f, 0.7f);
+			line(c, 22, 15.25f, 24, 15.25f, 1.6f, 0.6f); line(c, 22, 18.5f, 24, 18.5f, 1.6f, 0.6f); line(c, 22, 21.5f, 24, 21.5f, 1.6f, 0.6f);
 			break;
 		case G_DIFF:
 			/* two texts side by side: a line taken out of the left one, a line put into the right one */
