@@ -2065,6 +2065,81 @@
 			]
 		},
 		{
+			"name": "RichTextEditor",
+			"description": "Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, underlined, struck, links; read and written as Markdown, written as HTML.",
+			"children": "none",
+			"attributes": [
+				{
+					"name": "Text",
+					"kind": "text",
+					"description": "The document, in Markdown (or the text inside the element)."
+				},
+				{
+					"name": "Markdown",
+					"kind": "text",
+					"description": "The document, in Markdown."
+				},
+				{
+					"name": "Html",
+					"kind": "text",
+					"description": "The document, in HTML (what it can hold of it)."
+				},
+				{
+					"name": "PlainText",
+					"kind": "text",
+					"description": "The document, as plain text: a paragraph per line."
+				},
+				{
+					"name": "Placeholder",
+					"kind": "text",
+					"description": "Shown, dimmed, while the document is empty."
+				},
+				{
+					"name": "ReadOnly",
+					"kind": "bool",
+					"description": "Can be scrolled, selected and copied, not changed; links follow on a click."
+				},
+				{
+					"name": "Toolbar",
+					"kind": "bool",
+					"description": "The toolbar of the looks and the kinds of paragraphs (on by default)."
+				},
+				{
+					"name": "MarkdownShortcuts",
+					"kind": "bool",
+					"description": "What is typed as Markdown (\"# \", \"- \", **bold**...) is formatted as it is typed (on by default)."
+				},
+				{
+					"name": "SpellCheck",
+					"kind": "bool",
+					"description": "Underlines the misspelled words, with corrections on a right click (off by default)."
+				},
+				{
+					"name": "SpellLanguage",
+					"kind": "text",
+					"description": "Language of the spell checking (\"en_US\", \"fr\"...); none: the language of the application."
+				},
+				{
+					"name": "TextSize",
+					"kind": "number",
+					"description": "Size of the text; 0 uses the theme."
+				},
+				{
+					"name": "Font",
+					"kind": "file",
+					"description": "Font file of the text (titles are made from it; code is monospace)."
+				},
+				{
+					"name": "OnChanged",
+					"kind": "action",
+					"description": "Action fired at each change."
+				}
+			],
+			"accepted": [
+				"FontSize"
+			]
+		},
+		{
 			"name": "DiffView",
 			"description": "The differences between two texts or files, or a patch: one column or side by side, unchanged lines folded, the words that changed marked.",
 			"children": "none",
@@ -2669,6 +2744,84 @@
 					"name": "SortColumn",
 					"kind": "number",
 					"description": "The column the rows are sorted by, from 0; -1 for none."
+				},
+				{
+					"name": "SortDescending",
+					"kind": "bool",
+					"description": "Sorted from the largest to the smallest."
+				},
+				{
+					"name": "ShowHeader",
+					"kind": "bool",
+					"description": "Shows the row of the headers."
+				},
+				{
+					"name": "GridLines",
+					"kind": "bool",
+					"description": "Lines between the rows and the columns."
+				},
+				{
+					"name": "Striped",
+					"kind": "bool",
+					"description": "Every other row a little darker."
+				},
+				{
+					"name": "OnActivated",
+					"kind": "action",
+					"description": "Action fired by a double click or Enter."
+				}
+			],
+			"accepted": []
+		},
+		{
+			"name": "TreeTable",
+			"description": "A table whose rows nest (files and folders, an outline): Column elements, and Row (or Item) elements that hold rows, with Cells, Icon=\"raven:folder\", Expanded and HasChildren; sorting keeps the hierarchy.",
+			"children": "none",
+			"attributes": [
+				{
+					"name": "Columns",
+					"kind": "list",
+					"description": "The headers of the columns, separated by '|' (or Column elements: Header, Width, Fill, Sortable, Align, Editable, Kind=\"Text|Check|Progress\"). The first column shows the hierarchy."
+				},
+				{
+					"name": "GuideLines",
+					"kind": "bool",
+					"description": "Vertical lines that join the children of a node."
+				},
+				{
+					"name": "TypeSearch",
+					"kind": "bool",
+					"description": "Typing the first letters of a name goes to it (default true)."
+				},
+				{
+					"name": "FrozenColumns",
+					"kind": "number",
+					"description": "The first columns that stay in place when the table scrolls sideways."
+				},
+				{
+					"name": "MultiSelect",
+					"kind": "bool",
+					"description": "Ctrl/Cmd-click toggles rows; Shift selects an anchored range of the rows shown."
+				},
+				{
+					"name": "SelectionMode",
+					"kind": "choice",
+					"choices": [
+						"Single",
+						"Multiple",
+						"None"
+					],
+					"description": "One row at a time (default), any number of rows, or none."
+				},
+				{
+					"name": "Selected",
+					"kind": "number",
+					"description": "Which row shown is selected, from 0; -1 for none."
+				},
+				{
+					"name": "SortColumn",
+					"kind": "number",
+					"description": "The column the children of every node are sorted by, from 0; -1 for none."
 				},
 				{
 					"name": "SortDescending",
@@ -3511,6 +3664,10 @@
 		"PageView": "Carousel",
 		"Slideshow": "Carousel",
 		"DiffViewer": "DiffView",
-		"Mermaid": "MermaidView"
+		"Mermaid": "MermaidView",
+		"TreeGrid": "TreeTable",
+		"TreeListView": "TreeTable",
+		"RichText": "RichTextEditor",
+		"RichTextBox": "RichTextEditor"
 	}
 }
