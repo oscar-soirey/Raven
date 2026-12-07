@@ -74,6 +74,7 @@ extern const rvn_widget_class_t rvn_class_diff_view;
 extern const rvn_widget_class_t rvn_class_mermaid_view;
 extern const rvn_widget_class_t rvn_class_tree_table;
 extern const rvn_widget_class_t rvn_class_rich_text_editor;
+extern const rvn_widget_class_t rvn_class_video_view;
 
 /** Internal class types, outside of the public enum. */
 #define RVN_WIDGET_INTERNAL_COMBO_LIST ((RWidgetType)((int)R_WIDGET_LAST_ + 1))
