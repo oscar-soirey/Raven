@@ -770,7 +770,7 @@ void rvn_text_draw(rvn_drawlist_t* list, rvn_font_t* font, float size_px, float 
 	if (!font || !text || (color >> 24) == 0) return;
 	size_px *= rvn_a11y_text_scale();
 	length = rvn_text_length(text, length);
-	if (length == 0 || size_px < 1.0f) return;
+	if (length == 0 || !(size_px >= 1.0f)) return;   /* (and not a number) */
 	/* right to left: drawn in visual order, Arabic joined (render/bidi.c) */
 	if (rvn_bidi_needed(text, length)) {
 		int visual_length;
@@ -786,8 +786,8 @@ void rvn_text_draw(rvn_drawlist_t* list, rvn_font_t* font, float size_px, float 
 		return;
 	}
 
-	size_q = (uint32_t)(size_px * 4.0f + 0.5f);
-	if (size_q > 0xFFFFu) size_q = 0xFFFFu;
+	/* (clamped before the conversion: an infinite or huge size has no value as an unsigned int) */
+	size_q = size_px * 4.0f + 0.5f < 65535.0f ? (uint32_t)(size_px * 4.0f + 0.5f) : 0xFFFFu;
 	if (size_q < 4) size_q = 4;
 
 	end = text + length;
