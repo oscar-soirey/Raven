@@ -29,6 +29,7 @@
 #   date_range       a booking form: a range of nights in a two-month calendar, presets, the nights counted
 #   tree_table       a file explorer: a TreeTable of folders and files, icons, sizes, sorting, a share loaded when opened
 #   rich_text        a notes application: a RichTextEditor with its toolbar, and the live Markdown beside it
+#   media_player     a video with its controls, a playlist, and the sounds of an interface (media/)
 #   lottie           Lottie animations in LottieView widgets: a spinner, a check mark, a ball, a blob, a matte, a repeater
 #   browser          web pages in the interface, with the optional library raven_web
 #   music            a music player (no sound): an interface in several XML files,
@@ -101,6 +102,7 @@ raven_add_example(mermaid mermaid/main.c mermaid/mermaid.xml mermaid/document.md
 raven_add_example(date_range date_range/main.c date_range/date_range.xml)
 raven_add_example(tree_table tree_table/main.c tree_table/tree_table.xml)
 raven_add_example(rich_text rich_text/main.c rich_text/rich_text.xml)
+raven_add_example(media_player media_player/main.c media_player/media_player.xml)
 raven_add_example(lottie lottie/main.c lottie/lottie.xml)
 raven_add_example(music music/main.c music/library.c music/tags.c music/music.h
 	music/ui/main.xml music/ui/widgets.xml music/ui/header.xml music/ui/sidebar.xml music/ui/home.xml
