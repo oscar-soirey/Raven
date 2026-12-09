@@ -27,8 +27,10 @@
 #include <crtdbg.h>
 #endif
 
-/* each wait (the first view starts the runtime of WebView2: seconds on a cold machine) */
+/* each wait */
 #define TIMEOUT 20.0
+/* the first page: it starts the runtime of WebView2, which took 30 s on a cold CI runner */
+#define TIMEOUT_FIRST 90.0
 /* once a wait has timed out, the next ones give up sooner, so that a broken run ends well before ctest's limit */
 #define TIMEOUT_AFTER_FAILURE 3.0
 
@@ -36,8 +38,15 @@ static Rid g_window;
 static int g_timed_out;
 static double g_start;
 
+static int g_first_wait = 1;
+
 static double wait_limit(void) {
-	return g_timed_out ? TIMEOUT_AFTER_FAILURE : TIMEOUT;
+	if (g_timed_out) return TIMEOUT_AFTER_FAILURE;
+	if (g_first_wait) {
+		g_first_wait = 0;
+		return TIMEOUT_FIRST;
+	}
+	return TIMEOUT;
 }
 
 typedef struct events_t {
