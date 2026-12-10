@@ -177,6 +177,12 @@ signed with a debug key made on the first build) and starts it on the device
 the emulator of an x86_64 computer instead. `./smoke.sh` (what CI runs on an
 emulator) installs and launches the APK, then checks that the app keeps
 running and that the screen is not blank, and prints the app's log when not.
+Just after a cold boot the system may take the screen from the app (a
+launcher "not responding" dialog, the activity stopped as it starts): the
+script waits for the system to settle, and when the app is not in front after
+the launch, prints why (the focused window, the system's events about the app)
+and launches it once more. A crash, or a second launch that fails too, fails
+the test.
 
 The script builds Raven as `libraven.so` and its AAR with CMake
 (`RAVEN_BUILD_SHARED=ON`, target `raven_aar`), then makes the APK from it: the
