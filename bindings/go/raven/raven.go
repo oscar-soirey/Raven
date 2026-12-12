@@ -725,6 +725,7 @@ const (
 	R_WIDGET_TREE_TABLE       RWidgetType = 0x023A
 	R_WIDGET_RICH_TEXT_EDITOR RWidgetType = 0x023B
 	R_WIDGET_VIDEO_VIEW       RWidgetType = 0x023C
+	R_WIDGET_LOTTIE_VIEW      RWidgetType = 0x023D
 )
 
 type RHAlign int32
@@ -1016,6 +1017,14 @@ const (
 	R_MEDIA_EVENT_TIME   RMediaEvent = 0x0CDA
 	R_MEDIA_EVENT_ENDED  RMediaEvent = 0x0CDB
 	R_MEDIA_EVENT_ERROR  RMediaEvent = 0x0CDC
+)
+
+// RLottieEvent: What happened to the playback of a LottieView (RLottieCallback).
+type RLottieEvent int32
+
+const (
+	R_LOTTIE_COMPLETE RLottieEvent = 0x0E80
+	R_LOTTIE_LOOP     RLottieEvent = 0x0E81
 )
 
 // RTableSelectionMode: How the rows of a Table are selected (Rtable_set_selection_mode).
@@ -3927,6 +3936,175 @@ func ImageSetLoopCount(image ID, count int) {
 // ImageGetLoopCount: Returns: The plays of the animation (0: forever), the file's unless it was set.
 func ImageGetLoopCount(image ID) int {
 	return int(C.Rimage_get_loop_count(C.Rid(image)))
+}
+
+// LottieViewCreate: A LottieView with no animation; it plays the one it is given (Rlottie_view_load_file).
+func LottieViewCreate() ID {
+	return ID(C.Rlottie_view_create())
+}
+
+// LottieViewLoadFile: Loads a Lottie file (.json) and plays it from its start unless autoplay is off. XML:
+// Source (relative to the XML file). Returns: R_FALSE when it cannot be read or is not a Lottie animation
+// (Rlottie_view_get_error); the view is then empty.
+func LottieViewLoadFile(view ID, path string) int {
+	path_ := C.CString(path)
+	defer C.free(unsafe.Pointer(path_))
+	return int(C.Rlottie_view_load_file(C.Rid(view), path_))
+}
+
+// LottieViewLoadData: Loads a Lottie animation held in memory (the JSON text, `size` bytes). Returns: R_FALSE
+// as Rlottie_view_load_file.
+func LottieViewLoadData(view ID, data []byte) int {
+	var data_ unsafe.Pointer
+	if len(data) > 0 {
+		data_ = unsafe.Pointer(&data[0])
+	}
+	return int(C.Rlottie_view_load_data(C.Rid(view), data_, C.size_t(len(data))))
+}
+
+// LottieViewIsLoaded: R_TRUE when the view holds an animation.
+func LottieViewIsLoaded(view ID) int {
+	return int(C.Rlottie_view_is_loaded(C.Rid(view)))
+}
+
+// LottieViewGetError: Returns: Why the last load failed (with the byte of the JSON where it went wrong), or
+// "".
+func LottieViewGetError(view ID) string {
+	return C.GoString(C.Rlottie_view_get_error(C.Rid(view)))
+}
+
+// LottieViewGetName: Returns: The name the file gives the animation ("nm"), or "".
+func LottieViewGetName(view ID) string {
+	return C.GoString(C.Rlottie_view_get_name(C.Rid(view)))
+}
+
+// LottieViewPlay: Plays from the frame it is on (from the start of its segment again when it had completed).
+func LottieViewPlay(view ID) {
+	C.Rlottie_view_play(C.Rid(view))
+}
+
+// LottieViewPause: Stops on the frame it is on.
+func LottieViewPause(view ID) {
+	C.Rlottie_view_pause(C.Rid(view))
+}
+
+// LottieViewStop: Stops and goes back to the start of its segment (its end, played backwards).
+func LottieViewStop(view ID) {
+	C.Rlottie_view_stop(C.Rid(view))
+}
+
+func LottieViewIsPlaying(view ID) int {
+	return int(C.Rlottie_view_is_playing(C.Rid(view)))
+}
+
+// LottieViewSetAutoplay: R_FALSE: an animation loaded waits for Rlottie_view_play (default R_TRUE). XML:
+// AutoPlay.
+func LottieViewSetAutoplay(view ID, autoplay int) {
+	C.Rlottie_view_set_autoplay(C.Rid(view), C.int(autoplay))
+}
+
+// LottieViewSetFrame: Shows a frame (from 0 to Rlottie_view_get_frame_count; fractions allowed), playing on
+// from it if it plays. XML: Frame.
+func LottieViewSetFrame(view ID, frame float64) {
+	C.Rlottie_view_set_frame(C.Rid(view), C.double(frame))
+}
+
+func LottieViewGetFrame(view ID) float64 {
+	return float64(C.Rlottie_view_get_frame(C.Rid(view)))
+}
+
+// LottieViewSetProgress: Shows the frame at `progress` (0..1) of its segment. XML: Progress.
+func LottieViewSetProgress(view ID, progress float64) {
+	C.Rlottie_view_set_progress(C.Rid(view), C.double(progress))
+}
+
+func LottieViewGetProgress(view ID) float64 {
+	return float64(C.Rlottie_view_get_progress(C.Rid(view)))
+}
+
+// LottieViewSetLoop: R_TRUE (the default): it starts its segment again when it reaches its end; R_FALSE: it
+// stops there. XML: Loop.
+func LottieViewSetLoop(view ID, loop int) {
+	C.Rlottie_view_set_loop(C.Rid(view), C.int(loop))
+}
+
+func LottieViewGetLoop(view ID) int {
+	return int(C.Rlottie_view_get_loop(C.Rid(view)))
+}
+
+// LottieViewSetSpeed: Speed of the playback (1: as the file says, 2: twice as fast, negative: backwards).
+// XML: Speed.
+func LottieViewSetSpeed(view ID, speed float32) {
+	C.Rlottie_view_set_speed(C.Rid(view), C.float(speed))
+}
+
+func LottieViewGetSpeed(view ID) float32 {
+	return float32(C.Rlottie_view_get_speed(C.Rid(view)))
+}
+
+// LottieViewSetSegment: Plays only the frames from `from_frame` to `to_frame` (an intro, then a loop of its
+// middle). `to_frame` <= `from_frame` plays the whole animation again. XML: Segment="from, to".
+func LottieViewSetSegment(view ID, from_frame float64, to_frame float64) {
+	C.Rlottie_view_set_segment(C.Rid(view), C.double(from_frame), C.double(to_frame))
+}
+
+func LottieViewGetSegment(view ID) (from_frame float64, to_frame float64) {
+	var from_frame_ C.double
+	var to_frame_ C.double
+	C.Rlottie_view_get_segment(C.Rid(view), &from_frame_, &to_frame_)
+	from_frame = float64(from_frame_)
+	to_frame = float64(to_frame_)
+	return
+}
+
+// LottieViewGetFrameCount: Returns: The frames of the animation (its end frame); 0 without an animation.
+func LottieViewGetFrameCount(view ID) float64 {
+	return float64(C.Rlottie_view_get_frame_count(C.Rid(view)))
+}
+
+// LottieViewGetFrameRate: Returns: The frames per second of the animation.
+func LottieViewGetFrameRate(view ID) float32 {
+	return float32(C.Rlottie_view_get_frame_rate(C.Rid(view)))
+}
+
+// LottieViewGetDuration: Returns: The seconds one play of the whole animation lasts at speed 1.
+func LottieViewGetDuration(view ID) float64 {
+	return float64(C.Rlottie_view_get_duration(C.Rid(view)))
+}
+
+// LottieViewGetSize: The size of the animation, in its units (the size the view asks for unless it is given
+// one).
+func LottieViewGetSize(view ID) (width float32, height float32) {
+	var width_ C.float
+	var height_ C.float
+	C.Rlottie_view_get_size(C.Rid(view), &width_, &height_)
+	width = float32(width_)
+	height = float32(height_)
+	return
+}
+
+// LottieViewSetStretch: How the animation fits the view (default R_STRETCH_FIT), as an Image. XML: Stretch.
+func LottieViewSetStretch(view ID, stretch RStretch) {
+	C.Rlottie_view_set_stretch(C.Rid(view), C.RStretch(stretch))
+}
+
+// LottieGetInfo: Reads what a Lottie animation held in memory is: its size, its frames per second and its
+// frames. Each pointer may be NULL. Thread-safe. Returns: R_FALSE when the data is not a Lottie animation.
+func LottieGetInfo(data []byte) (result int, width float32, height float32, frame_rate float32, frame_count float64) {
+	var data_ unsafe.Pointer
+	if len(data) > 0 {
+		data_ = unsafe.Pointer(&data[0])
+	}
+	var width_ C.float
+	var height_ C.float
+	var frame_rate_ C.float
+	var frame_count_ C.double
+	result = int(C.Rlottie_get_info(data_, C.size_t(len(data)), &width_, &height_, &frame_rate_, &frame_count_))
+	width = float32(width_)
+	height = float32(height_)
+	frame_rate = float32(frame_rate_)
+	frame_count = float64(frame_count_)
+	return
 }
 
 func TextInputSetText(text_input ID, text string) {
@@ -10645,11 +10823,11 @@ func TestGetScriptError() string {
 // Rwidget_set_drop_callback, Rtab_view_set_changed_callback, Rtab_view_set_close_callback
 // Rexpander_set_changed_callback, Rlabel_set_link_callback, Rbutton_set_clicked_callback
 // Rcheckbox_set_changed_callback, Rslider_set_changed_callback, Rimage_set_finished_callback
-// Rtext_input_set_changed_callback, Rtext_input_set_committed_callback, Rspin_box_set_changed_callback
-// Rcombo_box_set_changed_callback, Rcombo_box_set_text_changed_callback, Rlist_view_set_virtual_items
-// Rlist_view_set_item_color_callback, Rlist_view_set_selection_changed_callback
-// Rlist_view_set_activated_callback, Rtree_item_set_user_handle, Rtree_item_get_user_handle
-// Rtree_view_set_selection_changed_callback, Rtree_view_set_activated_callback
+// Rlottie_view_set_callback, Rlottie_view_render, Rlottie_render, Rtext_input_set_changed_callback
+// Rtext_input_set_committed_callback, Rspin_box_set_changed_callback, Rcombo_box_set_changed_callback
+// Rcombo_box_set_text_changed_callback, Rlist_view_set_virtual_items, Rlist_view_set_item_color_callback
+// Rlist_view_set_selection_changed_callback, Rlist_view_set_activated_callback, Rtree_item_set_user_handle
+// Rtree_item_get_user_handle, Rtree_view_set_selection_changed_callback, Rtree_view_set_activated_callback
 // Rtree_view_set_context_callback, Rmenu_item_set_clicked_callback, Rtile_view_set_items
 // Rtile_view_set_sections, Rtile_view_set_section_toggled_callback, Rtile_view_set_drag_data_callback
 // Rtile_view_set_drag_out_callback, Rtile_view_set_selection_changed_callback

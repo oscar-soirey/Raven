@@ -502,6 +502,7 @@ typedef enum RWidgetType {
 	R_WIDGET_TREE_TABLE = 570,
 	R_WIDGET_RICH_TEXT_EDITOR = 571,
 	R_WIDGET_VIDEO_VIEW = 572,
+	R_WIDGET_LOTTIE_VIEW = 573,
 } RWidgetType;
 typedef enum RHAlign {
 	R_HALIGN_FILL = 576,
@@ -685,6 +686,10 @@ typedef enum RMediaEvent {
 	R_MEDIA_EVENT_ENDED = 3291,
 	R_MEDIA_EVENT_ERROR = 3292,
 } RMediaEvent;
+typedef enum RLottieEvent {
+	R_LOTTIE_COMPLETE = 3712,
+	R_LOTTIE_LOOP = 3713,
+} RLottieEvent;
 typedef enum RTableSelectionMode {
 	R_TABLE_SELECTION_SINGLE = 3008,
 	R_TABLE_SELECTION_MULTIPLE = 3009,
@@ -1083,6 +1088,7 @@ typedef void (*RButtonClickedCallback)(Rid button, void* user_data);
 typedef void (*RCheckboxChangedCallback)(Rid checkbox, int checked, void* user_data);
 typedef void (*RSliderChangedCallback)(Rid slider, float value, void* user_data);
 typedef void (*RImageFinishedCallback)(Rid image, void* user_data);
+typedef void (*RLottieCallback)(Rid view, RLottieEvent event, void* user_data);
 typedef void (*RTextChangedCallback)(Rid text_input, const char* text, void* user_data);
 typedef void (*RSpinBoxChangedCallback)(Rid spin_box, double value, void* user_data);
 typedef void (*RComboBoxChangedCallback)(Rid combo_box, int index, void* user_data);
@@ -2010,6 +2016,36 @@ int Rimage_get_frame(Rid image);
 void Rimage_set_loop_count(Rid image, int count);
 int Rimage_get_loop_count(Rid image);
 void Rimage_set_finished_callback(Rid image, RImageFinishedCallback callback, void* user_data);
+Rid Rlottie_view_create(void);
+int Rlottie_view_load_file(Rid view, const char* path);
+int Rlottie_view_load_data(Rid view, const void* data, size_t size);
+int Rlottie_view_is_loaded(Rid view);
+const char* Rlottie_view_get_error(Rid view);
+const char* Rlottie_view_get_name(Rid view);
+void Rlottie_view_play(Rid view);
+void Rlottie_view_pause(Rid view);
+void Rlottie_view_stop(Rid view);
+int Rlottie_view_is_playing(Rid view);
+void Rlottie_view_set_autoplay(Rid view, int autoplay);
+void Rlottie_view_set_frame(Rid view, double frame);
+double Rlottie_view_get_frame(Rid view);
+void Rlottie_view_set_progress(Rid view, double progress);
+double Rlottie_view_get_progress(Rid view);
+void Rlottie_view_set_loop(Rid view, int loop);
+int Rlottie_view_get_loop(Rid view);
+void Rlottie_view_set_speed(Rid view, float speed);
+float Rlottie_view_get_speed(Rid view);
+void Rlottie_view_set_segment(Rid view, double from_frame, double to_frame);
+void Rlottie_view_get_segment(Rid view, double* from_frame, double* to_frame);
+double Rlottie_view_get_frame_count(Rid view);
+float Rlottie_view_get_frame_rate(Rid view);
+double Rlottie_view_get_duration(Rid view);
+void Rlottie_view_get_size(Rid view, float* width, float* height);
+void Rlottie_view_set_stretch(Rid view, RStretch stretch);
+void Rlottie_view_set_callback(Rid view, RLottieCallback callback, void* user_data);
+uint8_t* Rlottie_view_render(Rid view, double frame, int width, int height);
+uint8_t* Rlottie_render(const void* data, size_t size, double frame, int width, int height);
+int Rlottie_get_info(const void* data, size_t size, float* width, float* height, float* frame_rate, double* frame_count);
 void Rtext_input_set_text(Rid text_input, const char* text);
 const char* Rtext_input_get_text(Rid text_input);
 void Rtext_input_set_placeholder(Rid text_input, const char* text);

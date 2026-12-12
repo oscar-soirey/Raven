@@ -1,0 +1,73 @@
+<!-- Lottie animations in LottieView widgets. main.c drives the buttons, the scrub slider, the speed and the loop switch. -->
+<Window Title="Raven Lottie" Width="900" Height="640">
+	<VBox Spacing="16" Slot.Padding="24">
+		<HBox Spacing="12">
+			<VBox Spacing="2" Slot.Fill="1">
+				<Label Text="Lottie animations" TextSize="26"/>
+				<Label Text="Bodymovin JSON drawn by Raven at the size it is shown, on the clock of the animations" Opacity="0.6"/>
+			</VBox>
+			<Checkbox Name="reduce" Text="Reduce motion" Style="Switch" OnChanged="lottie.reduce" Slot.VAlign="Center"/>
+		</HBox>
+
+		<UniformGrid Columns="3" Spacing="16" Slot.Fill="1">
+			<!-- 1. an arc that grows and shrinks while it turns: trim paths on an ellipse -->
+			<Border CornerRadius="14" Padding="14">
+				<VBox Spacing="4">
+					<LottieView Name="spinner" Source="spinner.json" AutoPlay="true" Loop="true" Stretch="Fit" Slot.Fill="1"/>
+					<Label Text="Loading spinner" TextSize="15" Slot.HAlign="Center"/>
+					<Label Name="spinner.info" Text="trim paths" Opacity="0.6" Slot.HAlign="Center"/>
+				</VBox>
+			</Border>
+			<!-- 2. a disc that pops in with an overshoot, a ring going out, a check mark drawing itself -->
+			<Border CornerRadius="14" Padding="14">
+				<VBox Spacing="4">
+					<LottieView Name="success" Source="success.json" Loop="true" Slot.Fill="1"/>
+					<Label Text="Success" TextSize="15" Slot.HAlign="Center"/>
+					<Label Name="success.info" Text="eased scale, trimmed stroke" Opacity="0.6" Slot.HAlign="Center"/>
+				</VBox>
+			</Border>
+			<!-- 3. a ball with gravity: eased position, squash and stretch, a shadow -->
+			<Border CornerRadius="14" Padding="14">
+				<VBox Spacing="4">
+					<LottieView Name="bounce" Source="bounce.json" Slot.Fill="1"/>
+					<Label Text="Bounce" TextSize="15" Slot.HAlign="Center"/>
+					<Label Name="bounce.info" Text="easing, radial gradient" Opacity="0.6" Slot.HAlign="Center"/>
+				</VBox>
+			</Border>
+			<!-- 4. a path whose vertices move from one shape to the next, in a linear gradient -->
+			<Border CornerRadius="14" Padding="14">
+				<VBox Spacing="4">
+					<LottieView Name="blob" Source="blob.json" Slot.Fill="1"/>
+					<Label Text="Gradient blob" TextSize="15" Slot.HAlign="Center"/>
+					<Label Name="blob.info" Text="morphing path" Opacity="0.6" Slot.HAlign="Center"/>
+				</VBox>
+			</Border>
+			<!-- 5. two waves seen through a disc: an alpha track matte -->
+			<Border CornerRadius="14" Padding="14">
+				<VBox Spacing="4">
+					<LottieView Name="liquid" Source="liquid.json" Slot.Fill="1"/>
+					<Label Text="Liquid" TextSize="15" Slot.HAlign="Center"/>
+					<Label Name="liquid.info" Text="track matte" Opacity="0.6" Slot.HAlign="Center"/>
+				</VBox>
+			</Border>
+			<!-- 6. rays drawn by a repeater around a star -->
+			<Border CornerRadius="14" Padding="14">
+				<VBox Spacing="4">
+					<LottieView Name="sun" Source="sun.json" Slot.Fill="1"/>
+					<Label Text="Sun" TextSize="15" Slot.HAlign="Center"/>
+					<Label Name="sun.info" Text="repeater, polystar" Opacity="0.6" Slot.HAlign="Center"/>
+				</VBox>
+			</Border>
+		</UniformGrid>
+
+		<HBox Spacing="10">
+			<Button Name="play" Text="Pause" Style="Primary" Width="84" OnClicked="lottie.play"/>
+			<Button Text="Stop" OnClicked="lottie.stop"/>
+			<ComboBox Name="target" Items="Spinner|Success|Bounce|Gradient blob|Liquid|Sun" Selected="1" Width="140" Slot.VAlign="Center"/>
+			<Slider Name="scrub" Min="0" Max="1" Slot.Fill="1" Slot.VAlign="Center"/>
+			<Label Name="frame" Text="frame 0 / 0" Width="110" Opacity="0.7" Slot.VAlign="Center"/>
+			<ComboBox Name="speed" Items="0.25x|0.5x|1x|2x|-1x" Selected="2" Width="80" Slot.VAlign="Center"/>
+			<Checkbox Name="loop" Text="Loop" Style="Switch" Checked="true" OnChanged="lottie.loop" Slot.VAlign="Center"/>
+		</HBox>
+	</VBox>
+</Window>

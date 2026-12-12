@@ -635,6 +635,36 @@ const _symbols = {
 	Rimage_set_loop_count: { args: ["u32", "i32"], returns: "void" },
 	Rimage_get_loop_count: { args: ["u32"], returns: "i32" },
 	Rimage_set_finished_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rlottie_view_create: { args: [], returns: "u32" },
+	Rlottie_view_load_file: { args: ["u32", "ptr"], returns: "i32" },
+	Rlottie_view_load_data: { args: ["u32", "ptr", "usize"], returns: "i32" },
+	Rlottie_view_is_loaded: { args: ["u32"], returns: "i32" },
+	Rlottie_view_get_error: { args: ["u32"], returns: "cstring" },
+	Rlottie_view_get_name: { args: ["u32"], returns: "cstring" },
+	Rlottie_view_play: { args: ["u32"], returns: "void" },
+	Rlottie_view_pause: { args: ["u32"], returns: "void" },
+	Rlottie_view_stop: { args: ["u32"], returns: "void" },
+	Rlottie_view_is_playing: { args: ["u32"], returns: "i32" },
+	Rlottie_view_set_autoplay: { args: ["u32", "i32"], returns: "void" },
+	Rlottie_view_set_frame: { args: ["u32", "f64"], returns: "void" },
+	Rlottie_view_get_frame: { args: ["u32"], returns: "f64" },
+	Rlottie_view_set_progress: { args: ["u32", "f64"], returns: "void" },
+	Rlottie_view_get_progress: { args: ["u32"], returns: "f64" },
+	Rlottie_view_set_loop: { args: ["u32", "i32"], returns: "void" },
+	Rlottie_view_get_loop: { args: ["u32"], returns: "i32" },
+	Rlottie_view_set_speed: { args: ["u32", "f32"], returns: "void" },
+	Rlottie_view_get_speed: { args: ["u32"], returns: "f32" },
+	Rlottie_view_set_segment: { args: ["u32", "f64", "f64"], returns: "void" },
+	Rlottie_view_get_segment: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rlottie_view_get_frame_count: { args: ["u32"], returns: "f64" },
+	Rlottie_view_get_frame_rate: { args: ["u32"], returns: "f32" },
+	Rlottie_view_get_duration: { args: ["u32"], returns: "f64" },
+	Rlottie_view_get_size: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rlottie_view_set_stretch: { args: ["u32", "i32"], returns: "void" },
+	Rlottie_view_set_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rlottie_view_render: { args: ["u32", "f64", "i32", "i32"], returns: "ptr" },
+	Rlottie_render: { args: ["ptr", "usize", "f64", "i32", "i32"], returns: "ptr" },
+	Rlottie_get_info: { args: ["ptr", "usize", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
 	Rtext_input_set_text: { args: ["u32", "ptr"], returns: "void" },
 	Rtext_input_get_text: { args: ["u32"], returns: "cstring" },
 	Rtext_input_set_placeholder: { args: ["u32", "ptr"], returns: "void" },
@@ -3140,6 +3170,8 @@ export enum RWidgetType {
 	R_WIDGET_RICH_TEXT_EDITOR = 0x023B,
 	/** The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND). */
 	R_WIDGET_VIDEO_VIEW = 0x023C,
+	/** A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h). */
+	R_WIDGET_LOTTIE_VIEW = 0x023D,
 }
 
 export const R_WIDGET_VBOX = RWidgetType.R_WIDGET_VBOX;
@@ -3203,6 +3235,7 @@ export const R_WIDGET_MERMAID_VIEW = RWidgetType.R_WIDGET_MERMAID_VIEW;
 export const R_WIDGET_TREE_TABLE = RWidgetType.R_WIDGET_TREE_TABLE;
 export const R_WIDGET_RICH_TEXT_EDITOR = RWidgetType.R_WIDGET_RICH_TEXT_EDITOR;
 export const R_WIDGET_VIDEO_VIEW = RWidgetType.R_WIDGET_VIDEO_VIEW;
+export const R_WIDGET_LOTTIE_VIEW = RWidgetType.R_WIDGET_LOTTIE_VIEW;
 
 export enum RHAlign {
 	R_HALIGN_FILL = 0x0240,
@@ -3683,6 +3716,17 @@ export const R_MEDIA_EVENT_LOADED = RMediaEvent.R_MEDIA_EVENT_LOADED;
 export const R_MEDIA_EVENT_TIME = RMediaEvent.R_MEDIA_EVENT_TIME;
 export const R_MEDIA_EVENT_ENDED = RMediaEvent.R_MEDIA_EVENT_ENDED;
 export const R_MEDIA_EVENT_ERROR = RMediaEvent.R_MEDIA_EVENT_ERROR;
+
+/** What happened to the playback of a LottieView (RLottieCallback). */
+export enum RLottieEvent {
+	/** It played to the end of its segment (to its start, played backwards) and stopped there. */
+	R_LOTTIE_COMPLETE = 0x0E80,
+	/** It reached the end of its segment and starts it again (Loop). */
+	R_LOTTIE_LOOP = 0x0E81,
+}
+
+export const R_LOTTIE_COMPLETE = RLottieEvent.R_LOTTIE_COMPLETE;
+export const R_LOTTIE_LOOP = RLottieEvent.R_LOTTIE_LOOP;
 
 /** How the rows of a Table are selected (Rtable_set_selection_mode). */
 export enum RTableSelectionMode {
@@ -7896,6 +7940,25 @@ function _adapt_RImageFinishedCallback(function_: RImageFinishedCallback | Point
 			_report(error as Error);
 		}
 	}, { args: ["u32", "ptr"], returns: "void", threadsafe }));
+}
+
+/**
+ * Called at the next frame when the animation completes (then the
+ * action of the view is fired) and each time it loops.
+ */
+export type RLottieCallback = (view: Rid, event: RLottieEvent, user_data: Pointer | null) => void;
+
+function _adapt_RLottieCallback(function_: RLottieCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	return _keep(new _JSCallback((view: number, event: number, user_data: Pointer | null): void => {
+		try {
+			function_(view, event as RLottieEvent, user_data);
+		} catch (error) {
+			_report(error as Error);
+		}
+	}, { args: ["u32", "i32", "ptr"], returns: "void", threadsafe }));
 }
 
 export type RTextChangedCallback = (text_input: Rid, text: string | null, user_data: Pointer | null) => void;
@@ -12590,6 +12653,182 @@ export function Rimage_get_loop_count(image: Rid): number {
 
 export function Rimage_set_finished_callback(image: Rid, callback: RImageFinishedCallback | Pointer | null, user_data: RPointer = null): void {
 	_lib.Rimage_set_finished_callback(image, _adapt_RImageFinishedCallback(callback), user_data);
+}
+
+/** A LottieView with no animation; it plays the one it is given (Rlottie_view_load_file). */
+export function Rlottie_view_create(): Rid {
+	return _lib.Rlottie_view_create();
+}
+
+/**
+ * Loads a Lottie file (.json) and plays it from its start unless
+ * autoplay is off. XML: Source (relative to the XML file).
+ * Returns: R_FALSE when it cannot be read or is not a Lottie animation (Rlottie_view_get_error); the view is then empty.
+ */
+export function Rlottie_view_load_file(view: Rid, path: string | null): number {
+	return _lib.Rlottie_view_load_file(view, _s(path));
+}
+
+/** Loads a Lottie animation held in memory (the JSON text, `size` bytes). Returns: R_FALSE as Rlottie_view_load_file. */
+export function Rlottie_view_load_data(view: Rid, data: NodeJS.TypedArray | null): number {
+	return _lib.Rlottie_view_load_data(view, _b(data), data?.byteLength ?? 0);
+}
+
+/** R_TRUE when the view holds an animation. */
+export function Rlottie_view_is_loaded(view: Rid): number {
+	return _lib.Rlottie_view_is_loaded(view);
+}
+
+/** Returns: Why the last load failed (with the byte of the JSON where it went wrong), or "". */
+export function Rlottie_view_get_error(view: Rid): string | null {
+	return _lib.Rlottie_view_get_error(view);
+}
+
+/** Returns: The name the file gives the animation ("nm"), or "". */
+export function Rlottie_view_get_name(view: Rid): string | null {
+	return _lib.Rlottie_view_get_name(view);
+}
+
+/** Plays from the frame it is on (from the start of its segment again when it had completed). */
+export function Rlottie_view_play(view: Rid): void {
+	_lib.Rlottie_view_play(view);
+}
+
+/** Stops on the frame it is on. */
+export function Rlottie_view_pause(view: Rid): void {
+	_lib.Rlottie_view_pause(view);
+}
+
+/** Stops and goes back to the start of its segment (its end, played backwards). */
+export function Rlottie_view_stop(view: Rid): void {
+	_lib.Rlottie_view_stop(view);
+}
+
+export function Rlottie_view_is_playing(view: Rid): number {
+	return _lib.Rlottie_view_is_playing(view);
+}
+
+/** R_FALSE: an animation loaded waits for Rlottie_view_play (default R_TRUE). XML: AutoPlay. */
+export function Rlottie_view_set_autoplay(view: Rid, autoplay: number): void {
+	_lib.Rlottie_view_set_autoplay(view, autoplay);
+}
+
+/** Shows a frame (from 0 to Rlottie_view_get_frame_count; fractions allowed), playing on from it if it plays. XML: Frame. */
+export function Rlottie_view_set_frame(view: Rid, frame: number): void {
+	_lib.Rlottie_view_set_frame(view, frame);
+}
+
+export function Rlottie_view_get_frame(view: Rid): number {
+	return _lib.Rlottie_view_get_frame(view);
+}
+
+/** Shows the frame at `progress` (0..1) of its segment. XML: Progress. */
+export function Rlottie_view_set_progress(view: Rid, progress: number): void {
+	_lib.Rlottie_view_set_progress(view, progress);
+}
+
+export function Rlottie_view_get_progress(view: Rid): number {
+	return _lib.Rlottie_view_get_progress(view);
+}
+
+/** R_TRUE (the default): it starts its segment again when it reaches its end; R_FALSE: it stops there. XML: Loop. */
+export function Rlottie_view_set_loop(view: Rid, loop: number): void {
+	_lib.Rlottie_view_set_loop(view, loop);
+}
+
+export function Rlottie_view_get_loop(view: Rid): number {
+	return _lib.Rlottie_view_get_loop(view);
+}
+
+/** Speed of the playback (1: as the file says, 2: twice as fast, negative: backwards). XML: Speed. */
+export function Rlottie_view_set_speed(view: Rid, speed: number): void {
+	_lib.Rlottie_view_set_speed(view, speed);
+}
+
+export function Rlottie_view_get_speed(view: Rid): number {
+	return _lib.Rlottie_view_get_speed(view);
+}
+
+/**
+ * Plays only the frames from `from_frame` to `to_frame` (an intro,
+ * then a loop of its middle). `to_frame` <= `from_frame` plays the whole
+ * animation again. XML: Segment="from, to".
+ */
+export function Rlottie_view_set_segment(view: Rid, from_frame: number, to_frame: number): void {
+	_lib.Rlottie_view_set_segment(view, from_frame, to_frame);
+}
+
+export function Rlottie_view_get_segment(view: Rid): [from_frame: number, to_frame: number] {
+	const from_frame_ = new Float64Array(1);
+	const to_frame_ = new Float64Array(1);
+	_lib.Rlottie_view_get_segment(view, from_frame_, to_frame_);
+	return [from_frame_[0]!, to_frame_[0]!];
+}
+
+/** Returns: The frames of the animation (its end frame); 0 without an animation. */
+export function Rlottie_view_get_frame_count(view: Rid): number {
+	return _lib.Rlottie_view_get_frame_count(view);
+}
+
+/** Returns: The frames per second of the animation. */
+export function Rlottie_view_get_frame_rate(view: Rid): number {
+	return _lib.Rlottie_view_get_frame_rate(view);
+}
+
+/** Returns: The seconds one play of the whole animation lasts at speed 1. */
+export function Rlottie_view_get_duration(view: Rid): number {
+	return _lib.Rlottie_view_get_duration(view);
+}
+
+/** The size of the animation, in its units (the size the view asks for unless it is given one). */
+export function Rlottie_view_get_size(view: Rid): [width: number, height: number] {
+	const width_ = new Float32Array(1);
+	const height_ = new Float32Array(1);
+	_lib.Rlottie_view_get_size(view, width_, height_);
+	return [width_[0]!, height_[0]!];
+}
+
+/** How the animation fits the view (default R_STRETCH_FIT), as an Image. XML: Stretch. */
+export function Rlottie_view_set_stretch(view: Rid, stretch: RStretch): void {
+	_lib.Rlottie_view_set_stretch(view, stretch);
+}
+
+export function Rlottie_view_set_callback(view: Rid, callback: RLottieCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rlottie_view_set_callback(view, _adapt_RLottieCallback(callback), user_data);
+}
+
+/**
+ * Draws a frame of its animation into tightly packed RGBA8 pixels,
+ * fitted in `width` x `height` (at most 4096 each), whatever the view
+ * shows: a texture of the application, a test.
+ * Returns: The pixels, to release with Rpixels_free; NULL without an animation.
+ */
+export function Rlottie_view_render(view: Rid, frame: number, width: number, height: number): Pointer | null {
+	return _lib.Rlottie_view_render(view, frame, width, height) as Pointer | null;
+}
+
+/**
+ * Draws a frame of a Lottie animation held in memory into tightly
+ * packed RGBA8 pixels, fitted in `width` x `height`, without a widget.
+ * Thread-safe.
+ * Returns: The pixels, to release with Rpixels_free; NULL when the data is not a Lottie animation.
+ */
+export function Rlottie_render(data: NodeJS.TypedArray | null, frame: number, width: number, height: number): Pointer | null {
+	return _lib.Rlottie_render(_b(data), data?.byteLength ?? 0, frame, width, height) as Pointer | null;
+}
+
+/**
+ * Reads what a Lottie animation held in memory is: its size, its
+ * frames per second and its frames. Each pointer may be NULL. Thread-safe.
+ * Returns: R_FALSE when the data is not a Lottie animation.
+ */
+export function Rlottie_get_info(data: NodeJS.TypedArray | null): [result: number, width: number, height: number, frame_rate: number, frame_count: number] {
+	const width_ = new Float32Array(1);
+	const height_ = new Float32Array(1);
+	const frame_rate_ = new Float32Array(1);
+	const frame_count_ = new Float64Array(1);
+	const result_ = _lib.Rlottie_get_info(_b(data), data?.byteLength ?? 0, width_, height_, frame_rate_, frame_count_);
+	return [result_, width_[0]!, height_[0]!, frame_rate_[0]!, frame_count_[0]!];
 }
 
 export function Rtext_input_set_text(text_input: Rid, text: string | null): void {

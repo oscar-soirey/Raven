@@ -173,6 +173,8 @@ type
     ## Where a media player is (Rmedia_player_get_state).
   RMediaEvent* = cint
     ## What a media player tells (Rmedia_player_set_event_callback).
+  RLottieEvent* = cint
+    ## What happened to the playback of a LottieView (RLottieCallback).
   RTableSelectionMode* = cint
     ## How the rows of a Table are selected (Rtable_set_selection_mode).
   RTableColumnKind* = cint
@@ -347,6 +349,9 @@ type
   RSliderChangedCallback* = proc (slider: Rid, value: cfloat, user_data: pointer) {.cdecl.}
   RImageFinishedCallback* = proc (image: Rid, user_data: pointer) {.cdecl.}
     ## Called when the animation stops after its last play (at the next frame), before the action of the image.
+  RLottieCallback* = proc (view: Rid, event: RLottieEvent, user_data: pointer) {.cdecl.}
+    ## Called at the next frame when the animation completes (then the
+    ## action of the view is fired) and each time it loops.
   RTextChangedCallback* = proc (text_input: Rid, text: cstring, user_data: pointer) {.cdecl.}
   RSpinBoxChangedCallback* = proc (spin_box: Rid, value: cdouble, user_data: pointer) {.cdecl.}
   RComboBoxChangedCallback* = proc (combo_box: Rid, index: cint, user_data: pointer) {.cdecl.}
@@ -1889,6 +1894,8 @@ const
     ## Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h).
   R_WIDGET_VIDEO_VIEW*: RWidgetType = 0x023C
     ## The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
+  R_WIDGET_LOTTIE_VIEW*: RWidgetType = 0x023D
+    ## A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h).
 
   # RHAlign
   R_HALIGN_FILL*: RHAlign = 0x0240
@@ -2153,6 +2160,12 @@ const
     ## It played to its end. With Loop it starts again instead, and this is not sent.
   R_MEDIA_EVENT_ERROR*: RMediaEvent = 0x0CDC
     ## It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error).
+
+  # RLottieEvent
+  R_LOTTIE_COMPLETE*: RLottieEvent = 0x0E80
+    ## It played to the end of its segment (to its start, played backwards) and stopped there.
+  R_LOTTIE_LOOP*: RLottieEvent = 0x0E81
+    ## It reached the end of its segment and starts it again (Loop).
 
   # RTableSelectionMode
   R_TABLE_SELECTION_SINGLE*: RTableSelectionMode = 0x0BC0
@@ -3971,6 +3984,71 @@ proc Rimage_set_loop_count*(image: Rid, count: cint) {.rapi.}
 proc Rimage_get_loop_count*(image: Rid): cint {.rapi.}
   ## Returns: The plays of the animation (0: forever), the file's unless it was set.
 proc Rimage_set_finished_callback*(image: Rid, callback: RImageFinishedCallback, user_data: pointer) {.rapi.}
+proc Rlottie_view_create*(): Rid {.rapi.}
+  ## A LottieView with no animation; it plays the one it is given (Rlottie_view_load_file).
+proc Rlottie_view_load_file*(view: Rid, path: cstring): cint {.rapi.}
+  ## Loads a Lottie file (.json) and plays it from its start unless
+  ## autoplay is off. XML: Source (relative to the XML file).
+  ## Returns: R_FALSE when it cannot be read or is not a Lottie animation (Rlottie_view_get_error); the view is then empty.
+proc Rlottie_view_load_data*(view: Rid, data: pointer, size: csize_t): cint {.rapi.}
+  ## Loads a Lottie animation held in memory (the JSON text, `size` bytes). Returns: R_FALSE as Rlottie_view_load_file.
+proc Rlottie_view_is_loaded*(view: Rid): cint {.rapi.}
+  ## R_TRUE when the view holds an animation.
+proc Rlottie_view_get_error*(view: Rid): cstring {.rapi.}
+  ## Returns: Why the last load failed (with the byte of the JSON where it went wrong), or "".
+proc Rlottie_view_get_name*(view: Rid): cstring {.rapi.}
+  ## Returns: The name the file gives the animation ("nm"), or "".
+proc Rlottie_view_play*(view: Rid) {.rapi.}
+  ## Plays from the frame it is on (from the start of its segment again when it had completed).
+proc Rlottie_view_pause*(view: Rid) {.rapi.}
+  ## Stops on the frame it is on.
+proc Rlottie_view_stop*(view: Rid) {.rapi.}
+  ## Stops and goes back to the start of its segment (its end, played backwards).
+proc Rlottie_view_is_playing*(view: Rid): cint {.rapi.}
+proc Rlottie_view_set_autoplay*(view: Rid, autoplay: cint) {.rapi.}
+  ## R_FALSE: an animation loaded waits for Rlottie_view_play (default R_TRUE). XML: AutoPlay.
+proc Rlottie_view_set_frame*(view: Rid, frame: cdouble) {.rapi.}
+  ## Shows a frame (from 0 to Rlottie_view_get_frame_count; fractions allowed), playing on from it if it plays. XML: Frame.
+proc Rlottie_view_get_frame*(view: Rid): cdouble {.rapi.}
+proc Rlottie_view_set_progress*(view: Rid, progress: cdouble) {.rapi.}
+  ## Shows the frame at `progress` (0..1) of its segment. XML: Progress.
+proc Rlottie_view_get_progress*(view: Rid): cdouble {.rapi.}
+proc Rlottie_view_set_loop*(view: Rid, loop: cint) {.rapi.}
+  ## R_TRUE (the default): it starts its segment again when it reaches its end; R_FALSE: it stops there. XML: Loop.
+proc Rlottie_view_get_loop*(view: Rid): cint {.rapi.}
+proc Rlottie_view_set_speed*(view: Rid, speed: cfloat) {.rapi.}
+  ## Speed of the playback (1: as the file says, 2: twice as fast, negative: backwards). XML: Speed.
+proc Rlottie_view_get_speed*(view: Rid): cfloat {.rapi.}
+proc Rlottie_view_set_segment*(view: Rid, from_frame: cdouble, to_frame: cdouble) {.rapi.}
+  ## Plays only the frames from `from_frame` to `to_frame` (an intro,
+  ## then a loop of its middle). `to_frame` <= `from_frame` plays the whole
+  ## animation again. XML: Segment="from, to".
+proc Rlottie_view_get_segment*(view: Rid, from_frame: ptr cdouble, to_frame: ptr cdouble) {.rapi.}
+proc Rlottie_view_get_frame_count*(view: Rid): cdouble {.rapi.}
+  ## Returns: The frames of the animation (its end frame); 0 without an animation.
+proc Rlottie_view_get_frame_rate*(view: Rid): cfloat {.rapi.}
+  ## Returns: The frames per second of the animation.
+proc Rlottie_view_get_duration*(view: Rid): cdouble {.rapi.}
+  ## Returns: The seconds one play of the whole animation lasts at speed 1.
+proc Rlottie_view_get_size*(view: Rid, width: ptr cfloat, height: ptr cfloat) {.rapi.}
+  ## The size of the animation, in its units (the size the view asks for unless it is given one).
+proc Rlottie_view_set_stretch*(view: Rid, stretch: RStretch) {.rapi.}
+  ## How the animation fits the view (default R_STRETCH_FIT), as an Image. XML: Stretch.
+proc Rlottie_view_set_callback*(view: Rid, callback: RLottieCallback, user_data: pointer) {.rapi.}
+proc Rlottie_view_render*(view: Rid, frame: cdouble, width: cint, height: cint): ptr uint8 {.rapi.}
+  ## Draws a frame of its animation into tightly packed RGBA8 pixels,
+  ## fitted in `width` x `height` (at most 4096 each), whatever the view
+  ## shows: a texture of the application, a test.
+  ## Returns: The pixels, to release with Rpixels_free; NULL without an animation.
+proc Rlottie_render*(data: pointer, size: csize_t, frame: cdouble, width: cint, height: cint): ptr uint8 {.rapi.}
+  ## Draws a frame of a Lottie animation held in memory into tightly
+  ## packed RGBA8 pixels, fitted in `width` x `height`, without a widget.
+  ## Thread-safe.
+  ## Returns: The pixels, to release with Rpixels_free; NULL when the data is not a Lottie animation.
+proc Rlottie_get_info*(data: pointer, size: csize_t, width: ptr cfloat, height: ptr cfloat, frame_rate: ptr cfloat, frame_count: ptr cdouble): cint {.rapi.}
+  ## Reads what a Lottie animation held in memory is: its size, its
+  ## frames per second and its frames. Each pointer may be NULL. Thread-safe.
+  ## Returns: R_FALSE when the data is not a Lottie animation.
 proc Rtext_input_set_text*(text_input: Rid, text: cstring) {.rapi.}
 proc Rtext_input_get_text*(text_input: Rid): cstring {.rapi.}
 proc Rtext_input_set_placeholder*(text_input: Rid, text: cstring) {.rapi.}

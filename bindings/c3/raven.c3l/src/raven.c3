@@ -963,6 +963,8 @@ constset WidgetType : CInt
 	RICH_TEXT_EDITOR = 0x023B,
 	<* The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND). *>
 	VIDEO_VIEW = 0x023C,
+	<* A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h). *>
+	LOTTIE_VIEW = 0x023D,
 }
 
 constset HAlign : CInt
@@ -1325,6 +1327,15 @@ constset MediaEvent : CInt
 	ENDED = 0x0CDB,
 	<* It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error). *>
 	ERROR = 0x0CDC,
+}
+
+<* What happened to the playback of a LottieView (RLottieCallback). *>
+constset LottieEvent : CInt
+{
+	<* It played to the end of its segment (to its start, played backwards) and stopped there. *>
+	COMPLETE = 0x0E80,
+	<* It reached the end of its segment and starts it again (Loop). *>
+	LOOP = 0x0E81,
 }
 
 <* How the rows of a Table are selected (Rtable_set_selection_mode). *>
@@ -2146,6 +2157,11 @@ alias CheckboxChangedCallback = fn void(Id checkbox, CInt checked, void* user_da
 alias SliderChangedCallback = fn void(Id slider, float value, void* user_data);
 <* Called when the animation stops after its last play (at the next frame), before the action of the image. *>
 alias ImageFinishedCallback = fn void(Id image, void* user_data);
+<*
+ Called at the next frame when the animation completes (then the
+ action of the view is fired) and each time it loops.
+*>
+alias LottieCallback = fn void(Id view, LottieEvent event, void* user_data);
 alias TextChangedCallback = fn void(Id text_input, ZString text, void* user_data);
 alias SpinBoxChangedCallback = fn void(Id spin_box, double value, void* user_data);
 alias ComboBoxChangedCallback = fn void(Id combo_box, CInt index, void* user_data);
@@ -7685,6 +7701,100 @@ fn void VideoView.set_fullscreen(self, CInt fullscreen) @inline => c::r_video_vi
 
 fn bool VideoView.is_fullscreen(self) @inline => c::r_video_view_is_fullscreen((c::Rid)self) != 0;
 
+// ---- LottieView
+
+typedef LottieView = inline Widget;
+
+<* A LottieView with no animation; it plays the one it is given (Rlottie_view_load_file). *>
+fn LottieView lottie_view_create() @inline => (LottieView)c::r_lottie_view_create();
+
+<*
+ Loads a Lottie file (.json) and plays it from its start unless
+ autoplay is off. XML: Source (relative to the XML file).
+ Returns R_FALSE when it cannot be read or is not a Lottie animation (Rlottie_view_get_error); the view is then empty.
+*>
+fn bool LottieView.load_file(self, ZString path) @inline => c::r_lottie_view_load_file((c::Rid)self, (char*)path) != 0;
+
+<* Loads a Lottie animation held in memory (the JSON text, `size` bytes). @return R_FALSE as Rlottie_view_load_file. *>
+fn bool LottieView.load_data(self, void* data, usz size) @inline => c::r_lottie_view_load_data((c::Rid)self, data, size) != 0;
+
+<* R_TRUE when the view holds an animation. *>
+fn bool LottieView.is_loaded(self) @inline => c::r_lottie_view_is_loaded((c::Rid)self) != 0;
+
+<* Returns Why the last load failed (with the byte of the JSON where it went wrong), or "". *>
+fn ZString LottieView.get_error(self) @inline => (ZString)c::r_lottie_view_get_error((c::Rid)self);
+
+<* Returns The name the file gives the animation ("nm"), or "". *>
+fn ZString LottieView.get_name(self) @inline => (ZString)c::r_lottie_view_get_name((c::Rid)self);
+
+<* Plays from the frame it is on (from the start of its segment again when it had completed). *>
+fn void LottieView.play(self) @inline => c::r_lottie_view_play((c::Rid)self);
+
+<* Stops on the frame it is on. *>
+fn void LottieView.pause(self) @inline => c::r_lottie_view_pause((c::Rid)self);
+
+<* Stops and goes back to the start of its segment (its end, played backwards). *>
+fn void LottieView.stop(self) @inline => c::r_lottie_view_stop((c::Rid)self);
+
+fn bool LottieView.is_playing(self) @inline => c::r_lottie_view_is_playing((c::Rid)self) != 0;
+
+<* R_FALSE: an animation loaded waits for Rlottie_view_play (default R_TRUE). XML: AutoPlay. *>
+fn void LottieView.set_autoplay(self, CInt autoplay) @inline => c::r_lottie_view_set_autoplay((c::Rid)self, autoplay);
+
+<* Shows a frame (from 0 to Rlottie_view_get_frame_count; fractions allowed), playing on from it if it plays. XML: Frame. *>
+fn void LottieView.set_frame(self, double frame) @inline => c::r_lottie_view_set_frame((c::Rid)self, frame);
+
+fn double LottieView.get_frame(self) @inline => c::r_lottie_view_get_frame((c::Rid)self);
+
+<* Shows the frame at `progress` (0..1) of its segment. XML: Progress. *>
+fn void LottieView.set_progress(self, double progress) @inline => c::r_lottie_view_set_progress((c::Rid)self, progress);
+
+fn double LottieView.get_progress(self) @inline => c::r_lottie_view_get_progress((c::Rid)self);
+
+<* R_TRUE (the default): it starts its segment again when it reaches its end; R_FALSE: it stops there. XML: Loop. *>
+fn void LottieView.set_loop(self, CInt loop) @inline => c::r_lottie_view_set_loop((c::Rid)self, loop);
+
+fn CInt LottieView.get_loop(self) @inline => c::r_lottie_view_get_loop((c::Rid)self);
+
+<* Speed of the playback (1: as the file says, 2: twice as fast, negative: backwards). XML: Speed. *>
+fn void LottieView.set_speed(self, float speed) @inline => c::r_lottie_view_set_speed((c::Rid)self, speed);
+
+fn float LottieView.get_speed(self) @inline => c::r_lottie_view_get_speed((c::Rid)self);
+
+<*
+ Plays only the frames from `from_frame` to `to_frame` (an intro,
+ then a loop of its middle). `to_frame` <= `from_frame` plays the whole
+ animation again. XML: Segment="from, to".
+*>
+fn void LottieView.set_segment(self, double from_frame, double to_frame) @inline => c::r_lottie_view_set_segment((c::Rid)self, from_frame, to_frame);
+
+fn void LottieView.get_segment(self, double* from_frame, double* to_frame) @inline => c::r_lottie_view_get_segment((c::Rid)self, from_frame, to_frame);
+
+<* Returns The frames of the animation (its end frame); 0 without an animation. *>
+fn double LottieView.get_frame_count(self) @inline => c::r_lottie_view_get_frame_count((c::Rid)self);
+
+<* Returns The frames per second of the animation. *>
+fn float LottieView.get_frame_rate(self) @inline => c::r_lottie_view_get_frame_rate((c::Rid)self);
+
+<* Returns The seconds one play of the whole animation lasts at speed 1. *>
+fn double LottieView.get_duration(self) @inline => c::r_lottie_view_get_duration((c::Rid)self);
+
+<* The size of the animation, in its units (the size the view asks for unless it is given one). *>
+fn void LottieView.get_size(self, float* width, float* height) @inline => c::r_lottie_view_get_size((c::Rid)self, width, height);
+
+<* How the animation fits the view (default R_STRETCH_FIT), as an Image. XML: Stretch. *>
+fn void LottieView.set_stretch(self, Stretch stretch) @inline => c::r_lottie_view_set_stretch((c::Rid)self, (c::RStretch)stretch);
+
+fn void LottieView.set_callback(self, LottieCallback callback, void* user_data) @inline => c::r_lottie_view_set_callback((c::Rid)self, (c::RLottieCallback)callback, user_data);
+
+<*
+ Draws a frame of its animation into tightly packed RGBA8 pixels,
+ fitted in `width` x `height` (at most 4096 each), whatever the view
+ shows: a texture of the application, a test.
+ Returns The pixels, to release with Rpixels_free; NULL without an animation.
+*>
+fn char* LottieView.render(self, double frame, CInt width, CInt height) @inline => c::r_lottie_view_render((c::Rid)self, frame, width, height);
+
 // ---- Window
 
 typedef Window = inline Id;
@@ -9498,6 +9608,21 @@ fn void set_layout_direction(Direction direction) @inline => c::r_set_layout_dir
 
 <* The direction the windows use now: R_DIRECTION_LTR or _RTL. *>
 fn Direction get_layout_direction() @inline => (Direction)c::r_get_layout_direction();
+
+<*
+ Draws a frame of a Lottie animation held in memory into tightly
+ packed RGBA8 pixels, fitted in `width` x `height`, without a widget.
+ Thread-safe.
+ Returns The pixels, to release with Rpixels_free; NULL when the data is not a Lottie animation.
+*>
+alias lottie_render = c::r_lottie_render;
+
+<*
+ Reads what a Lottie animation held in memory is: its size, its
+ frames per second and its frames. Each pointer may be NULL. Thread-safe.
+ Returns R_FALSE when the data is not a Lottie animation.
+*>
+fn bool lottie_get_info(void* data, usz size, float* width, float* height, float* frame_rate, double* frame_count) @inline => c::r_lottie_get_info(data, size, width, height, frame_rate, frame_count) != 0;
 
 <* R_TRUE when the system has a spell checker that Raven can use. *>
 alias spell_is_supported = c::r_spell_is_supported;

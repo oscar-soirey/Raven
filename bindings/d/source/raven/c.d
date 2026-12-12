@@ -857,6 +857,8 @@ enum : RWidgetType
     R_WIDGET_RICH_TEXT_EDITOR = 0x023B,
     /// The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
     R_WIDGET_VIDEO_VIEW = 0x023C,
+    /// A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h).
+    R_WIDGET_LOTTIE_VIEW = 0x023D,
 }
 
 alias RHAlign = int;
@@ -1230,6 +1232,16 @@ enum : RMediaEvent
     R_MEDIA_EVENT_ENDED = 0x0CDB,
     /// It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error).
     R_MEDIA_EVENT_ERROR = 0x0CDC,
+}
+
+/// What happened to the playback of a LottieView (RLottieCallback).
+alias RLottieEvent = int;
+enum : RLottieEvent
+{
+    /// It played to the end of its segment (to its start, played backwards) and stopped there.
+    R_LOTTIE_COMPLETE = 0x0E80,
+    /// It reached the end of its segment and starts it again (Loop).
+    R_LOTTIE_LOOP = 0x0E81,
 }
 
 /// How the rows of a Table are selected (Rtable_set_selection_mode).
@@ -1978,6 +1990,9 @@ alias RCheckboxChangedCallback = extern (C) void function(Rid checkbox, int chec
 alias RSliderChangedCallback = extern (C) void function(Rid slider, float value, void* user_data);
 /// Called when the animation stops after its last play (at the next frame), before the action of the image.
 alias RImageFinishedCallback = extern (C) void function(Rid image, void* user_data);
+/// Called at the next frame when the animation completes (then the
+/// action of the view is fired) and each time it loops.
+alias RLottieCallback = extern (C) void function(Rid view, RLottieEvent event, void* user_data);
 alias RTextChangedCallback = extern (C) void function(Rid text_input, const(char)* text, void* user_data);
 alias RSpinBoxChangedCallback = extern (C) void function(Rid spin_box, double value, void* user_data);
 alias RComboBoxChangedCallback = extern (C) void function(Rid combo_box, int index, void* user_data);
@@ -4282,6 +4297,71 @@ void Rimage_set_loop_count(Rid image, int count);
 /// Returns: The plays of the animation (0: forever), the file's unless it was set.
 int Rimage_get_loop_count(Rid image);
 void Rimage_set_finished_callback(Rid image, RImageFinishedCallback callback, void* user_data);
+/// A LottieView with no animation; it plays the one it is given (Rlottie_view_load_file).
+Rid Rlottie_view_create();
+/// Loads a Lottie file (.json) and plays it from its start unless
+/// autoplay is off. XML: Source (relative to the XML file).
+/// Returns: R_FALSE when it cannot be read or is not a Lottie animation (Rlottie_view_get_error); the view is then empty.
+int Rlottie_view_load_file(Rid view, const(char)* path);
+/// Loads a Lottie animation held in memory (the JSON text, `size` bytes). Returns: R_FALSE as Rlottie_view_load_file.
+int Rlottie_view_load_data(Rid view, const(void)* data, size_t size);
+/// R_TRUE when the view holds an animation.
+int Rlottie_view_is_loaded(Rid view);
+/// Returns: Why the last load failed (with the byte of the JSON where it went wrong), or "".
+const(char)* Rlottie_view_get_error(Rid view);
+/// Returns: The name the file gives the animation ("nm"), or "".
+const(char)* Rlottie_view_get_name(Rid view);
+/// Plays from the frame it is on (from the start of its segment again when it had completed).
+void Rlottie_view_play(Rid view);
+/// Stops on the frame it is on.
+void Rlottie_view_pause(Rid view);
+/// Stops and goes back to the start of its segment (its end, played backwards).
+void Rlottie_view_stop(Rid view);
+int Rlottie_view_is_playing(Rid view);
+/// R_FALSE: an animation loaded waits for Rlottie_view_play (default R_TRUE). XML: AutoPlay.
+void Rlottie_view_set_autoplay(Rid view, int autoplay);
+/// Shows a frame (from 0 to Rlottie_view_get_frame_count; fractions allowed), playing on from it if it plays. XML: Frame.
+void Rlottie_view_set_frame(Rid view, double frame);
+double Rlottie_view_get_frame(Rid view);
+/// Shows the frame at `progress` (0..1) of its segment. XML: Progress.
+void Rlottie_view_set_progress(Rid view, double progress);
+double Rlottie_view_get_progress(Rid view);
+/// R_TRUE (the default): it starts its segment again when it reaches its end; R_FALSE: it stops there. XML: Loop.
+void Rlottie_view_set_loop(Rid view, int loop);
+int Rlottie_view_get_loop(Rid view);
+/// Speed of the playback (1: as the file says, 2: twice as fast, negative: backwards). XML: Speed.
+void Rlottie_view_set_speed(Rid view, float speed);
+float Rlottie_view_get_speed(Rid view);
+/// Plays only the frames from `from_frame` to `to_frame` (an intro,
+/// then a loop of its middle). `to_frame` <= `from_frame` plays the whole
+/// animation again. XML: Segment="from, to".
+void Rlottie_view_set_segment(Rid view, double from_frame, double to_frame);
+void Rlottie_view_get_segment(Rid view, double* from_frame, double* to_frame);
+/// Returns: The frames of the animation (its end frame); 0 without an animation.
+double Rlottie_view_get_frame_count(Rid view);
+/// Returns: The frames per second of the animation.
+float Rlottie_view_get_frame_rate(Rid view);
+/// Returns: The seconds one play of the whole animation lasts at speed 1.
+double Rlottie_view_get_duration(Rid view);
+/// The size of the animation, in its units (the size the view asks for unless it is given one).
+void Rlottie_view_get_size(Rid view, float* width, float* height);
+/// How the animation fits the view (default R_STRETCH_FIT), as an Image. XML: Stretch.
+void Rlottie_view_set_stretch(Rid view, RStretch stretch);
+void Rlottie_view_set_callback(Rid view, RLottieCallback callback, void* user_data);
+/// Draws a frame of its animation into tightly packed RGBA8 pixels,
+/// fitted in `width` x `height` (at most 4096 each), whatever the view
+/// shows: a texture of the application, a test.
+/// Returns: The pixels, to release with Rpixels_free; NULL without an animation.
+ubyte* Rlottie_view_render(Rid view, double frame, int width, int height);
+/// Draws a frame of a Lottie animation held in memory into tightly
+/// packed RGBA8 pixels, fitted in `width` x `height`, without a widget.
+/// Thread-safe.
+/// Returns: The pixels, to release with Rpixels_free; NULL when the data is not a Lottie animation.
+ubyte* Rlottie_render(const(void)* data, size_t size, double frame, int width, int height);
+/// Reads what a Lottie animation held in memory is: its size, its
+/// frames per second and its frames. Each pointer may be NULL. Thread-safe.
+/// Returns: R_FALSE when the data is not a Lottie animation.
+int Rlottie_get_info(const(void)* data, size_t size, float* width, float* height, float* frame_rate, double* frame_count);
 void Rtext_input_set_text(Rid text_input, const(char)* text);
 const(char)* Rtext_input_get_text(Rid text_input);
 /// Dimmed text shown while the input is empty.

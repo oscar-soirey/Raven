@@ -806,6 +806,8 @@ const RWidgetType R_WIDGET_TREE_TABLE = 0x023A;
 const RWidgetType R_WIDGET_RICH_TEXT_EDITOR = 0x023B;
 <* The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND). *>
 const RWidgetType R_WIDGET_VIDEO_VIEW = 0x023C;
+<* A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h). *>
+const RWidgetType R_WIDGET_LOTTIE_VIEW = 0x023D;
 
 alias RHAlign = CInt;
 const RHAlign R_HALIGN_FILL = 0x0240;
@@ -1104,6 +1106,13 @@ const RMediaEvent R_MEDIA_EVENT_TIME = 0x0CDA;
 const RMediaEvent R_MEDIA_EVENT_ENDED = 0x0CDB;
 <* It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error). *>
 const RMediaEvent R_MEDIA_EVENT_ERROR = 0x0CDC;
+
+<* What happened to the playback of a LottieView (RLottieCallback). *>
+alias RLottieEvent = CInt;
+<* It played to the end of its segment (to its start, played backwards) and stopped there. *>
+const RLottieEvent R_LOTTIE_COMPLETE = 0x0E80;
+<* It reached the end of its segment and starts it again (Loop). *>
+const RLottieEvent R_LOTTIE_LOOP = 0x0E81;
 
 <* How the rows of a Table are selected (Rtable_set_selection_mode). *>
 alias RTableSelectionMode = CInt;
@@ -1808,6 +1817,11 @@ alias RCheckboxChangedCallback = fn void(Rid checkbox, CInt checked, void* user_
 alias RSliderChangedCallback = fn void(Rid slider, float value, void* user_data);
 <* Called when the animation stops after its last play (at the next frame), before the action of the image. *>
 alias RImageFinishedCallback = fn void(Rid image, void* user_data);
+<*
+ Called at the next frame when the animation completes (then the
+ action of the view is fired) and each time it loops.
+*>
+alias RLottieCallback = fn void(Rid view, RLottieEvent event, void* user_data);
 alias RTextChangedCallback = fn void(Rid text_input, char* text, void* user_data);
 alias RSpinBoxChangedCallback = fn void(Rid spin_box, double value, void* user_data);
 alias RComboBoxChangedCallback = fn void(Rid combo_box, CInt index, void* user_data);
@@ -5178,6 +5192,111 @@ extern fn void r_image_set_loop_count(Rid image, CInt count) @cname("Rimage_set_
 extern fn CInt r_image_get_loop_count(Rid image) @cname("Rimage_get_loop_count");
 
 extern fn void r_image_set_finished_callback(Rid image, RImageFinishedCallback callback, void* user_data) @cname("Rimage_set_finished_callback");
+
+<* A LottieView with no animation; it plays the one it is given (Rlottie_view_load_file). *>
+extern fn Rid r_lottie_view_create() @cname("Rlottie_view_create");
+
+<*
+ Loads a Lottie file (.json) and plays it from its start unless
+ autoplay is off. XML: Source (relative to the XML file).
+ Returns R_FALSE when it cannot be read or is not a Lottie animation (Rlottie_view_get_error); the view is then empty.
+*>
+extern fn CInt r_lottie_view_load_file(Rid view, char* path) @cname("Rlottie_view_load_file");
+
+<* Loads a Lottie animation held in memory (the JSON text, `size` bytes). @return R_FALSE as Rlottie_view_load_file. *>
+extern fn CInt r_lottie_view_load_data(Rid view, void* data, usz size) @cname("Rlottie_view_load_data");
+
+<* R_TRUE when the view holds an animation. *>
+extern fn CInt r_lottie_view_is_loaded(Rid view) @cname("Rlottie_view_is_loaded");
+
+<* Returns Why the last load failed (with the byte of the JSON where it went wrong), or "". *>
+extern fn char* r_lottie_view_get_error(Rid view) @cname("Rlottie_view_get_error");
+
+<* Returns The name the file gives the animation ("nm"), or "". *>
+extern fn char* r_lottie_view_get_name(Rid view) @cname("Rlottie_view_get_name");
+
+<* Plays from the frame it is on (from the start of its segment again when it had completed). *>
+extern fn void r_lottie_view_play(Rid view) @cname("Rlottie_view_play");
+
+<* Stops on the frame it is on. *>
+extern fn void r_lottie_view_pause(Rid view) @cname("Rlottie_view_pause");
+
+<* Stops and goes back to the start of its segment (its end, played backwards). *>
+extern fn void r_lottie_view_stop(Rid view) @cname("Rlottie_view_stop");
+
+extern fn CInt r_lottie_view_is_playing(Rid view) @cname("Rlottie_view_is_playing");
+
+<* R_FALSE: an animation loaded waits for Rlottie_view_play (default R_TRUE). XML: AutoPlay. *>
+extern fn void r_lottie_view_set_autoplay(Rid view, CInt autoplay) @cname("Rlottie_view_set_autoplay");
+
+<* Shows a frame (from 0 to Rlottie_view_get_frame_count; fractions allowed), playing on from it if it plays. XML: Frame. *>
+extern fn void r_lottie_view_set_frame(Rid view, double frame) @cname("Rlottie_view_set_frame");
+
+extern fn double r_lottie_view_get_frame(Rid view) @cname("Rlottie_view_get_frame");
+
+<* Shows the frame at `progress` (0..1) of its segment. XML: Progress. *>
+extern fn void r_lottie_view_set_progress(Rid view, double progress) @cname("Rlottie_view_set_progress");
+
+extern fn double r_lottie_view_get_progress(Rid view) @cname("Rlottie_view_get_progress");
+
+<* R_TRUE (the default): it starts its segment again when it reaches its end; R_FALSE: it stops there. XML: Loop. *>
+extern fn void r_lottie_view_set_loop(Rid view, CInt loop) @cname("Rlottie_view_set_loop");
+
+extern fn CInt r_lottie_view_get_loop(Rid view) @cname("Rlottie_view_get_loop");
+
+<* Speed of the playback (1: as the file says, 2: twice as fast, negative: backwards). XML: Speed. *>
+extern fn void r_lottie_view_set_speed(Rid view, float speed) @cname("Rlottie_view_set_speed");
+
+extern fn float r_lottie_view_get_speed(Rid view) @cname("Rlottie_view_get_speed");
+
+<*
+ Plays only the frames from `from_frame` to `to_frame` (an intro,
+ then a loop of its middle). `to_frame` <= `from_frame` plays the whole
+ animation again. XML: Segment="from, to".
+*>
+extern fn void r_lottie_view_set_segment(Rid view, double from_frame, double to_frame) @cname("Rlottie_view_set_segment");
+
+extern fn void r_lottie_view_get_segment(Rid view, double* from_frame, double* to_frame) @cname("Rlottie_view_get_segment");
+
+<* Returns The frames of the animation (its end frame); 0 without an animation. *>
+extern fn double r_lottie_view_get_frame_count(Rid view) @cname("Rlottie_view_get_frame_count");
+
+<* Returns The frames per second of the animation. *>
+extern fn float r_lottie_view_get_frame_rate(Rid view) @cname("Rlottie_view_get_frame_rate");
+
+<* Returns The seconds one play of the whole animation lasts at speed 1. *>
+extern fn double r_lottie_view_get_duration(Rid view) @cname("Rlottie_view_get_duration");
+
+<* The size of the animation, in its units (the size the view asks for unless it is given one). *>
+extern fn void r_lottie_view_get_size(Rid view, float* width, float* height) @cname("Rlottie_view_get_size");
+
+<* How the animation fits the view (default R_STRETCH_FIT), as an Image. XML: Stretch. *>
+extern fn void r_lottie_view_set_stretch(Rid view, RStretch stretch) @cname("Rlottie_view_set_stretch");
+
+extern fn void r_lottie_view_set_callback(Rid view, RLottieCallback callback, void* user_data) @cname("Rlottie_view_set_callback");
+
+<*
+ Draws a frame of its animation into tightly packed RGBA8 pixels,
+ fitted in `width` x `height` (at most 4096 each), whatever the view
+ shows: a texture of the application, a test.
+ Returns The pixels, to release with Rpixels_free; NULL without an animation.
+*>
+extern fn char* r_lottie_view_render(Rid view, double frame, CInt width, CInt height) @cname("Rlottie_view_render");
+
+<*
+ Draws a frame of a Lottie animation held in memory into tightly
+ packed RGBA8 pixels, fitted in `width` x `height`, without a widget.
+ Thread-safe.
+ Returns The pixels, to release with Rpixels_free; NULL when the data is not a Lottie animation.
+*>
+extern fn char* r_lottie_render(void* data, usz size, double frame, CInt width, CInt height) @cname("Rlottie_render");
+
+<*
+ Reads what a Lottie animation held in memory is: its size, its
+ frames per second and its frames. Each pointer may be NULL. Thread-safe.
+ Returns R_FALSE when the data is not a Lottie animation.
+*>
+extern fn CInt r_lottie_get_info(void* data, usz size, float* width, float* height, float* frame_rate, double* frame_count) @cname("Rlottie_get_info");
 
 extern fn void r_text_input_set_text(Rid text_input, char* text) @cname("Rtext_input_set_text");
 

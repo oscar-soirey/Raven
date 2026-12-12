@@ -1013,6 +1013,7 @@ class RWidgetType(enum.IntEnum):
     R_WIDGET_TREE_TABLE = 0x023A
     R_WIDGET_RICH_TEXT_EDITOR = 0x023B
     R_WIDGET_VIDEO_VIEW = 0x023C
+    R_WIDGET_LOTTIE_VIEW = 0x023D
 
 R_WIDGET_VBOX = RWidgetType.R_WIDGET_VBOX
 R_WIDGET_HBOX = RWidgetType.R_WIDGET_HBOX
@@ -1075,6 +1076,7 @@ R_WIDGET_MERMAID_VIEW = RWidgetType.R_WIDGET_MERMAID_VIEW
 R_WIDGET_TREE_TABLE = RWidgetType.R_WIDGET_TREE_TABLE
 R_WIDGET_RICH_TEXT_EDITOR = RWidgetType.R_WIDGET_RICH_TEXT_EDITOR
 R_WIDGET_VIDEO_VIEW = RWidgetType.R_WIDGET_VIDEO_VIEW
+R_WIDGET_LOTTIE_VIEW = RWidgetType.R_WIDGET_LOTTIE_VIEW
 
 class RHAlign(enum.IntEnum):
     R_HALIGN_FILL = 0x0240
@@ -1432,6 +1434,14 @@ R_MEDIA_EVENT_LOADED = RMediaEvent.R_MEDIA_EVENT_LOADED
 R_MEDIA_EVENT_TIME = RMediaEvent.R_MEDIA_EVENT_TIME
 R_MEDIA_EVENT_ENDED = RMediaEvent.R_MEDIA_EVENT_ENDED
 R_MEDIA_EVENT_ERROR = RMediaEvent.R_MEDIA_EVENT_ERROR
+
+class RLottieEvent(enum.IntEnum):
+    """What happened to the playback of a LottieView (RLottieCallback)."""
+    R_LOTTIE_COMPLETE = 0x0E80
+    R_LOTTIE_LOOP = 0x0E81
+
+R_LOTTIE_COMPLETE = RLottieEvent.R_LOTTIE_COMPLETE
+R_LOTTIE_LOOP = RLottieEvent.R_LOTTIE_LOOP
 
 class RTableSelectionMode(enum.IntEnum):
     """How the rows of a Table are selected (Rtable_set_selection_mode)."""
@@ -2847,6 +2857,14 @@ RImageFinishedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_void_p
 def _adapt_RImageFinishedCallback(function):
     def call(image, user_data):
         function(image, user_data)
+    return call
+
+RLottieCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RLottieCallback(function):
+    def call(view, event, user_data):
+        function(view, _e(RLottieEvent, event), user_data)
     return call
 
 RTextChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_void_p)
@@ -8346,6 +8364,295 @@ _lib.Rimage_set_finished_callback.restype = None
 
 def Rimage_set_finished_callback(image, callback, user_data=None):
     _lib.Rimage_set_finished_callback(image, _callback(RImageFinishedCallback, _adapt_RImageFinishedCallback, callback), user_data)
+
+
+_lib.Rlottie_view_create.argtypes = []
+_lib.Rlottie_view_create.restype = ctypes.c_uint32
+
+
+def Rlottie_view_create():
+    """A LottieView with no animation; it plays the one it is given (Rlottie_view_load_file)."""
+    return _lib.Rlottie_view_create()
+
+
+_lib.Rlottie_view_load_file.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rlottie_view_load_file.restype = ctypes.c_int
+
+
+def Rlottie_view_load_file(view, path):
+    """Loads a Lottie file (.json) and plays it from its start unless
+    autoplay is off. XML: Source (relative to the XML file).
+    Returns: R_FALSE when it cannot be read or is not a Lottie animation (Rlottie_view_get_error); the view is then empty."""
+    return _lib.Rlottie_view_load_file(view, _s(path))
+
+
+_lib.Rlottie_view_load_data.argtypes = [ctypes.c_uint32, ctypes.c_void_p, ctypes.c_size_t]
+_lib.Rlottie_view_load_data.restype = ctypes.c_int
+
+
+def Rlottie_view_load_data(view, data):
+    """Loads a Lottie animation held in memory (the JSON text, `size` bytes). Returns: R_FALSE as Rlottie_view_load_file."""
+    data = bytes(data) if data is not None else None
+    return _lib.Rlottie_view_load_data(view, data, len(data) if data is not None else 0)
+
+
+_lib.Rlottie_view_is_loaded.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_is_loaded.restype = ctypes.c_int
+
+
+def Rlottie_view_is_loaded(view):
+    """R_TRUE when the view holds an animation."""
+    return _lib.Rlottie_view_is_loaded(view)
+
+
+_lib.Rlottie_view_get_error.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_get_error.restype = ctypes.c_char_p
+
+
+def Rlottie_view_get_error(view):
+    """Returns: Why the last load failed (with the byte of the JSON where it went wrong), or ""."""
+    return _r(_lib.Rlottie_view_get_error(view))
+
+
+_lib.Rlottie_view_get_name.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_get_name.restype = ctypes.c_char_p
+
+
+def Rlottie_view_get_name(view):
+    """Returns: The name the file gives the animation ("nm"), or ""."""
+    return _r(_lib.Rlottie_view_get_name(view))
+
+
+_lib.Rlottie_view_play.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_play.restype = None
+
+
+def Rlottie_view_play(view):
+    """Plays from the frame it is on (from the start of its segment again when it had completed)."""
+    _lib.Rlottie_view_play(view)
+
+
+_lib.Rlottie_view_pause.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_pause.restype = None
+
+
+def Rlottie_view_pause(view):
+    """Stops on the frame it is on."""
+    _lib.Rlottie_view_pause(view)
+
+
+_lib.Rlottie_view_stop.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_stop.restype = None
+
+
+def Rlottie_view_stop(view):
+    """Stops and goes back to the start of its segment (its end, played backwards)."""
+    _lib.Rlottie_view_stop(view)
+
+
+_lib.Rlottie_view_is_playing.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_is_playing.restype = ctypes.c_int
+
+
+def Rlottie_view_is_playing(view):
+    return _lib.Rlottie_view_is_playing(view)
+
+
+_lib.Rlottie_view_set_autoplay.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rlottie_view_set_autoplay.restype = None
+
+
+def Rlottie_view_set_autoplay(view, autoplay):
+    """R_FALSE: an animation loaded waits for Rlottie_view_play (default R_TRUE). XML: AutoPlay."""
+    _lib.Rlottie_view_set_autoplay(view, autoplay)
+
+
+_lib.Rlottie_view_set_frame.argtypes = [ctypes.c_uint32, ctypes.c_double]
+_lib.Rlottie_view_set_frame.restype = None
+
+
+def Rlottie_view_set_frame(view, frame):
+    """Shows a frame (from 0 to Rlottie_view_get_frame_count; fractions allowed), playing on from it if it plays. XML: Frame."""
+    _lib.Rlottie_view_set_frame(view, frame)
+
+
+_lib.Rlottie_view_get_frame.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_get_frame.restype = ctypes.c_double
+
+
+def Rlottie_view_get_frame(view):
+    return _lib.Rlottie_view_get_frame(view)
+
+
+_lib.Rlottie_view_set_progress.argtypes = [ctypes.c_uint32, ctypes.c_double]
+_lib.Rlottie_view_set_progress.restype = None
+
+
+def Rlottie_view_set_progress(view, progress):
+    """Shows the frame at `progress` (0..1) of its segment. XML: Progress."""
+    _lib.Rlottie_view_set_progress(view, progress)
+
+
+_lib.Rlottie_view_get_progress.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_get_progress.restype = ctypes.c_double
+
+
+def Rlottie_view_get_progress(view):
+    return _lib.Rlottie_view_get_progress(view)
+
+
+_lib.Rlottie_view_set_loop.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rlottie_view_set_loop.restype = None
+
+
+def Rlottie_view_set_loop(view, loop):
+    """R_TRUE (the default): it starts its segment again when it reaches its end; R_FALSE: it stops there. XML: Loop."""
+    _lib.Rlottie_view_set_loop(view, loop)
+
+
+_lib.Rlottie_view_get_loop.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_get_loop.restype = ctypes.c_int
+
+
+def Rlottie_view_get_loop(view):
+    return _lib.Rlottie_view_get_loop(view)
+
+
+_lib.Rlottie_view_set_speed.argtypes = [ctypes.c_uint32, ctypes.c_float]
+_lib.Rlottie_view_set_speed.restype = None
+
+
+def Rlottie_view_set_speed(view, speed):
+    """Speed of the playback (1: as the file says, 2: twice as fast, negative: backwards). XML: Speed."""
+    _lib.Rlottie_view_set_speed(view, speed)
+
+
+_lib.Rlottie_view_get_speed.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_get_speed.restype = ctypes.c_float
+
+
+def Rlottie_view_get_speed(view):
+    return _lib.Rlottie_view_get_speed(view)
+
+
+_lib.Rlottie_view_set_segment.argtypes = [ctypes.c_uint32, ctypes.c_double, ctypes.c_double]
+_lib.Rlottie_view_set_segment.restype = None
+
+
+def Rlottie_view_set_segment(view, from_frame, to_frame):
+    """Plays only the frames from `from_frame` to `to_frame` (an intro,
+    then a loop of its middle). `to_frame` <= `from_frame` plays the whole
+    animation again. XML: Segment="from, to"."""
+    _lib.Rlottie_view_set_segment(view, from_frame, to_frame)
+
+
+_lib.Rlottie_view_get_segment.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double)]
+_lib.Rlottie_view_get_segment.restype = None
+
+
+def Rlottie_view_get_segment(view):
+    from_frame_ = ctypes.c_double()
+    to_frame_ = ctypes.c_double()
+    _lib.Rlottie_view_get_segment(view, ctypes.byref(from_frame_), ctypes.byref(to_frame_))
+    return (from_frame_.value, to_frame_.value)
+
+
+_lib.Rlottie_view_get_frame_count.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_get_frame_count.restype = ctypes.c_double
+
+
+def Rlottie_view_get_frame_count(view):
+    """Returns: The frames of the animation (its end frame); 0 without an animation."""
+    return _lib.Rlottie_view_get_frame_count(view)
+
+
+_lib.Rlottie_view_get_frame_rate.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_get_frame_rate.restype = ctypes.c_float
+
+
+def Rlottie_view_get_frame_rate(view):
+    """Returns: The frames per second of the animation."""
+    return _lib.Rlottie_view_get_frame_rate(view)
+
+
+_lib.Rlottie_view_get_duration.argtypes = [ctypes.c_uint32]
+_lib.Rlottie_view_get_duration.restype = ctypes.c_double
+
+
+def Rlottie_view_get_duration(view):
+    """Returns: The seconds one play of the whole animation lasts at speed 1."""
+    return _lib.Rlottie_view_get_duration(view)
+
+
+_lib.Rlottie_view_get_size.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]
+_lib.Rlottie_view_get_size.restype = None
+
+
+def Rlottie_view_get_size(view):
+    """The size of the animation, in its units (the size the view asks for unless it is given one)."""
+    width_ = ctypes.c_float()
+    height_ = ctypes.c_float()
+    _lib.Rlottie_view_get_size(view, ctypes.byref(width_), ctypes.byref(height_))
+    return (width_.value, height_.value)
+
+
+_lib.Rlottie_view_set_stretch.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rlottie_view_set_stretch.restype = None
+
+
+def Rlottie_view_set_stretch(view, stretch):
+    """How the animation fits the view (default R_STRETCH_FIT), as an Image. XML: Stretch."""
+    _lib.Rlottie_view_set_stretch(view, int(stretch))
+
+
+_lib.Rlottie_view_set_callback.argtypes = [ctypes.c_uint32, RLottieCallback, ctypes.c_void_p]
+_lib.Rlottie_view_set_callback.restype = None
+
+
+def Rlottie_view_set_callback(view, callback, user_data=None):
+    _lib.Rlottie_view_set_callback(view, _callback(RLottieCallback, _adapt_RLottieCallback, callback), user_data)
+
+
+_lib.Rlottie_view_render.argtypes = [ctypes.c_uint32, ctypes.c_double, ctypes.c_int, ctypes.c_int]
+_lib.Rlottie_view_render.restype = ctypes.c_void_p
+
+
+def Rlottie_view_render(view, frame, width, height):
+    """Draws a frame of its animation into tightly packed RGBA8 pixels,
+    fitted in `width` x `height` (at most 4096 each), whatever the view
+    shows: a texture of the application, a test.
+    Returns: The pixels, to release with Rpixels_free; NULL without an animation."""
+    return _lib.Rlottie_view_render(view, frame, width, height)
+
+
+_lib.Rlottie_render.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_double, ctypes.c_int, ctypes.c_int]
+_lib.Rlottie_render.restype = ctypes.c_void_p
+
+
+def Rlottie_render(data, frame, width, height):
+    """Draws a frame of a Lottie animation held in memory into tightly
+    packed RGBA8 pixels, fitted in `width` x `height`, without a widget.
+    Thread-safe.
+    Returns: The pixels, to release with Rpixels_free; NULL when the data is not a Lottie animation."""
+    data = bytes(data) if data is not None else None
+    return _lib.Rlottie_render(data, len(data) if data is not None else 0, frame, width, height)
+
+
+_lib.Rlottie_get_info.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_double)]
+_lib.Rlottie_get_info.restype = ctypes.c_int
+
+
+def Rlottie_get_info(data):
+    """Reads what a Lottie animation held in memory is: its size, its
+    frames per second and its frames. Each pointer may be NULL. Thread-safe.
+    Returns: R_FALSE when the data is not a Lottie animation."""
+    data = bytes(data) if data is not None else None
+    width_ = ctypes.c_float()
+    height_ = ctypes.c_float()
+    frame_rate_ = ctypes.c_float()
+    frame_count_ = ctypes.c_double()
+    result = _lib.Rlottie_get_info(data, len(data) if data is not None else 0, ctypes.byref(width_), ctypes.byref(height_), ctypes.byref(frame_rate_), ctypes.byref(frame_count_))
+    return (result, width_.value, height_.value, frame_rate_.value, frame_count_.value)
 
 
 _lib.Rtext_input_set_text.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
