@@ -205,6 +205,43 @@ static void test_links(void) {
 		CHECK_STR(g_action, "file.save");
 		Raction_unbind("file.save");
 	}
+	/* the tooltip tells where the link under the pointer goes (not for an action link), and goes after */
+	label = markdown_label("See [the notes](D:/docs/notes.md), [save](action:file.save) or [the site](https://example.com/page).");
+	Rwidget_get_rect(label, &x, &y, &w, &h);
+	CHECK_STR(Rwidget_get_tooltip(label), "");
+	{
+		float at;
+		int saw_notes = 0, saw_site = 0, saw_action = 0;
+		for (at = 4.0f; at < w; at += 3.0f) {
+			const char* tip;
+			Rwindow_inject_mouse_move(g_window, x + at, y + h * 0.5f);
+			tip = Rwidget_get_tooltip(label);
+			if (strcmp(tip, "D:/docs/notes.md") == 0) saw_notes = 1;
+			else if (strcmp(tip, "https://example.com/page") == 0) saw_site = 1;
+			else if (tip[0]) saw_action = 1;
+		}
+		CHECK(saw_notes && saw_site && !saw_action);
+		Rwindow_inject_mouse_move(g_window, x + 2.0f, y + h * 0.5f);
+		CHECK_STR(Rwidget_get_tooltip(label), "");
+		/* over a link again, then away from the label */
+		for (at = 4.0f; at < w && !Rwidget_get_tooltip(label)[0]; at += 3.0f) Rwindow_inject_mouse_move(g_window, x + at, y + h * 0.5f);
+		CHECK_STR(Rwidget_get_tooltip(label), "D:/docs/notes.md");
+		Rwindow_inject_mouse_move(g_window, x + at, y + h + 40.0f);
+		CHECK_STR(Rwidget_get_tooltip(label), "");
+		/* a tooltip of the application stays, over a link too */
+		Rwidget_set_tooltip(label, "Notes");
+		for (at = 4.0f; at < w; at += 3.0f) {
+			Rwindow_inject_mouse_move(g_window, x + at, y + h * 0.5f);
+			if (strcmp(Rwidget_get_tooltip(label), "Notes") != 0) break;
+		}
+		CHECK(at >= w);
+		/* the text changes under a hovered link: its address goes with it */
+		Rwidget_set_tooltip(label, NULL);
+		for (at = 4.0f; at < w && !Rwidget_get_tooltip(label)[0]; at += 3.0f) Rwindow_inject_mouse_move(g_window, x + at, y + h * 0.5f);
+		CHECK(Rwidget_get_tooltip(label)[0] != 0);
+		Rlabel_set_text(label, "no links now");
+		CHECK_STR(Rwidget_get_tooltip(label), "");
+	}
 	/* a label without links lets the mouse through, as labels do */
 	label = markdown_label("no link *here*");
 	Rwidget_get_rect(label, &x, &y, &w, &h);
