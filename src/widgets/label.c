@@ -23,11 +23,18 @@ typedef struct rvn_label_t {
 	int markdown;
 	/** The ```mermaid blocks of the Markdown are shown as code, not as diagrams (Rlabel_set_mermaid). */
 	int no_mermaid;
+	/** Fenced code blocks do not show a copy button (Rlabel_set_code_copy). */
+	int no_code_copy;
 	/** The text, parsed and laid out; made when first measured, forgotten when the text changes. */
 	rvn_md_t* md;
 	/** Link under the pointer, link the button went down on; -1 = none. */
 	int hot_link;
 	int pressed_link;
+	/** Code block whose copy button is hovered, pressed, or showing the copied checkmark; -1 = none. */
+	int hot_copy;
+	int pressed_copy;
+	int copied_block;
+	Rid copied_timer;
 	RLabelLinkCallback link_callback;
 	void* link_user;
 	/** Result of Rlabel_get_plain_text. */
@@ -48,6 +55,15 @@ typedef struct rvn_label_t {
 } rvn_label_t;
 
 static float rvn_label_md_x(const rvn_label_t* label);
+static float rvn_label_md_origin_x(const rvn_label_t* label);
+
+static void rvn_label_clear_copied(rvn_label_t* label) {
+	if (label->copied_timer != R_INVALID_ID) {
+		if (Rtimer_is_valid(label->copied_timer)) Rtimer_destroy(label->copied_timer);
+		label->copied_timer = R_INVALID_ID;
+	}
+	label->copied_block = -1;
+}
 
 static void rvn_label_init(rvn_widget_t* widget) {
 	rvn_label_t* label = (rvn_label_t*)widget;
@@ -55,14 +71,23 @@ static void rvn_label_init(rvn_widget_t* widget) {
 	label->align = R_TEXT_ALIGN_LEFT;
 	label->hot_link = -1;
 	label->pressed_link = -1;
+	label->hot_copy = -1;
+	label->pressed_copy = -1;
+	label->copied_block = -1;
+	label->copied_timer = R_INVALID_ID;
 }
 
-/* The label takes the mouse when its text can be selected, when it has links to click, or when it
- * has a tooltip (the hover has to reach it for the tooltip to show; unhandled events still bubble). */
+static void rvn_label_update_cursor(rvn_label_t* label) {
+	label->base.cursor = (label->hot_link >= 0 || label->hot_copy >= 0) ? R_CURSOR_HAND : (label->selectable ? R_CURSOR_IBEAM : (RCursor)0);
+}
+
+/* The label takes the mouse when its text can be selected, when it has links or code-block copy buttons
+ * to click, or when it has a tooltip (the hover has to reach it; unhandled events still bubble). */
 static void rvn_label_update_hit(rvn_label_t* label) {
-	if (label->selectable || label->base.tooltip || (label->markdown && label->md && rvn_md_link_count(label->md) > 0)) label->base.flags &= ~RVN_WF_NO_HIT;
+	int md_hit = label->markdown && label->md && (rvn_md_link_count(label->md) > 0 || (!label->no_code_copy && rvn_md_code_block_count(label->md) > 0));
+	if (label->selectable || label->base.tooltip || md_hit) label->base.flags &= ~RVN_WF_NO_HIT;
 	else label->base.flags |= RVN_WF_NO_HIT;
-	label->base.cursor = label->selectable ? R_CURSOR_IBEAM : (RCursor)0;
+	rvn_label_update_cursor(label);
 }
 
 void rvn_label_tooltip_changed(rvn_widget_t* widget) {
@@ -74,6 +99,9 @@ static void rvn_label_forget(rvn_label_t* label) {
 	label->md = NULL;
 	label->hot_link = -1;
 	label->pressed_link = -1;
+	label->hot_copy = -1;
+	label->pressed_copy = -1;
+	rvn_label_clear_copied(label);
 	/* (the offsets were in the old text) */
 	label->anchor = label->caret = 0;
 	label->selecting = 0;
@@ -82,6 +110,7 @@ static void rvn_label_forget(rvn_label_t* label) {
 
 static void rvn_label_destroy(rvn_widget_t* widget) {
 	rvn_label_t* label = (rvn_label_t*)widget;
+	rvn_label_clear_copied(label);
 	rvn_md_free(label->md);
 	rvn_free(label->text);
 	rvn_free(label->plain);
@@ -97,7 +126,8 @@ static rvn_md_t* rvn_label_md(rvn_label_t* label) {
 	if (!label->md) {
 		label->md = rvn_md_parse(label->text);
 		rvn_md_set_mermaid(label->md, !label->no_mermaid);
-		/* a label does not take the mouse, unless it has links to click (or its text can be selected) */
+		rvn_md_set_code_copy(label->md, !label->no_code_copy);
+		/* a label does not take the mouse, unless it has links/copy buttons to click (or its text can be selected) */
 		rvn_label_update_hit(label);
 	}
 	return label->md;
@@ -358,6 +388,42 @@ static float rvn_label_md_x(const rvn_label_t* label) {
 	return floorf(rvn_maxf(0.0f, label->base.rect.w - label->base.desired.x) * align);
 }
 
+static float rvn_label_md_origin_x(const rvn_label_t* label) {
+	const rvn_widget_t* widget = &label->base;
+	return rvn_widget_is_rtl(widget) ? rvn_maxf(0.0f, widget->rect.w - widget->desired.x) - rvn_label_md_x(label) : rvn_label_md_x(label);
+}
+
+static void rvn_label_copy_timer(Rid timer, void* user_data) {
+	rvn_widget_t* widget = rvn_widget_get((Rid)(uintptr_t)user_data);
+	rvn_label_t* label;
+	RVN_UNUSED(timer);
+	if (!widget || widget->cls->type != R_WIDGET_LABEL) return;
+	label = (rvn_label_t*)widget;
+	label->copied_timer = R_INVALID_ID;
+	if (label->copied_block >= 0) {
+		label->copied_block = -1;
+		rvn_widget_invalidate_paint(widget);
+	}
+}
+
+static void rvn_label_copy_code_block(rvn_label_t* label, int block_index) {
+	size_t length = 0;
+	const char* text;
+	char* copy;
+	if (!label->md) return;
+	text = rvn_md_code_text(label->md, block_index, &length);
+	if (!text) return;
+	copy = rvn_strndup(text, length);
+	if (copy) {
+		Rclipboard_set_text(copy);
+		rvn_free(copy);
+	}
+	rvn_label_clear_copied(label);
+	label->copied_block = block_index;
+	label->copied_timer = Rtimer_create(1.5, R_FALSE, rvn_label_copy_timer, (void*)(uintptr_t)label->base.id);
+	rvn_widget_invalidate_paint(&label->base);
+}
+
 static void rvn_label_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_label_t* label = (rvn_label_t*)widget;
 	rvn_font_t* font = rvn_font_resolve(label->font);
@@ -383,15 +449,20 @@ static void rvn_label_paint(rvn_widget_t* widget, RPainter* painter) {
 	clipped = widget->desired.x > widget->rect.w + 0.5f || widget->desired.y > widget->rect.h + 0.5f;
 	if (label->markdown) {
 		float ox;
+		rvn_md_paint_t md_state;
 		/* (laid out when it was measured) */
 		if (!label->md) return;
 		ox = painter->rtl ? rvn_maxf(0.0f, widget->rect.w - widget->desired.x) - rvn_label_md_x(label) : rvn_label_md_x(label);
 		if (clipped) rvn_paint_push_clip(painter, rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h));
-		if (label->anchor != label->caret) {
-			rvn_md_paint_selection(label->md, painter, ox, 0.0f, rvn_label_sel_from(label), rvn_label_sel_to(label), rvn_widget_color(widget, R_COLOR_SELECTION));
-		}
-		rvn_md_paint(label->md, widget, painter, ox, 0.0f, color,
-			painter->enabled ? label->hot_link : -1);
+		md_state.hot_link = painter->enabled ? label->hot_link : -1;
+		md_state.sel_from = rvn_label_sel_from(label);
+		md_state.sel_to = rvn_label_sel_to(label);
+		md_state.selection = rvn_widget_color(widget, R_COLOR_SELECTION);
+		md_state.code_copy = !label->no_code_copy;
+		md_state.hot_copy = painter->enabled ? label->hot_copy : -1;
+		md_state.pressed_copy = painter->enabled ? label->pressed_copy : -1;
+		md_state.copied_block = label->copied_block;
+		rvn_md_paint(label->md, widget, painter, ox, 0.0f, color, &md_state);
 		if (clipped) rvn_paint_pop_clip(painter);
 		return;
 	}
@@ -413,11 +484,12 @@ static void rvn_label_paint(rvn_widget_t* widget, RPainter* painter) {
 	if (clipped) rvn_paint_pop_clip(painter);
 }
 
-static void rvn_label_set_hot(rvn_widget_t* widget, int link) {
+static void rvn_label_set_hot(rvn_widget_t* widget, int link, int copy) {
 	rvn_label_t* label = (rvn_label_t*)widget;
-	if (label->hot_link == link) return;
+	if (label->hot_link == link && label->hot_copy == copy) return;
 	label->hot_link = link;
-	widget->cursor = link >= 0 ? R_CURSOR_HAND : (label->selectable ? R_CURSOR_IBEAM : (RCursor)0);
+	label->hot_copy = copy;
+	rvn_label_update_cursor(label);
 	rvn_widget_invalidate_paint(widget);
 }
 
@@ -527,18 +599,36 @@ static int rvn_label_select_event(rvn_widget_t* widget, const REvent* event) {
 
 static int rvn_label_event(rvn_widget_t* widget, const REvent* event) {
 	rvn_label_t* label = (rvn_label_t*)widget;
-	int link;
+	int link, copy;
 	if (label->markdown && label->md) {
+		float mx = event->local_x - rvn_label_md_origin_x(label);
+		float my = event->local_y;
 		switch (event->type) {
 			case R_EVENT_MOUSE_MOVE:
-				rvn_label_set_hot(widget, label->selecting ? -1 : rvn_md_link_at(label->md, event->local_x - rvn_label_md_x(label), event->local_y));
+				if (label->selecting) {
+					rvn_label_set_hot(widget, -1, -1);
+				} else {
+					copy = !label->no_code_copy ? rvn_md_code_copy_at(label->md, mx, my) : -1;
+					link = (copy >= 0 || label->pressed_copy >= 0) ? -1 : rvn_md_link_at(label->md, mx, my);
+					rvn_label_set_hot(widget, link, copy);
+					if (label->pressed_copy >= 0) return R_TRUE;
+				}
 				break;
 			case R_EVENT_MOUSE_LEAVE:
-				rvn_label_set_hot(widget, -1);
+				rvn_label_set_hot(widget, -1, -1);
 				break;
 			case R_EVENT_MOUSE_DOWN:
 				if (event->button != R_MOUSE_LEFT) break;
-				link = rvn_md_link_at(label->md, event->local_x - rvn_label_md_x(label), event->local_y);
+				copy = !label->no_code_copy ? rvn_md_code_copy_at(label->md, mx, my) : -1;
+				if (copy >= 0) {
+					label->pressed_copy = copy;
+					label->pressed_link = -1;
+					rvn_label_set_hot(widget, -1, copy);
+					rvn_widget_capture_mouse(widget);
+					rvn_widget_invalidate_paint(widget);
+					return R_TRUE;
+				}
+				link = rvn_md_link_at(label->md, mx, my);
 				label->pressed_link = link;
 				/* a link is clicked, not selected (text that is not a link lets the click go to what holds the label) */
 				if (link >= 0) {
@@ -548,13 +638,30 @@ static int rvn_label_event(rvn_widget_t* widget, const REvent* event) {
 				break;
 			case R_EVENT_MOUSE_UP:
 				if (event->button != R_MOUSE_LEFT) break;
-				link = rvn_md_link_at(label->md, event->local_x - rvn_label_md_x(label), event->local_y);
+				if (label->pressed_copy >= 0) {
+					int pressed = label->pressed_copy;
+					copy = !label->no_code_copy ? rvn_md_code_copy_at(label->md, mx, my) : -1;
+					label->pressed_copy = -1;
+					rvn_widget_release_mouse(widget);
+					rvn_label_set_hot(widget, copy >= 0 ? -1 : rvn_md_link_at(label->md, mx, my), copy);
+					if (copy >= 0 && copy == pressed) rvn_label_copy_code_block(label, copy);
+					else rvn_widget_invalidate_paint(widget);
+					return R_TRUE;
+				}
+				link = rvn_md_link_at(label->md, mx, my);
 				if (link >= 0 && link == label->pressed_link) {
 					label->pressed_link = -1;
 					rvn_label_follow(widget, link);
 					return R_TRUE;
 				}
 				label->pressed_link = -1;
+				break;
+			case R_EVENT_FOCUS_LOST:
+				if (label->pressed_copy >= 0) {
+					label->pressed_copy = -1;
+					rvn_widget_release_mouse(widget);
+					rvn_widget_invalidate_paint(widget);
+				}
 				break;
 			default:
 				break;
@@ -623,6 +730,10 @@ static int rvn_label_set_attribute(rvn_widget_t* widget, const char* name, const
 	} else if (RVN_ATTR("Mermaid")) {
 		if (!rvn_parse_bool(value, &flag)) return R_FALSE;
 		Rlabel_set_mermaid(widget->id, flag);
+		return R_TRUE;
+	} else if (RVN_ATTR("CodeCopy")) {
+		if (!rvn_parse_bool(value, &flag)) return R_FALSE;
+		Rlabel_set_code_copy(widget->id, flag);
 		return R_TRUE;
 	} else if (RVN_ATTR("Selectable")) {
 		if (!rvn_parse_bool(value, &flag)) return R_FALSE;
@@ -734,9 +845,13 @@ void Rlabel_set_mermaid(Rid id, int enabled) {
 		label->no_mermaid = !enabled;
 		/* (the selection counts in the text shown, which changes) */
 		label->anchor = label->caret = 0;
+		label->hot_copy = -1;
+		label->pressed_copy = -1;
+		rvn_label_clear_copied(label);
 		if (label->md) rvn_md_set_mermaid(label->md, enabled);
 		rvn_free(label->plain);
 		label->plain = NULL;
+		rvn_label_update_hit(label);
 		rvn_widget_invalidate_layout(widget);
 	}
 }
@@ -744,6 +859,29 @@ void Rlabel_set_mermaid(Rid id, int enabled) {
 int Rlabel_get_mermaid(Rid id) {
 	RVN_WIDGET(widget, id, R_WIDGET_LABEL, R_FALSE);
 	return !((rvn_label_t*)widget)->no_mermaid;
+}
+
+void Rlabel_set_code_copy(Rid id, int enabled) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_LABEL);
+	{
+		rvn_label_t* label = (rvn_label_t*)widget;
+		if (label->no_code_copy == !enabled) return;
+		label->no_code_copy = !enabled;
+		label->hot_copy = -1;
+		if (label->pressed_copy >= 0) {
+			label->pressed_copy = -1;
+			rvn_widget_release_mouse(widget);
+		}
+		rvn_label_clear_copied(label);
+		if (label->md) rvn_md_set_code_copy(label->md, enabled);
+		rvn_label_update_hit(label);
+		rvn_widget_invalidate_layout(widget);
+	}
+}
+
+int Rlabel_get_code_copy(Rid id) {
+	RVN_WIDGET(widget, id, R_WIDGET_LABEL, R_FALSE);
+	return !((rvn_label_t*)widget)->no_code_copy;
 }
 
 int rvn_label_diagram_count(rvn_widget_t* widget) {
