@@ -9,6 +9,7 @@
 
 #include "../widgets/common.h"
 #include "xml.h"
+#include <float.h>
 
 /* ---------------------------------------------------------------------------
  *  Values
@@ -61,6 +62,8 @@ static int rvn_read_number(const char** cursor, float* value) {
 			p = e;
 		}
 	}
+	/* (beyond the range of a float, the conversion would be undefined: "1e999", 300 digits) */
+	if (!(result <= FLT_MAX)) return R_FALSE;
 	*value = (float)(negative ? -result : result);
 	*cursor = p;
 	return R_TRUE;
