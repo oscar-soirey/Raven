@@ -589,6 +589,8 @@ const _symbols = {
 	Rlabel_get_markdown: { args: ["u32"], returns: "i32" },
 	Rlabel_set_mermaid: { args: ["u32", "i32"], returns: "void" },
 	Rlabel_get_mermaid: { args: ["u32"], returns: "i32" },
+	Rlabel_set_code_copy: { args: ["u32", "i32"], returns: "void" },
+	Rlabel_get_code_copy: { args: ["u32"], returns: "i32" },
 	Rlabel_set_link_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rlabel_get_plain_text: { args: ["u32"], returns: "cstring" },
 	Rlabel_set_selectable: { args: ["u32", "i32"], returns: "void" },
@@ -12355,6 +12357,19 @@ export function Rlabel_set_mermaid(label: Rid, enabled: number): void {
 
 export function Rlabel_get_mermaid(label: Rid): number {
 	return _lib.Rlabel_get_mermaid(label);
+}
+
+/**
+ * Markdown: shows a floating copy button in the top-right corner
+ * of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+ * off). Clicking it copies the raw code of the block to the clipboard.
+ */
+export function Rlabel_set_code_copy(label: Rid, enabled: number): void {
+	_lib.Rlabel_set_code_copy(label, enabled);
+}
+
+export function Rlabel_get_code_copy(label: Rid): number {
+	return _lib.Rlabel_get_code_copy(label);
 }
 
 export function Rlabel_set_link_callback(label: Rid, callback: RLabelLinkCallback | Pointer | null, user_data: RPointer = null): void {

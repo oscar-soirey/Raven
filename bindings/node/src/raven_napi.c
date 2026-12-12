@@ -465,6 +465,8 @@ static struct {
 	int (*Rlabel_get_markdown)(Rid);
 	void (*Rlabel_set_mermaid)(Rid, int);
 	int (*Rlabel_get_mermaid)(Rid);
+	void (*Rlabel_set_code_copy)(Rid, int);
+	int (*Rlabel_get_code_copy)(Rid);
 	void (*Rlabel_set_link_callback)(Rid, RLabelLinkCallback, void*);
 	const char* (*Rlabel_get_plain_text)(Rid);
 	void (*Rlabel_set_selectable)(Rid, int);
@@ -2257,6 +2259,8 @@ static const struct {
 	{"Rlabel_get_markdown", offsetof(__typeof__(rn), Rlabel_get_markdown)},
 	{"Rlabel_set_mermaid", offsetof(__typeof__(rn), Rlabel_set_mermaid)},
 	{"Rlabel_get_mermaid", offsetof(__typeof__(rn), Rlabel_get_mermaid)},
+	{"Rlabel_set_code_copy", offsetof(__typeof__(rn), Rlabel_set_code_copy)},
+	{"Rlabel_get_code_copy", offsetof(__typeof__(rn), Rlabel_get_code_copy)},
 	{"Rlabel_set_link_callback", offsetof(__typeof__(rn), Rlabel_set_link_callback)},
 	{"Rlabel_get_plain_text", offsetof(__typeof__(rn), Rlabel_get_plain_text)},
 	{"Rlabel_set_selectable", offsetof(__typeof__(rn), Rlabel_set_selectable)},
@@ -13195,6 +13199,33 @@ static napi_value rn_w_Rlabel_get_mermaid(napi_env env, napi_callback_info info)
 	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	int value_ = rn.Rlabel_get_mermaid((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rlabel_set_code_copy(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rlabel_set_code_copy((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rlabel_get_code_copy(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rlabel_get_code_copy((Rid)a0);
 	napi_create_int32(env, (int32_t)value_, &result_);
 	return result_;
 }
@@ -36147,6 +36178,8 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rlabel_get_markdown", NULL, rn_w_Rlabel_get_markdown, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_mermaid", NULL, rn_w_Rlabel_set_mermaid, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_get_mermaid", NULL, rn_w_Rlabel_get_mermaid, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlabel_set_code_copy", NULL, rn_w_Rlabel_set_code_copy, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlabel_get_code_copy", NULL, rn_w_Rlabel_get_code_copy, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_link_callback", NULL, rn_w_Rlabel_set_link_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_get_plain_text", NULL, rn_w_Rlabel_get_plain_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_selectable", NULL, rn_w_Rlabel_set_selectable, NULL, NULL, NULL, napi_enumerable, NULL},

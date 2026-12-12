@@ -3904,6 +3904,11 @@ extern "C" {
     /// they are shown as code. A diagram wider than the label is scaled down.
     pub fn Rlabel_set_mermaid(label: Rid, enabled: c_int);
     pub fn Rlabel_get_mermaid(label: Rid) -> c_int;
+    /// Markdown: shows a floating copy button in the top-right corner
+    /// of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+    /// off). Clicking it copies the raw code of the block to the clipboard.
+    pub fn Rlabel_set_code_copy(label: Rid, enabled: c_int);
+    pub fn Rlabel_get_code_copy(label: Rid) -> c_int;
     pub fn Rlabel_set_link_callback(label: Rid, callback: RLabelLinkCallback, user_data: *mut c_void);
     /// The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.
     pub fn Rlabel_get_plain_text(label: Rid) -> *const c_char;

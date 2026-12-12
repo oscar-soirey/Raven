@@ -3714,6 +3714,17 @@ func LabelGetMermaid(label ID) int {
 	return int(C.Rlabel_get_mermaid(C.Rid(label)))
 }
 
+// LabelSetCodeCopy: Markdown: shows a floating copy button in the top-right corner of fenced code blocks (on
+// by default; CodeCopy="false" in XML turns it off). Clicking it copies the raw code of the block to the
+// clipboard.
+func LabelSetCodeCopy(label ID, enabled int) {
+	C.Rlabel_set_code_copy(C.Rid(label), C.int(enabled))
+}
+
+func LabelGetCodeCopy(label ID) int {
+	return int(C.Rlabel_get_code_copy(C.Rid(label)))
+}
+
 // LabelGetPlainText: The text of a Markdown label without its marks, as a reader sees it. Valid until the
 // next call.
 func LabelGetPlainText(label ID) string {

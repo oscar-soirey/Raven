@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1282 of the 1786 functions of the C API are here, 32 are written by hand (the other files of this
+// 1284 of the 1788 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 472 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -2357,6 +2357,17 @@ label_set_mermaid :: proc(label: Widget, enabled: bool) {
 
 label_get_mermaid :: proc(label: Widget) -> bool {
 	return raw.Rlabel_get_mermaid(raw.Rid(label)) != 0
+}
+
+// Markdown: shows a floating copy button in the top-right corner
+// of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+// off). Clicking it copies the raw code of the block to the clipboard.
+label_set_code_copy :: proc(label: Widget, enabled: bool) {
+	raw.Rlabel_set_code_copy(raw.Rid(label), (1 if enabled else 0))
+}
+
+label_get_code_copy :: proc(label: Widget) -> bool {
+	return raw.Rlabel_get_code_copy(raw.Rid(label)) != 0
 }
 
 // The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.

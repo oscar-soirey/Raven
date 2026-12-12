@@ -1964,6 +1964,8 @@ void Rlabel_set_markdown(Rid label, int enabled);
 int Rlabel_get_markdown(Rid label);
 void Rlabel_set_mermaid(Rid label, int enabled);
 int Rlabel_get_mermaid(Rid label);
+void Rlabel_set_code_copy(Rid label, int enabled);
+int Rlabel_get_code_copy(Rid label);
 void Rlabel_set_link_callback(Rid label, RLabelLinkCallback callback, void* user_data);
 const char* Rlabel_get_plain_text(Rid label);
 void Rlabel_set_selectable(Rid label, int selectable);

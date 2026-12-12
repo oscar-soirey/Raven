@@ -336,6 +336,84 @@ static void test_unclosed_marks(void) {
 	free(text);
 }
 
+static void test_code_selection_and_copy(void) {
+	const char* long_code =
+		"const long_line = \"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\";\n"
+		"const y = 2;";
+	const char* long_md =
+		"```zig\n"
+		"const long_line = \"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\";\n"
+		"const y = 2;\n"
+		"```";
+	Rid label;
+	float x, y, w, h;
+
+	/* 1. Mouse selection inside a code block preserves blank lines and indentation on Ctrl+C */
+	label = markdown_label("```c\nint a = 1;\n\n  int b = 2;\n```");
+	CHECK(Rlabel_get_code_copy(label));
+	Rlabel_set_selectable(label, R_TRUE);
+	Rdraw_frame();
+	Rwidget_get_rect(label, &x, &y, &w, &h);
+	Rclipboard_set_text("before");
+	Rwindow_inject_mouse_move(g_window, x + 2.0f, y + 10.0f);
+	Rwindow_inject_mouse_button(g_window, R_MOUSE_LEFT, R_TRUE);
+	Rwindow_inject_mouse_move(g_window, x + w - 36.0f, y + h - 8.0f);
+	Rwindow_inject_mouse_button(g_window, R_MOUSE_LEFT, R_FALSE);
+	Rdraw_frame();
+	CHECK_STR(Rlabel_get_selected_text(label), "int a = 1;\n\n  int b = 2;");
+	test_key(g_window, R_KEY_C, R_MOD_CTRL);
+	CHECK_STR(Rclipboard_get_text(), "int a = 1;\n\n  int b = 2;");
+
+	/* 2. Copy button works by default even when Selectable is false, and copies full untruncated code */
+	label = markdown_label(long_md);
+	CHECK(!Rlabel_get_selectable(label));
+	CHECK(Rlabel_get_code_copy(label));
+	Rwidget_get_rect(label, &x, &y, &w, &h);
+	Rclipboard_set_text("before");
+	Rwindow_inject_mouse_move(g_window, x + w - 16.0f, y + 16.0f);
+	CHECK(Rwindow_get_hovered_widget(g_window) == label);
+	test_click_at(g_window, x + w - 16.0f, y + 16.0f);
+	Rdraw_frame();
+	CHECK_STR(Rclipboard_get_text(), long_code);
+
+	/* 3. Clicking the copy button on a selectable label copies without starting a selection */
+	Rlabel_set_selectable(label, R_TRUE);
+	Rlabel_clear_selection(label);
+	Rdraw_frame();
+	Rclipboard_set_text("before");
+	test_click_at(g_window, x + w - 16.0f, y + 16.0f);
+	Rdraw_frame();
+	CHECK_STR(Rclipboard_get_text(), long_code);
+	CHECK_STR(Rlabel_get_selected_text(label), "");
+
+	/* 4. CodeCopy can be turned off via C API and XML attribute */
+	Rlabel_set_selectable(label, R_FALSE);
+	Rlabel_set_code_copy(label, R_FALSE);
+	CHECK(!Rlabel_get_code_copy(label));
+	Rdraw_frame();
+	Rclipboard_set_text("before");
+	Rwindow_inject_mouse_move(g_window, x + w - 16.0f, y + 16.0f);
+	CHECK(Rwindow_get_hovered_widget(g_window) != label);
+	test_click_at(g_window, x + w - 16.0f, y + 16.0f);
+	CHECK_STR(Rclipboard_get_text(), "before");
+	CHECK(Rwidget_set_attribute(label, "CodeCopy", "true"));
+	CHECK(Rlabel_get_code_copy(label));
+	CHECK(Rwidget_set_attribute(label, "CodeCopy", "false"));
+	CHECK(!Rlabel_get_code_copy(label));
+
+	/* 5. Rendered Mermaid diagrams do not show a copy button; turning Mermaid off shows code + copy button */
+	label = markdown_label("```mermaid\ngraph LR\n  A --> B\n```");
+	Rwidget_get_rect(label, &x, &y, &w, &h);
+	Rwindow_inject_mouse_move(g_window, x + w - 16.0f, y + 16.0f);
+	CHECK(Rwindow_get_hovered_widget(g_window) != label);
+	Rlabel_set_mermaid(label, R_FALSE);
+	Rdraw_frame();
+	Rwidget_get_rect(label, &x, &y, &w, &h);
+	Rclipboard_set_text("before");
+	test_click_at(g_window, x + w - 16.0f, y + 16.0f);
+	CHECK_STR(Rclipboard_get_text(), "graph LR\n  A --> B");
+}
+
 int main(void) {
 	if (!test_init(0)) {
 		printf("test_markdown: cannot initialize Raven\n");
@@ -348,6 +426,7 @@ int main(void) {
 	RUN(test_fonts);
 	RUN(test_editor);
 	RUN(test_unclosed_marks);
+	RUN(test_code_selection_and_copy);
 	Rwindow_destroy(g_window);
 	Rshutdown();
 	return test_report("test_markdown");

@@ -6196,6 +6196,15 @@ export function Rlabel_set_mermaid(label: Rid, enabled: number): void;
 
 export function Rlabel_get_mermaid(label: Rid): number;
 
+/**
+ * Markdown: shows a floating copy button in the top-right corner
+ * of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+ * off). Clicking it copies the raw code of the block to the clipboard.
+ */
+export function Rlabel_set_code_copy(label: Rid, enabled: number): void;
+
+export function Rlabel_get_code_copy(label: Rid): number;
+
 export function Rlabel_set_link_callback(label: Rid, callback: RLabelLinkCallback | PointerLike | null, user_data?: RPointer): void;
 
 /** The text of a Markdown label without its marks, as a reader sees it. Valid until the next call. */

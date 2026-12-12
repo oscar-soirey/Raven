@@ -15072,6 +15072,36 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rlabel_set_code_copy$;
+
+    /**
+     * Markdown: shows a floating copy button in the top-right corner
+     * of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+     * off). Clicking it copies the raw code of the block to the clipboard.
+     */
+    public static void Rlabel_set_code_copy(int label, int enabled) {
+        MethodHandle $h = Rlabel_set_code_copy$;
+        if ($h == null) Rlabel_set_code_copy$ = $h = find("Rlabel_set_code_copy", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(label, enabled);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rlabel_get_code_copy$;
+
+    public static int Rlabel_get_code_copy(int label) {
+        MethodHandle $h = Rlabel_get_code_copy$;
+        if ($h == null) Rlabel_get_code_copy$ = $h = find("Rlabel_get_code_copy", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(label);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rlabel_set_link_callback$;
 
     public static void Rlabel_set_link_callback(int label, RLabelLinkCallback callback, MemorySegment user_data) {
