@@ -3888,6 +3888,11 @@ proc Rlabel_set_mermaid*(label: Rid, enabled: cint) {.rapi.}
   ## as diagrams (on by default; see MERMAID VIEW in raven_tools.h). Off,
   ## they are shown as code. A diagram wider than the label is scaled down.
 proc Rlabel_get_mermaid*(label: Rid): cint {.rapi.}
+proc Rlabel_set_code_copy*(label: Rid, enabled: cint) {.rapi.}
+  ## Markdown: shows a floating copy button in the top-right corner
+  ## of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+  ## off). Clicking it copies the raw code of the block to the clipboard.
+proc Rlabel_get_code_copy*(label: Rid): cint {.rapi.}
 proc Rlabel_set_link_callback*(label: Rid, callback: RLabelLinkCallback, user_data: pointer) {.rapi.}
 proc Rlabel_get_plain_text*(label: Rid): cstring {.rapi.}
   ## The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.

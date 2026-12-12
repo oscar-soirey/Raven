@@ -5040,6 +5040,15 @@ extern fn void r_label_set_mermaid(Rid label, CInt enabled) @cname("Rlabel_set_m
 
 extern fn CInt r_label_get_mermaid(Rid label) @cname("Rlabel_get_mermaid");
 
+<*
+ Markdown: shows a floating copy button in the top-right corner
+ of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+ off). Clicking it copies the raw code of the block to the clipboard.
+*>
+extern fn void r_label_set_code_copy(Rid label, CInt enabled) @cname("Rlabel_set_code_copy");
+
+extern fn CInt r_label_get_code_copy(Rid label) @cname("Rlabel_get_code_copy");
+
 extern fn void r_label_set_link_callback(Rid label, RLabelLinkCallback callback, void* user_data) @cname("Rlabel_set_link_callback");
 
 <* The text of a Markdown label without its marks, as a reader sees it. Valid until the next call. *>

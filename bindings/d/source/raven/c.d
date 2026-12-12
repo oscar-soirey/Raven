@@ -4199,6 +4199,11 @@ int Rlabel_get_markdown(Rid label);
 /// they are shown as code. A diagram wider than the label is scaled down.
 void Rlabel_set_mermaid(Rid label, int enabled);
 int Rlabel_get_mermaid(Rid label);
+/// Markdown: shows a floating copy button in the top-right corner
+/// of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+/// off). Clicking it copies the raw code of the block to the clipboard.
+void Rlabel_set_code_copy(Rid label, int enabled);
+int Rlabel_get_code_copy(Rid label);
 void Rlabel_set_link_callback(Rid label, RLabelLinkCallback callback, void* user_data);
 /// The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.
 const(char)* Rlabel_get_plain_text(Rid label);

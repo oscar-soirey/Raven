@@ -3924,6 +3924,15 @@ fn void Label.set_mermaid(self, bool enabled) @inline => c::r_label_set_mermaid(
 
 fn CInt Label.get_mermaid(self) @inline => c::r_label_get_mermaid((c::Rid)self);
 
+<*
+ Markdown: shows a floating copy button in the top-right corner
+ of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+ off). Clicking it copies the raw code of the block to the clipboard.
+*>
+fn void Label.set_code_copy(self, bool enabled) @inline => c::r_label_set_code_copy((c::Rid)self, (CInt)enabled);
+
+fn CInt Label.get_code_copy(self) @inline => c::r_label_get_code_copy((c::Rid)self);
+
 fn void Label.set_link_callback(self, LabelLinkCallback callback, void* user_data) @inline => c::r_label_set_link_callback((c::Rid)self, (c::RLabelLinkCallback)callback, user_data);
 
 <* The text of a Markdown label without its marks, as a reader sees it. Valid until the next call. *>

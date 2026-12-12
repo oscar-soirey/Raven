@@ -511,6 +511,8 @@ typedef struct rl_table {
 	int (*Rlabel_get_markdown)(Rid);
 	void (*Rlabel_set_mermaid)(Rid, int);
 	int (*Rlabel_get_mermaid)(Rid);
+	void (*Rlabel_set_code_copy)(Rid, int);
+	int (*Rlabel_get_code_copy)(Rid);
 	void (*Rlabel_set_link_callback)(Rid, RLabelLinkCallback, void*);
 	const char* (*Rlabel_get_plain_text)(Rid);
 	void (*Rlabel_set_selectable)(Rid, int);
@@ -2305,6 +2307,8 @@ static const struct {
 	{"Rlabel_get_markdown", offsetof(rl_table, Rlabel_get_markdown)},
 	{"Rlabel_set_mermaid", offsetof(rl_table, Rlabel_set_mermaid)},
 	{"Rlabel_get_mermaid", offsetof(rl_table, Rlabel_get_mermaid)},
+	{"Rlabel_set_code_copy", offsetof(rl_table, Rlabel_set_code_copy)},
+	{"Rlabel_get_code_copy", offsetof(rl_table, Rlabel_get_code_copy)},
 	{"Rlabel_set_link_callback", offsetof(rl_table, Rlabel_set_link_callback)},
 	{"Rlabel_get_plain_text", offsetof(rl_table, Rlabel_get_plain_text)},
 	{"Rlabel_set_selectable", offsetof(rl_table, Rlabel_set_selectable)},
@@ -15966,6 +15970,32 @@ static int rl_w_Rlabel_get_mermaid(lua_State* L) {
 	a0 = rl_u32(L, 1, NULL);
 	{
 		int value_ = RL(Rlabel_get_mermaid)((Rid)a0);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rlabel_set_code_copy(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	RL(Rlabel_set_code_copy)((Rid)a0, (int)a1);
+	return results_;
+}
+
+static int rl_w_Rlabel_get_code_copy(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		int value_ = RL(Rlabel_get_code_copy)((Rid)a0);
 		lua_pushinteger(L, (lua_Integer)value_);
 		results_++;
 	}
@@ -37053,6 +37083,8 @@ static const luaL_Reg rl_functions[] = {
 	{"Rlabel_get_markdown", rl_w_Rlabel_get_markdown},
 	{"Rlabel_set_mermaid", rl_w_Rlabel_set_mermaid},
 	{"Rlabel_get_mermaid", rl_w_Rlabel_get_mermaid},
+	{"Rlabel_set_code_copy", rl_w_Rlabel_set_code_copy},
+	{"Rlabel_get_code_copy", rl_w_Rlabel_get_code_copy},
 	{"Rlabel_set_link_callback", rl_w_Rlabel_set_link_callback},
 	{"Rlabel_get_plain_text", rl_w_Rlabel_get_plain_text},
 	{"Rlabel_set_selectable", rl_w_Rlabel_set_selectable},

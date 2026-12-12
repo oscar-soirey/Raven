@@ -7939,6 +7939,25 @@ def Rlabel_get_mermaid(label):
     return _lib.Rlabel_get_mermaid(label)
 
 
+_lib.Rlabel_set_code_copy.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rlabel_set_code_copy.restype = None
+
+
+def Rlabel_set_code_copy(label, enabled):
+    """Markdown: shows a floating copy button in the top-right corner
+    of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+    off). Clicking it copies the raw code of the block to the clipboard."""
+    _lib.Rlabel_set_code_copy(label, enabled)
+
+
+_lib.Rlabel_get_code_copy.argtypes = [ctypes.c_uint32]
+_lib.Rlabel_get_code_copy.restype = ctypes.c_int
+
+
+def Rlabel_get_code_copy(label):
+    return _lib.Rlabel_get_code_copy(label)
+
+
 _lib.Rlabel_set_link_callback.argtypes = [ctypes.c_uint32, RLabelLinkCallback, ctypes.c_void_p]
 _lib.Rlabel_set_link_callback.restype = None
 

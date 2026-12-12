@@ -6789,6 +6789,13 @@ foreign import ccall safe "Rlabel_set_mermaid" rlabel_set_mermaid :: Rid -> CInt
 
 foreign import ccall safe "Rlabel_get_mermaid" rlabel_get_mermaid :: Rid -> IO CInt
 
+-- | Markdown: shows a floating copy button in the top-right corner
+-- of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+-- off). Clicking it copies the raw code of the block to the clipboard.
+foreign import ccall safe "Rlabel_set_code_copy" rlabel_set_code_copy :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rlabel_get_code_copy" rlabel_get_code_copy :: Rid -> IO CInt
+
 foreign import ccall safe "Rlabel_set_link_callback" rlabel_set_link_callback :: Rid -> RLabelLinkCallback -> Ptr () -> IO ()
 
 -- | The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.

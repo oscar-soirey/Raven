@@ -3861,6 +3861,11 @@ foreign lib {
 	// they are shown as code. A diagram wider than the label is scaled down.
 	Rlabel_set_mermaid :: proc(label: Rid, enabled: i32) ---
 	Rlabel_get_mermaid :: proc(label: Rid) -> i32 ---
+	// Markdown: shows a floating copy button in the top-right corner
+	// of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+	// off). Clicking it copies the raw code of the block to the clipboard.
+	Rlabel_set_code_copy :: proc(label: Rid, enabled: i32) ---
+	Rlabel_get_code_copy :: proc(label: Rid) -> i32 ---
 	Rlabel_set_link_callback :: proc(label: Rid, callback: RLabelLinkCallback, user_data: rawptr) ---
 	// The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.
 	Rlabel_get_plain_text :: proc(label: Rid) -> cstring ---
