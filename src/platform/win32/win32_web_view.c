@@ -1858,6 +1858,17 @@ void rvn_wv2_focus(rvn_pweb_view_t* view, int focused) {
 	rvn_wv2_leave();
 }
 
+void rvn_wv2_parent_moved(void* parent) {
+	rvn_pweb_view_t* view;
+	if (!parent || !g_wv2.views) return;
+	rvn_wv2_enter();
+	for (view = g_wv2.views; view; view = view->next) {
+		if (view->closed || !view->controller || GetParent(view->container) != (HWND)parent) continue;
+		view->controller->lpVtbl->NotifyParentWindowPositionChanged(view->controller);
+	}
+	rvn_wv2_leave();
+}
+
 void* rvn_wv2_native(rvn_pweb_view_t* view) {
 	return view && !view->closed ? (void*)view->core : NULL;
 }

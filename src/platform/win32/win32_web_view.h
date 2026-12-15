@@ -22,6 +22,8 @@ void  rvn_wv2_command(rvn_pweb_view_t* view, rvn_pweb_command_t command);
 int   rvn_wv2_can(rvn_pweb_view_t* view, rvn_pweb_command_t command);
 void  rvn_wv2_run_javascript(rvn_pweb_view_t* view, const char* script, uint64_t request);
 void  rvn_wv2_focus(rvn_pweb_view_t* view, int focused);
+/** The window `parent` (an HWND) moved: its views tell WebView2 (NotifyParentWindowPositionChanged). */
+void  rvn_wv2_parent_moved(void* parent);
 void* rvn_wv2_native(rvn_pweb_view_t* view);
 /** Frees what is left (the environment, the hidden window): rvn_win32_shutdown. */
 void  rvn_wv2_shutdown(void);
