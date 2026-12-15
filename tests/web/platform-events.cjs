@@ -78,6 +78,20 @@ canvas.events.pointermove({...event, clientX:15});
 canvas.events.pointerup({...event, buttons:0});
 assert.deepEqual(calls.filter(c => c[0] === 'pointer').map(c => c[1]), [0,2]);
 assert.equal(canvas.capture, false);
+// A window not resized yet (a canvas just made is 300x150 until the next frame, and a
+// page at rest draws none): a click is still where it is, by the ratio of the screen.
+calls.length = 0; state.drag = null;
+canvas.width = 300; canvas.height = 150; window.devicePixelRatio = 2;
+canvas.events.pointerdown({...event, clientX:160, clientY:47});
+canvas.events.pointerup({...event, clientX:160, clientY:47, buttons:0});
+assert.deepEqual(calls.filter(c => c[0] === 'pointer').map(c => [c[4], c[5]]),
+    [[320, 94], [320, 94]], 'a click before the first resize is where it is');
+calls.length = 0;
+canvas.events.dragover({clientX:160, clientY:47, preventDefault() {},
+    dataTransfer:{types:['Files'], dropEffect:''}});
+assert.deepEqual(calls.filter(c => c[0] === 'drag').map(c => [c[1], c[2]]), [[320, 94]],
+    'a drag before the first resize is where it is');
+canvas.width = 200; canvas.height = 100; delete window.devicePixelRatio;
 const before = calls.filter(c => c[0] === 'key').length;
 state.textarea.events.compositionstart({});
 state.textarea.events.keydown({code:'Enter', isComposing:true,
