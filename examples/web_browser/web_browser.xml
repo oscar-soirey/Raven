@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Raven example - web_browser
+
+  A small browser in the manner of Safari: the bar of the window holds the
+  lights, the arrows, the address field in the middle and the buttons of the
+  tabs; under it, one tab per page. Every page is a <SystemWebView> (WKWebView
+  on macOS, WebView2 on Windows) made by main.c when a tab is opened.
+-->
+<Window Title="Raven - web browser" Width="1200" Height="780" MinWidth="720" MinHeight="460" CustomHeader="true">
+	<Shortcut Keys="Ctrl+T" Action="browser.new_tab"/>
+	<Shortcut Keys="Ctrl+W" Action="browser.close_tab"/>
+	<Shortcut Keys="Ctrl+L" Action="browser.focus_address"/>
+	<Shortcut Keys="Ctrl+R" Action="browser.reload"/>
+	<Shortcut Keys="F5" Action="browser.reload"/>
+	<Shortcut Keys="Alt+Left" Action="browser.back"/>
+	<Shortcut Keys="Alt+Right" Action="browser.forward"/>
+	<VBox>
+		<!-- the lights on the left, as on the Mac, whatever the system -->
+		<HeaderBar Name="header" Title="" ButtonSide="Left" Metric.ControlHeight="28">
+			<Button Name="back" Style="Flat" OnClicked="browser.back" Tooltip="Back" Slot.VAlign="Center" Slot.Padding="10,0,0,0">
+				<Image Source="raven:chevron-left" Width="18" Height="18"/>
+			</Button>
+			<Button Name="forward" Style="Flat" OnClicked="browser.forward" Tooltip="Forward" Slot.VAlign="Center">
+				<Image Source="raven:chevron-right" Width="18" Height="18"/>
+			</Button>
+			<Spacer Slot.Fill="1"/>
+			<!-- the field of Safari: rounded, in the middle of the bar -->
+			<TextInput Name="address" Width="560" Placeholder="Search or enter website name"
+				Metric.CornerRadius="10" OnCommitted="browser.go" Slot.VAlign="Center"/>
+			<Button Style="Flat" OnClicked="browser.reload" Tooltip="Reload this page" Slot.VAlign="Center">
+				<Image Source="raven:refresh" Width="16" Height="16"/>
+			</Button>
+			<Spacer Slot.Fill="1"/>
+			<Button Style="Flat" OnClicked="browser.share" Tooltip="Copy the address of the page" Slot.VAlign="Center">
+				<Image Source="raven:share" Width="17" Height="17"/>
+			</Button>
+			<Button Style="Flat" OnClicked="browser.new_tab" Tooltip="New tab (Ctrl+T)" Slot.VAlign="Center" Slot.Padding="0,0,10,0">
+				<Image Source="raven:add" Width="18" Height="18"/>
+			</Button>
+		</HeaderBar>
+		<Separator/>
+		<!-- the tabs: main.c adds one SystemWebView per tab -->
+		<TabView Name="tabs" Documents="true" Slot.Fill="1"/>
+	</VBox>
+</Window>
