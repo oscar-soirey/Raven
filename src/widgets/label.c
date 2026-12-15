@@ -28,6 +28,8 @@ typedef struct rvn_label_t {
 	/** Link under the pointer, link the button went down on; -1 = none. */
 	int hot_link;
 	int pressed_link;
+	/** The tooltip shows the address of the link under the pointer (the label had none of its own). */
+	int link_tip;
 	RLabelLinkCallback link_callback;
 	void* link_user;
 	/** Result of Rlabel_get_plain_text. */
@@ -66,7 +68,23 @@ static void rvn_label_update_hit(rvn_label_t* label) {
 }
 
 void rvn_label_tooltip_changed(rvn_widget_t* widget) {
+	/* (set by the application: the tooltip is its own now, not the address of a link) */
+	((rvn_label_t*)widget)->link_tip = R_FALSE;
 	rvn_label_update_hit((rvn_label_t*)widget);
+}
+
+/* The tooltip tells where the link under the pointer goes, as a browser's status bar does (a file
+ * path or an address the text of the link hides); a tooltip of the application has precedence.
+ * Not for action: links, which run the application's own commands. */
+static void rvn_label_update_link_tip(rvn_label_t* label) {
+	rvn_widget_t* widget = &label->base;
+	const char* address = (label->hot_link >= 0 && label->md) ? rvn_md_link(label->md, label->hot_link) : NULL;
+	if (address && (!address[0] || rvn_strnicmp(address, "action:", 7) == 0)) address = NULL;
+	if (widget->tooltip && !label->link_tip) return;
+	if (address ? (widget->tooltip && strcmp(widget->tooltip, address) == 0) : !label->link_tip) return;
+	rvn_str_set(&widget->tooltip, address);
+	label->link_tip = address != NULL;
+	if (widget->window) rvn_window_rearm_tooltip(widget->window);
 }
 
 static void rvn_label_forget(rvn_label_t* label) {
@@ -74,6 +92,7 @@ static void rvn_label_forget(rvn_label_t* label) {
 	label->md = NULL;
 	label->hot_link = -1;
 	label->pressed_link = -1;
+	rvn_label_update_link_tip(label);
 	/* (the offsets were in the old text) */
 	label->anchor = label->caret = 0;
 	label->selecting = 0;
@@ -417,6 +436,7 @@ static void rvn_label_set_hot(rvn_widget_t* widget, int link) {
 	rvn_label_t* label = (rvn_label_t*)widget;
 	if (label->hot_link == link) return;
 	label->hot_link = link;
+	rvn_label_update_link_tip(label);
 	widget->cursor = link >= 0 ? R_CURSOR_HAND : (label->selectable ? R_CURSOR_IBEAM : (RCursor)0);
 	rvn_widget_invalidate_paint(widget);
 }
