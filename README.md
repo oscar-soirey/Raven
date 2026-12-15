@@ -724,6 +724,7 @@ The build trees are in `build\dist\`.
 | `examples/map` | a `MapView` that works offline: its tiles are drawn by the example on worker threads (a coarse world, a graticule, the z/x/y of each tile), markers for sixteen cities that fly there when clicked. `RAVEN_MAP_TILE_DIR` reads real tiles from files instead |
 | `examples/overlay` | a window that is seen through, the backdrops of the system, and the four ways to blur what is behind a panel |
 | `examples/web_view` | a page shown by the web engine of the system (`SystemWebView`, WKWebView on macOS, WebView2 on Windows): an address bar, the history, a color picker of Raven that drives the CSS of the page, scripts that answer, messages from the page |
+| `examples/web_browser` | a small browser in the manner of Safari: the lights, the arrows and a rounded address field in a custom title bar, one `SystemWebView` per tab (`TabView Documents`), a start page of favorites, searches typed in the field, the usual keys (Ctrl+T, Ctrl+W, Ctrl+L) |
 | `examples/browser` | web pages with `raven_web`: an address bar, the history, a color picker of Raven that drives the CSS of the page, messages from the page |
 | `examples/glass` | the glass themes and the three glass materials. `raven_glass light` starts with the light glass |
 | `examples/viewport_vulkan` | a Vulkan scene in the UI, twice: offscreen image wrapped as a texture, and drawn in the render pass of Raven. Needs the Vulkan library |
