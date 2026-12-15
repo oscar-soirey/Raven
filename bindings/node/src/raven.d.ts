@@ -10128,7 +10128,7 @@ export function Rshare_show(desc: RShareDesc | null, callback: RDeviceCallback |
  * set they are kept (Android: also across further restarts, for a day).
  * `callback` NULL keeps them again. Forgotten by Rshutdown.
  */
-export function Rdevice_set_restored_callback(callback: RDeviceRestoredCallback | Pointer | null, user_data?: RPointer): void;
+export function Rdevice_set_restored_callback(callback: RDeviceRestoredCallback | PointerLike | null, user_data?: RPointer): void;
 
 /** Shows a texture. R_INVALID_ID shows nothing. */
 export function Rviewport_set_texture(viewport: Rid, texture: Rid): void;
