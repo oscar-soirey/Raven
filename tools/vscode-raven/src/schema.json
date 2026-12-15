@@ -1464,6 +1464,60 @@
 			"accepted": []
 		},
 		{
+			"name": "LottieView",
+			"description": "A Lottie animation (Bodymovin JSON), played: shapes, gradients, trim paths, masks, mattes, precompositions.",
+			"children": "none",
+			"attributes": [
+				{
+					"name": "Source",
+					"kind": "file",
+					"description": "Lottie file (.json: Bodymovin, exported from After Effects or LottieFiles)."
+				},
+				{
+					"name": "AutoPlay",
+					"kind": "bool",
+					"description": "Plays as soon as it is loaded (default true)."
+				},
+				{
+					"name": "Loop",
+					"kind": "bool",
+					"description": "Starts again at the end (default true); false: stops on its last frame and fires its action."
+				},
+				{
+					"name": "Speed",
+					"kind": "number",
+					"description": "Speed of the playback: 1 as the file says, 2 twice as fast, negative backwards."
+				},
+				{
+					"name": "Stretch",
+					"kind": "choice",
+					"choices": [
+						"Fill",
+						"Fit",
+						"Cover",
+						"None"
+					],
+					"description": "How the animation fills its place (default Fit)."
+				},
+				{
+					"name": "Segment",
+					"kind": "numbers",
+					"description": "Frames played: \"from,to\" (an intro, then a loop of its middle)."
+				},
+				{
+					"name": "Frame",
+					"kind": "number",
+					"description": "Frame shown, from 0."
+				},
+				{
+					"name": "Progress",
+					"kind": "number",
+					"description": "Frame shown, as a share of the segment from 0 to 1."
+				}
+			],
+			"accepted": []
+		},
+		{
 			"name": "TextInput",
 			"description": "One line of text to type.",
 			"children": "none",
@@ -3734,6 +3788,8 @@
 		"TreeGrid": "TreeTable",
 		"TreeListView": "TreeTable",
 		"RichText": "RichTextEditor",
-		"RichTextBox": "RichTextEditor"
+		"RichTextBox": "RichTextEditor",
+		"Lottie": "LottieView",
+		"LottieAnimation": "LottieView"
 	}
 }

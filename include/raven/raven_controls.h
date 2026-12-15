@@ -478,6 +478,118 @@ extern "C" {
 
 
 	/* ============================================================================
+	 *  LOTTIE VIEW
+	 *
+	 *  A Lottie animation (the Bodymovin JSON exported from After Effects or
+	 *  made on LottieFiles) played in a widget. Its frames are drawn by Raven
+	 *  at the size they are shown, on the clock of the animations (as the
+	 *  animated images): only while the view is painted and playing, never
+	 *  while it is paused, hidden or in a window that is not shown; when the
+	 *  animations are off (reduced motion) it stays on its frame.
+	 *
+	 *  Drawn: shape, solid, null and precomposition layers with their parents,
+	 *  transforms, masks and track mattes; rectangles, ellipses, paths, stars,
+	 *  fills, strokes and dashes, linear and radial gradients, trim paths,
+	 *  repeaters; eased, held and spatial keyframes. Text and image layers,
+	 *  effects, expressions and blend modes are skipped.
+	 *
+	 *  Frames are counted from the start of the animation (0) to
+	 *  Rlottie_view_get_frame_count (its end); fractional frames lie between
+	 *  two. XML: <LottieView Source AutoPlay Loop Speed Stretch Segment Frame
+	 *  Progress Action>.
+	 * ============================================================================ */
+
+	/** What happened to the playback of a LottieView (RLottieCallback). */
+	typedef enum RLottieEvent{
+		/** It played to the end of its segment (to its start, played backwards) and stopped there. */
+		R_LOTTIE_COMPLETE = 0x0E80,
+		/** It reached the end of its segment and starts it again (Loop). */
+		R_LOTTIE_LOOP
+	}RLottieEvent;
+
+	/** @brief A LottieView with no animation; it plays the one it is given (Rlottie_view_load_file). */
+	RAVEN_API Rid Rlottie_view_create(void);
+	/**
+	 * @brief Loads a Lottie file (.json) and plays it from its start unless
+	 * autoplay is off. XML: Source (relative to the XML file).
+	 * @return R_FALSE when it cannot be read or is not a Lottie animation (Rlottie_view_get_error); the view is then empty.
+	 */
+	RAVEN_API int Rlottie_view_load_file(Rid view, const char* path);
+	/** @brief Loads a Lottie animation held in memory (the JSON text, `size` bytes). @return R_FALSE as Rlottie_view_load_file. */
+	RAVEN_API int Rlottie_view_load_data(Rid view, const void* data, size_t size);
+	/** @brief R_TRUE when the view holds an animation. */
+	RAVEN_API int Rlottie_view_is_loaded(Rid view);
+	/** @return Why the last load failed (with the byte of the JSON where it went wrong), or "". */
+	RAVEN_API const char* Rlottie_view_get_error(Rid view);
+	/** @return The name the file gives the animation ("nm"), or "". */
+	RAVEN_API const char* Rlottie_view_get_name(Rid view);
+	/** @brief Plays from the frame it is on (from the start of its segment again when it had completed). */
+	RAVEN_API void Rlottie_view_play(Rid view);
+	/** @brief Stops on the frame it is on. */
+	RAVEN_API void Rlottie_view_pause(Rid view);
+	/** @brief Stops and goes back to the start of its segment (its end, played backwards). */
+	RAVEN_API void Rlottie_view_stop(Rid view);
+	RAVEN_API int Rlottie_view_is_playing(Rid view);
+	/** @brief R_FALSE: an animation loaded waits for Rlottie_view_play (default R_TRUE). XML: AutoPlay. */
+	RAVEN_API void Rlottie_view_set_autoplay(Rid view, int autoplay);
+	/** @brief Shows a frame (from 0 to Rlottie_view_get_frame_count; fractions allowed), playing on from it if it plays. XML: Frame. */
+	RAVEN_API void Rlottie_view_set_frame(Rid view, double frame);
+	RAVEN_API double Rlottie_view_get_frame(Rid view);
+	/** @brief Shows the frame at `progress` (0..1) of its segment. XML: Progress. */
+	RAVEN_API void Rlottie_view_set_progress(Rid view, double progress);
+	RAVEN_API double Rlottie_view_get_progress(Rid view);
+	/** @brief R_TRUE (the default): it starts its segment again when it reaches its end; R_FALSE: it stops there. XML: Loop. */
+	RAVEN_API void Rlottie_view_set_loop(Rid view, int loop);
+	RAVEN_API int Rlottie_view_get_loop(Rid view);
+	/** @brief Speed of the playback (1: as the file says, 2: twice as fast, negative: backwards). XML: Speed. */
+	RAVEN_API void Rlottie_view_set_speed(Rid view, float speed);
+	RAVEN_API float Rlottie_view_get_speed(Rid view);
+	/**
+	 * @brief Plays only the frames from `from_frame` to `to_frame` (an intro,
+	 * then a loop of its middle). `to_frame` <= `from_frame` plays the whole
+	 * animation again. XML: Segment="from, to".
+	 */
+	RAVEN_API void Rlottie_view_set_segment(Rid view, double from_frame, double to_frame);
+	RAVEN_API void Rlottie_view_get_segment(Rid view, double* from_frame, double* to_frame);
+	/** @return The frames of the animation (its end frame); 0 without an animation. */
+	RAVEN_API double Rlottie_view_get_frame_count(Rid view);
+	/** @return The frames per second of the animation. */
+	RAVEN_API float Rlottie_view_get_frame_rate(Rid view);
+	/** @return The seconds one play of the whole animation lasts at speed 1. */
+	RAVEN_API double Rlottie_view_get_duration(Rid view);
+	/** @brief The size of the animation, in its units (the size the view asks for unless it is given one). */
+	RAVEN_API void Rlottie_view_get_size(Rid view, float* width, float* height);
+	/** @brief How the animation fits the view (default R_STRETCH_FIT), as an Image. XML: Stretch. */
+	RAVEN_API void Rlottie_view_set_stretch(Rid view, RStretch stretch);
+	/**
+	 * @brief Called at the next frame when the animation completes (then the
+	 * action of the view is fired) and each time it loops.
+	 */
+	typedef void (*RLottieCallback)(Rid view, RLottieEvent event, void* user_data);
+	RAVEN_API void Rlottie_view_set_callback(Rid view, RLottieCallback callback, void* user_data);
+	/**
+	 * @brief Draws a frame of its animation into tightly packed RGBA8 pixels,
+	 * fitted in `width` x `height` (at most 4096 each), whatever the view
+	 * shows: a texture of the application, a test.
+	 * @return The pixels, to release with Rpixels_free; NULL without an animation.
+	 */
+	RAVEN_API uint8_t* Rlottie_view_render(Rid view, double frame, int width, int height);
+	/**
+	 * @brief Draws a frame of a Lottie animation held in memory into tightly
+	 * packed RGBA8 pixels, fitted in `width` x `height`, without a widget.
+	 * Thread-safe.
+	 * @return The pixels, to release with Rpixels_free; NULL when the data is not a Lottie animation.
+	 */
+	RAVEN_API uint8_t* Rlottie_render(const void* data, size_t size, double frame, int width, int height);
+	/**
+	 * @brief Reads what a Lottie animation held in memory is: its size, its
+	 * frames per second and its frames. Each pointer may be NULL. Thread-safe.
+	 * @return R_FALSE when the data is not a Lottie animation.
+	 */
+	RAVEN_API int Rlottie_get_info(const void* data, size_t size, float* width, float* height, float* frame_rate, double* frame_count);
+
+
+	/* ============================================================================
 	 *  TEXT INPUT (single line)
 	 * ============================================================================ */
 

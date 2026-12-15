@@ -10,6 +10,7 @@ libFuzzer targets for what Raven reads from files it does not control:
 | `fuzz_image` | `Rimage_decode`, `Rimage_decode_info`, `Rimage_decode_frame` (stb_image, `anim_decode.c`), and the frames of an animation composed in order | what the API says of an image is what decoding it gives |
 | `fuzz_png` | `Rimage_encode_png` then `Rimage_decode` (the input is a picture: 2 bytes of size, then pixels) | the picture comes back pixel for pixel |
 | `fuzz_diff` | `rvn_patch_parse` (unified patches), and `Rdiff_unified` of two texts (the input split at its first 0 byte) | the patch Raven writes reads back and, applied, gives the right text |
+| `fuzz_lottie` | the JSON reader, `rvn_lottie_load` and frames drawn by `rvn_lottie_render` (three frames, a view that stretches and skews) | what loads has a size, a frame rate and frames |
 | `fuzz_script` | Raven Script compiled, installed, its functions run within small limits; analysis, completion, formatter | the stack is empty after each call; the formatter's output formats to itself |
 
 ## Building and running

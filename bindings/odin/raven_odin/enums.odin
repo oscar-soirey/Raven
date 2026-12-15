@@ -766,6 +766,8 @@ Widget_Type :: enum i32 {
 	Rich_Text_Editor = 0x023B,
 	// The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
 	Video_View = 0x023C,
+	// A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h).
+	Lottie_View = 0x023D,
 }
 
 H_Align :: enum i32 {
@@ -1084,6 +1086,14 @@ Media_Event :: enum i32 {
 	Ended = 0x0CDB,
 	// It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error).
 	Error = 0x0CDC,
+}
+
+// What happened to the playback of a LottieView (RLottieCallback).
+Lottie_Event :: enum i32 {
+	// It played to the end of its segment (to its start, played backwards) and stopped there.
+	Complete = 0x0E80,
+	// It reached the end of its segment and starts it again (Loop).
+	Loop = 0x0E81,
 }
 
 // How the rows of a Table are selected (Rtable_set_selection_mode).

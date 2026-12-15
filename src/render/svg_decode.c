@@ -1,8 +1,9 @@
 /**
  * Raven - render/svg_decode.c
  * SVG images: parsed and rasterized by nanosvg (third_party/nanosvg), the
- * only file that includes it. Its public names are renamed here so that it
- * never clashes with another copy of nanosvg linked into the application.
+ * only file that holds its code (render/lottie.c calls its rasterizer). Its
+ * public names are renamed (nanosvg_names.h) so that it never clashes with
+ * another copy of nanosvg linked into the application.
  * Thread-safe: called from the job system for asynchronous textures.
  *
  * nanosvg draws paths, fills, strokes and gradients; it does not draw text,
@@ -26,15 +27,7 @@
 
 #include <stdlib.h>
 
-#define nsvgParse rvn_nsvg_parse
-#define nsvgParseFromFile rvn_nsvg_parse_from_file
-#define nsvgDuplicatePath rvn_nsvg_duplicate_path
-#define nsvgDelete rvn_nsvg_delete
-#define nsvgCreateRasterizer rvn_nsvg_create_rasterizer
-#define nsvgRasterize rvn_nsvg_rasterize
-#define nsvgDeleteRasterizer rvn_nsvg_delete_rasterizer
-#define nsvg__parseXML rvn_nsvg_parse_xml
-#define nsvg__colors rvn_nsvg_colors
+#include "nanosvg_names.h"
 
 #define NANOSVG_IMPLEMENTATION
 #define NANOSVGRAST_IMPLEMENTATION
