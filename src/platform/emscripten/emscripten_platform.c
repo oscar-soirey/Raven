@@ -295,6 +295,15 @@ EM_JS(void, rvn_dom_attach, (rvn_pwindow_t* handle, int primary,
             sendText(text); e.preventDefault();
         });
     }
+    // Where an event is in the window, in device pixels: by the ratio resize() sizes the
+    // canvas with, not by its size, which lags until resize() runs (a window just
+    // created has the 300x150 of any canvas until the next frame, and a page at rest
+    // draws none).
+    const devicePoint = e => {
+        const rect = canvas.getBoundingClientRect();
+        const scale = window.devicePixelRatio || 1;
+        return [(e.clientX - rect.left) * scale, (e.clientY - rect.top) * scale];
+    };
     const pointer = (e, phase) => {
         state.pointerX = e.clientX; state.pointerY = e.clientY;
         if (state.drag && phase !== 0) {
@@ -318,9 +327,7 @@ EM_JS(void, rvn_dom_attach, (rvn_pwindow_t* handle, int primary,
             // The initiating press reached Raven; its release must do so too.
             if (phase===1) { e.preventDefault(); return; }
         }
-        const rect = canvas.getBoundingClientRect();
-        const x = (e.clientX - rect.left) * canvas.width / rect.width;
-        const y = (e.clientY - rect.top) * canvas.height / rect.height;
+        const [x, y] = devicePoint(e);
         if (phase === 0) {
             canvas.setPointerCapture(e.pointerId);
             canvas.style.zIndex = state.topmost ? '2000000000' :
@@ -364,11 +371,7 @@ EM_JS(void, rvn_dom_attach, (rvn_pwindow_t* handle, int primary,
     listen(window, 'focus', () => {
         if (ownsFocus(document.activeElement)) _rvn_web_focus(1);
     });
-    const dropPoint = e => {
-        const rect = canvas.getBoundingClientRect();
-        return [(e.clientX-rect.left)*canvas.width/rect.width,
-                (e.clientY-rect.top)*canvas.height/rect.height];
-    };
+    const dropPoint = devicePoint;
     listen(canvas, 'dragover', e => {
         const [x,y] = dropPoint(e);
         if (_rvn_web_drag(x,y,0)) e.preventDefault();
