@@ -24,6 +24,7 @@ struct rvn_pwindow_t {
     uint32_t flags;
     int is_child;
     int transparent;
+    int pixel_exact;
     int min_width, min_height;
     rvn_pwindow_state_t state;
     NSCursor* cursor;
@@ -237,7 +238,12 @@ static void rvn_cocoa_resize_drag(rvn_pwindow_t* window) {
 }
 @end
 @implementation RavenCocoaPanel
-- (BOOL)canBecomeKeyWindow { return ravenWindow && ravenWindow->overlay_key; }
+- (BOOL)canBecomeKeyWindow {
+    if (!ravenWindow) return NO;
+    if (ravenWindow->flags & R_WINDOW_NO_ACTIVATE) return NO;
+    if (ravenWindow->overlay) return ravenWindow->overlay_key;
+    return YES;
+}
 - (BOOL)canBecomeMainWindow { return NO; }
 /* (AppKit keeps windows under the menu bar; this one is meant to be in it, around the camera) */
 - (NSRect)constrainFrameRect:(NSRect)frameRect toScreen:(NSScreen*)screen { (void)screen; return frameRect; }
@@ -1385,10 +1391,18 @@ static void rvn_cocoa_install_layer(NSView* view, float scale, int transparent) 
 static rvn_pwindow_t* rvn_cocoa_window_create(const rvn_pwindow_desc_t* desc) {
     rvn_pwindow_t* window = (rvn_pwindow_t*)rvn_calloc(sizeof(*window));
     NSWindowStyleMask style;
+    BOOL borderless;
+    BOOL nonactivating = (desc->flags & R_WINDOW_NO_ACTIVATE) != 0;
+    CGFloat initial_scale = 1.0;
     /* Window descriptions carry logical units (already multiplied by UI scale).
        AppKit uses points here; the backing scale turns these into framebuffer pixels. */
-    NSRect rect = NSMakeRect(100, 100, rvn_maxi(desc->width, 1), rvn_maxi(desc->height, 1));
-    BOOL borderless = (desc->flags & (R_WINDOW_BORDERLESS | R_WINDOW_CUSTOM_HEADER)) != 0;
+    if (desc->flags & R_WINDOW_PIXEL_EXACT) {
+        NSArray<NSScreen*>* screens = [NSScreen screens];
+        initial_scale = screens.count ? [[screens firstObject] backingScaleFactor] : 1.0;
+        if (initial_scale <= 0.0) initial_scale = 1.0;
+    }
+    NSRect rect = NSMakeRect(100, 100, rvn_maxi(desc->width, 1) / initial_scale, rvn_maxi(desc->height, 1) / initial_scale);
+    borderless = (desc->flags & (R_WINDOW_BORDERLESS | R_WINDOW_CUSTOM_HEADER)) != 0;
     if (borderless) style = NSWindowStyleMaskBorderless | ((desc->flags & R_WINDOW_NO_RESIZE) ? 0 : NSWindowStyleMaskResizable);
     else {
         style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable;
@@ -1396,14 +1410,15 @@ static rvn_pwindow_t* rvn_cocoa_window_create(const rvn_pwindow_desc_t* desc) {
     }
     window->flags = desc->flags; window->user = desc->user;
     window->transparent = (desc->flags & R_WINDOW_TRANSPARENT) != 0;
+    window->pixel_exact = (desc->flags & R_WINDOW_PIXEL_EXACT) != 0;
     window->state = RVN_PWINDOW_NORMAL;
     window->overlay = (desc->flags & RVN_PWINDOW_OVERLAY) != 0;
-    if (window->overlay) {
+    if (window->overlay || nonactivating) {
         RavenCocoaPanel* panel = [[RavenCocoaPanel alloc] initWithContentRect:rect styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
             backing:NSBackingStoreBuffered defer:NO];
         if (panel) panel->ravenWindow = window;
         window->handle = panel;
-        window->transparent = R_TRUE;
+        if (window->overlay) window->transparent = R_TRUE;
     } else {
         window->handle = [[RavenCocoaWindow alloc] initWithContentRect:rect styleMask:style backing:NSBackingStoreBuffered defer:NO];
     }
@@ -1424,6 +1439,29 @@ static rvn_pwindow_t* rvn_cocoa_window_create(const rvn_pwindow_desc_t* desc) {
     window->delegate = [[RavenCocoaDelegate alloc] init];
     ((RavenCocoaDelegate*)window->delegate)->ravenWindow = window;
     [window->handle setDelegate:window->delegate];
+    if (nonactivating && !window->overlay) {
+        /* an overlay or a floating tool: above the others, without taking the keyboard */
+        NSPanel* panel = (NSPanel*)window->handle;
+        [panel setFloatingPanel:YES];
+        [panel setHidesOnDeactivate:NO];
+        [panel setBecomesKeyOnlyIfNeeded:YES];
+        [panel setHasShadow:NO];
+        [panel setMovable:NO];
+        [panel setExcludedFromWindowsMenu:YES];
+        [panel setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorStationary |
+            NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorIgnoresCycle];
+    }
+    if ((desc->flags & R_WINDOW_CLICK_THROUGH) && !window->overlay) [window->handle setIgnoresMouseEvents:YES];
+    if (desc->flags & R_WINDOW_EXCLUDE_CAPTURE) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        [window->handle setSharingType:NSWindowSharingNone];
+#pragma clang diagnostic pop
+    }
+    if (desc->flags & R_WINDOW_TOOL) {
+        [window->handle setExcludedFromWindowsMenu:YES];
+        [window->handle setCollectionBehavior:[window->handle collectionBehavior] | NSWindowCollectionBehaviorIgnoresCycle | NSWindowCollectionBehaviorTransient];
+    }
     if (window->overlay) {
         NSPanel* panel = (NSPanel*)window->handle;
         /* above the menu bar, on every space (full screen ones too), out of the lists of windows, hidden while the application is behind */
@@ -1448,7 +1486,10 @@ static rvn_pwindow_t* rvn_cocoa_window_create(const rvn_pwindow_desc_t* desc) {
         [window->handle setCollectionBehavior:NSWindowCollectionBehaviorMoveToActiveSpace | NSWindowCollectionBehaviorIgnoresCycle |
             NSWindowCollectionBehaviorTransient];
     }
-    if (!(desc->flags & R_WINDOW_HIDDEN)) [window->handle makeKeyAndOrderFront:nil];
+    if (!(desc->flags & R_WINDOW_HIDDEN)) {
+        if (desc->flags & R_WINDOW_NO_ACTIVATE) [window->handle orderFront:nil];
+        else [window->handle makeKeyAndOrderFront:nil];
+    }
     if (desc->flags & R_WINDOW_MAXIMIZED) [window->handle zoom:nil];
     return window;
 }
@@ -1494,12 +1535,14 @@ static CGFloat rvn_cocoa_primary_height(CGFloat fallback) {
 static void rvn_cocoa_window_set_position(rvn_pwindow_t* window, int x, int y) {
     NSRect frame = [window->handle frame];
     CGFloat screen_h = rvn_cocoa_primary_height(frame.size.height);
-    frame.origin = NSMakePoint(x, screen_h - y - frame.size.height); [window->handle setFrameOrigin:frame.origin];
+    CGFloat s = window->pixel_exact ? rvn_cocoa_scale(window) : 1.0;
+    frame.origin = NSMakePoint(x / s, screen_h - y / s - frame.size.height); [window->handle setFrameOrigin:frame.origin];
 }
 static void rvn_cocoa_window_get_position(rvn_pwindow_t* window, int* x, int* y) {
     NSRect frame = [window->handle frame];
     CGFloat screen_h = rvn_cocoa_primary_height(frame.size.height);
-    *x = (int)lrint(frame.origin.x); *y = (int)lrint(screen_h - frame.origin.y - frame.size.height);
+    CGFloat s = window->pixel_exact ? rvn_cocoa_scale(window) : 1.0;
+    *x = (int)lrint(frame.origin.x * s); *y = (int)lrint((screen_h - frame.origin.y - frame.size.height) * s);
 }
 /* The screens, in the coordinates of the positions (points, from the top left of the primary screen). */
 static int rvn_cocoa_monitors(rvn_pmonitor_t* monitors, int max) {
@@ -1543,16 +1586,20 @@ static int rvn_cocoa_window_get_normal_rect(rvn_pwindow_t* window, int* x, int* 
     *height = (int)lrint(content.size.height * scale);
     return R_TRUE;
 }
-static float rvn_cocoa_window_get_scale(rvn_pwindow_t* window) { return rvn_cocoa_scale(window); }
+static float rvn_cocoa_window_get_scale(rvn_pwindow_t* window) { return window->pixel_exact ? 1.0f : rvn_cocoa_scale(window); }
 static void rvn_cocoa_window_show(rvn_pwindow_t* window, int visible) {
-    /* (an overlay shows without taking the keyboard: overlay_set_key gives it) */
-    if (visible && window->overlay) [window->handle orderFront:nil];
+    /* (an overlay or a non-activating panel shows without taking the keyboard) */
+    if (visible && (window->overlay || (window->flags & R_WINDOW_NO_ACTIVATE))) [window->handle orderFront:nil];
     else if (visible) [window->handle makeKeyAndOrderFront:nil];
     else [window->handle orderOut:nil];
 }
 /* Rwindow_focus: in front, with the keyboard, the application made active
  * (an agent, or any application in the background, is not by itself). */
 static void rvn_cocoa_window_focus(rvn_pwindow_t* window) {
+    if (window->flags & R_WINDOW_NO_ACTIVATE) {
+        [window->handle orderFront:nil];
+        return;
+    }
     if ([NSApp respondsToSelector:@selector(activate)]) [NSApp activate];
     else [NSApp activateIgnoringOtherApps:YES];
     /* (out of the Dock: a click on a notification brings the window back) */
@@ -1588,6 +1635,31 @@ static int rvn_cocoa_window_set_backdrop(rvn_pwindow_t* window, int backdrop, in
     return (int)R_BACKDROP_TRANSPARENT;
 }
 static int rvn_cocoa_window_set_opacity(rvn_pwindow_t* window, float opacity) { [window->handle setAlphaValue:rvn_clampf(opacity, 0.0f, 1.0f)]; return R_TRUE; }
+static int rvn_cocoa_window_set_click_through(rvn_pwindow_t* window, int enabled) {
+    if (enabled) window->flags |= R_WINDOW_CLICK_THROUGH;
+    else window->flags &= ~(uint32_t)R_WINDOW_CLICK_THROUGH;
+    if (!window->overlay) [window->handle setIgnoresMouseEvents:enabled ? YES : NO];
+    return R_TRUE;
+}
+static int rvn_cocoa_window_set_no_activate(rvn_pwindow_t* window, int enabled) {
+    if (window->overlay) return R_FALSE;
+    if (enabled) {
+        if (![window->handle isKindOfClass:[NSPanel class]]) return R_FALSE;
+        window->flags |= R_WINDOW_NO_ACTIVATE;
+    } else {
+        window->flags &= ~(uint32_t)R_WINDOW_NO_ACTIVATE;
+    }
+    return R_TRUE;
+}
+static int rvn_cocoa_window_set_excluded_from_capture(rvn_pwindow_t* window, int excluded) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    [window->handle setSharingType:excluded ? NSWindowSharingNone : NSWindowSharingReadOnly];
+#pragma clang diagnostic pop
+    if (excluded) window->flags |= R_WINDOW_EXCLUDE_CAPTURE;
+    else window->flags &= ~(uint32_t)R_WINDOW_EXCLUDE_CAPTURE;
+    return R_TRUE;
+}
 static int rvn_cocoa_window_set_topmost(rvn_pwindow_t* window, int topmost) {
     if (!window->handle || window->overlay || window->is_child) return R_FALSE;
     [window->handle setLevel:topmost ? NSFloatingWindowLevel : NSNormalWindowLevel];
@@ -2471,7 +2543,11 @@ const rvn_platform_t* rvn_platform_cocoa(void) {
         .window_begin_move = rvn_cocoa_window_begin_move, .window_begin_resize = rvn_cocoa_window_begin_resize,
         .native_regions = R_FALSE, .window_set_backdrop = rvn_cocoa_window_set_backdrop,
         .window_set_opacity = rvn_cocoa_window_set_opacity, .window_set_cursor = rvn_cocoa_window_set_cursor,
-        .window_set_topmost = rvn_cocoa_window_set_topmost, .window_center = rvn_cocoa_window_center,
+        .window_set_topmost = rvn_cocoa_window_set_topmost,
+        .window_set_click_through = rvn_cocoa_window_set_click_through,
+        .window_set_no_activate = rvn_cocoa_window_set_no_activate,
+        .window_set_excluded_from_capture = rvn_cocoa_window_set_excluded_from_capture,
+        .window_center = rvn_cocoa_window_center,
         .monitors = rvn_cocoa_monitors, .window_get_normal_rect = rvn_cocoa_window_get_normal_rect, .window_get_frame = rvn_cocoa_window_get_frame,
         .window_set_picture_in_picture = rvn_cocoa_window_set_picture_in_picture,
         .window_set_menu_bar = rvn_cocoa_window_set_menu_bar,

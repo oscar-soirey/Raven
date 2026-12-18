@@ -28,6 +28,9 @@
 #include <X11/Xresource.h>
 #include <X11/XKBlib.h>
 #include <X11/cursorfont.h>
+#ifdef RVN_X11_HAVE_XEXT
+#include <X11/extensions/shape.h>
+#endif
 
 #include <errno.h>
 #include <fcntl.h>
@@ -79,6 +82,8 @@ struct rvn_pwindow_t {
 	int pip_was_maximized, pip_was_above;
 	/* asked for attention (XUrgencyHint): cleared when it takes the keyboard */
 	int urgent;
+	/* R_WINDOW_PIXEL_EXACT: coordinates and size are pixels, without the scale of the screen */
+	int pixel_exact;
 	/*
 	 * The composition of the input method, on the spot (XIMPreeditCallbacks):
 	 * its callbacks (Xlib keeps pointers to them), its text (UTF-8) with the
@@ -107,6 +112,8 @@ static struct {
 	rvn_pwindow_t* focus_window;
 	rvn_pevent_handler_t handler;
 	float scale;
+	/* the X server has the SHAPE extension (empty input region of click-through windows) */
+	int has_shape;
 
 	/* a window being moved or resized by hand (no window manager to do it) */
 	rvn_pwindow_t* drag_window;
@@ -307,6 +314,12 @@ static int rvn_x11_init(rvn_pevent_handler_t handler, rvn_pregion_handler_t regi
 	g_x11.context = XUniqueContext();
 	rvn_x11_xi2_init(g_x11.display, g_x11.root);
 	g_x11.scale = rvn_x11_read_scale();
+#ifdef RVN_X11_HAVE_XEXT
+	{
+		int event_base = 0, error_base = 0;
+		g_x11.has_shape = XShapeQueryExtension(g_x11.display, &event_base, &error_base);
+	}
+#endif
 
 	g_x11.wm_protocols = XInternAtom(g_x11.display, "WM_PROTOCOLS", False);
 	g_x11.wm_delete_window = XInternAtom(g_x11.display, "WM_DELETE_WINDOW", False);
@@ -651,6 +664,22 @@ static void rvn_x11_ime_update(rvn_pwindow_t* window) {
 	}
 }
 
+static void rvn_x11_apply_input_shape(rvn_pwindow_t* window) {
+#ifdef RVN_X11_HAVE_XEXT
+	if (!g_x11.has_shape) return;
+	if (window->flags & R_WINDOW_CLICK_THROUGH) {
+		/* an empty input region: the pointer goes to the windows under it */
+		XRectangle empty = { 0, 0, 0, 0 };
+		XShapeCombineRectangles(g_x11.display, window->handle, ShapeInput, 0, 0, &empty, 1, ShapeSet, Unsorted);
+	} else {
+		XShapeCombineMask(g_x11.display, window->handle, ShapeInput, 0, 0, None, ShapeSet);
+	}
+	XFlush(g_x11.display);
+#else
+	RVN_UNUSED(window);
+#endif
+}
+
 static rvn_pwindow_t* rvn_x11_window_create(const rvn_pwindow_desc_t* desc) {
 	rvn_pwindow_t* window = (rvn_pwindow_t*)rvn_calloc(sizeof(rvn_pwindow_t));
 	XSetWindowAttributes attributes;
@@ -661,8 +690,9 @@ static rvn_pwindow_t* rvn_x11_window_create(const rvn_pwindow_desc_t* desc) {
 
 	window->user = desc->user;
 	window->flags = desc->flags;
-	window->width = rvn_maxi(1, (int)((float)desc->width * g_x11.scale + 0.5f));
-	window->height = rvn_maxi(1, (int)((float)desc->height * g_x11.scale + 0.5f));
+	window->pixel_exact = (desc->flags & R_WINDOW_PIXEL_EXACT) != 0;
+	window->width = rvn_maxi(1, window->pixel_exact ? desc->width : (int)((float)desc->width * g_x11.scale + 0.5f));
+	window->height = rvn_maxi(1, window->pixel_exact ? desc->height : (int)((float)desc->height * g_x11.scale + 0.5f));
 
 	memset(&attributes, 0, sizeof(attributes));
 	/* no background: the server never paints over our frame, which avoids flicker when resizing */
@@ -730,6 +760,16 @@ static rvn_pwindow_t* rvn_x11_window_create(const rvn_pwindow_desc_t* desc) {
 		states[2] = XInternAtom(g_x11.display, "_NET_WM_STATE_SKIP_PAGER", False);
 		XChangeProperty(g_x11.display, window->handle, g_x11.net_wm_state, XA_ATOM, 32, PropModeReplace,
 			(const unsigned char*)states, 3);
+	} else if (desc->flags & R_WINDOW_TOOL) {
+		/* out of the taskbar and of the pager */
+		Atom type = XInternAtom(g_x11.display, "_NET_WM_WINDOW_TYPE_UTILITY", False);
+		Atom states[2];
+		XChangeProperty(g_x11.display, window->handle, XInternAtom(g_x11.display, "_NET_WM_WINDOW_TYPE", False), XA_ATOM, 32,
+			PropModeReplace, (const unsigned char*)&type, 1);
+		states[0] = XInternAtom(g_x11.display, "_NET_WM_STATE_SKIP_TASKBAR", False);
+		states[1] = XInternAtom(g_x11.display, "_NET_WM_STATE_SKIP_PAGER", False);
+		XChangeProperty(g_x11.display, window->handle, g_x11.net_wm_state, XA_ATOM, 32, PropModeReplace,
+			(const unsigned char*)states, 2);
 	} else if (desc->flags & R_WINDOW_MAXIMIZED) {
 		/* before the window is mapped the state is set directly on the window */
 		Atom states[2];
@@ -738,6 +778,17 @@ static rvn_pwindow_t* rvn_x11_window_create(const rvn_pwindow_desc_t* desc) {
 		XChangeProperty(g_x11.display, window->handle, g_x11.net_wm_state, XA_ATOM, 32, PropModeReplace,
 			(const unsigned char*)states, 2);
 	}
+	if (desc->flags & R_WINDOW_NO_ACTIVATE) {
+		/* the window manager does not give it the keyboard when it is mapped */
+		XWMHints* hints = XAllocWMHints();
+		if (hints) {
+			hints->flags = InputHint;
+			hints->input = False;
+			XSetWMHints(g_x11.display, window->handle, hints);
+			XFree(hints);
+		}
+	}
+	if (desc->flags & R_WINDOW_CLICK_THROUGH) rvn_x11_apply_input_shape(window);
 	if (g_x11.input_method) rvn_x11_create_ic(window);
 	XFlush(g_x11.display);
 	return window;
@@ -810,6 +861,35 @@ static int rvn_x11_window_set_topmost(rvn_pwindow_t* window, int topmost) {
 	event.xclient.data.l[3] = 1;
 	XSendEvent(g_x11.display, DefaultRootWindow(g_x11.display), False,
 		SubstructureRedirectMask | SubstructureNotifyMask, &event);
+	XFlush(g_x11.display);
+	return R_TRUE;
+}
+
+static int rvn_x11_window_set_click_through(rvn_pwindow_t* window, int enabled) {
+#ifdef RVN_X11_HAVE_XEXT
+	if (!g_x11.has_shape) return R_FALSE;
+	if (enabled) window->flags |= R_WINDOW_CLICK_THROUGH;
+	else window->flags &= ~(uint32_t)R_WINDOW_CLICK_THROUGH;
+	rvn_x11_apply_input_shape(window);
+	return R_TRUE;
+#else
+	RVN_UNUSED(window);
+	RVN_UNUSED(enabled);
+	return R_FALSE;
+#endif
+}
+
+static int rvn_x11_window_set_no_activate(rvn_pwindow_t* window, int enabled) {
+	XWMHints* hints;
+	if (enabled) window->flags |= R_WINDOW_NO_ACTIVATE;
+	else window->flags &= ~(uint32_t)R_WINDOW_NO_ACTIVATE;
+	hints = XAllocWMHints();
+	if (hints) {
+		hints->flags = InputHint;
+		hints->input = enabled ? False : True;
+		XSetWMHints(g_x11.display, window->handle, hints);
+		XFree(hints);
+	}
 	XFlush(g_x11.display);
 	return R_TRUE;
 }
@@ -1046,8 +1126,7 @@ static void rvn_x11_window_get_position(rvn_pwindow_t* window, int* x, int* y) {
 }
 
 static float rvn_x11_window_get_scale(rvn_pwindow_t* window) {
-	RVN_UNUSED(window);
-	return g_x11.scale;
+	return window->pixel_exact ? 1.0f : g_x11.scale;
 }
 
 static void rvn_x11_process(XEvent* xevent);
@@ -1144,6 +1223,10 @@ static void rvn_x11_window_set_state(rvn_pwindow_t* window, rvn_pwindow_state_t 
  * A window manager that prevents focus stealing may only mark it as asking for attention. */
 static void rvn_x11_window_focus(rvn_pwindow_t* window) {
 	XMapRaised(g_x11.display, window->handle);
+	if (window->flags & R_WINDOW_NO_ACTIVATE) {
+		XFlush(g_x11.display);
+		return;
+	}
 	if (rvn_x11_has_window_manager()) {
 		XEvent event;
 		memset(&event, 0, sizeof(event));
@@ -2017,7 +2100,7 @@ static void rvn_x11_process(XEvent* xevent) {
 				event.type = RVN_PEVENT_RESIZE;
 				event.width = window->width;
 				event.height = window->height;
-				event.scale = g_x11.scale;
+				event.scale = window->pixel_exact ? 1.0f : g_x11.scale;
 				rvn_x11_emit(window, &event);
 			}
 			break;
@@ -2214,6 +2297,8 @@ const rvn_platform_t* rvn_platform_x11(void) {
 		.window_set_backdrop = rvn_x11_window_set_backdrop,
 		.window_set_opacity = rvn_x11_window_set_opacity,
 		.window_set_topmost = rvn_x11_window_set_topmost,
+		.window_set_click_through = rvn_x11_window_set_click_through,
+		.window_set_no_activate = rvn_x11_window_set_no_activate,
 		.window_set_owner = rvn_x11_window_set_owner,
 		.window_set_picture_in_picture = rvn_x11_window_set_picture_in_picture,
 		.window_center = rvn_x11_window_center,

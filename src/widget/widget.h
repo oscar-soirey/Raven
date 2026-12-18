@@ -822,6 +822,10 @@ struct rvn_window_t {
 	int surface_ready;
 	/** RWindowFlags given at creation. */
 	uint32_t window_flags;
+	/** Overlay behaviours asked for (R_WINDOW_CLICK_THROUGH, _NO_ACTIVATE, _EXCLUDE_CAPTURE). */
+	int click_through;
+	int no_activate;
+	int exclude_capture;
 	/** The window that owns this one (Rwindow_set_owner), or R_INVALID_ID. */
 	Rid owner;
 	rvn_pwindow_state_t state;

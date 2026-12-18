@@ -430,6 +430,11 @@ elseif(RAVEN_PLATFORM_SELECTED STREQUAL "x11")
 	)
 	list(APPEND RAVEN_DEFINITIONS RAVEN_PLATFORM_X11)
 	list(APPEND RAVEN_LIBRARIES ${X11_X11_LIB})
+	if(X11_Xext_LIB)
+		# (the input shape of click-through windows: XShape)
+		list(APPEND RAVEN_DEFINITIONS RVN_X11_HAVE_XEXT)
+		list(APPEND RAVEN_LIBRARIES ${X11_Xext_LIB})
+	endif()
 	if(RAVEN_WAYLAND)
 		list(APPEND RAVEN_PLATFORM_SOURCES
 			src/platform/wayland/wayland_platform.c

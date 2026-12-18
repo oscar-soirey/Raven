@@ -407,6 +407,12 @@ typedef struct rvn_platform_t {
 	/** Optional (may be NULL). Opacity of the whole window, 0..1. Returns R_FALSE when it cannot. */
 	int   (*window_set_opacity)(rvn_pwindow_t* window, float opacity);
 	int   (*window_set_topmost)(rvn_pwindow_t* window, int topmost);
+	/** Optional (may be NULL). The pointer goes through the window (R_WINDOW_CLICK_THROUGH). */
+	int   (*window_set_click_through)(rvn_pwindow_t* window, int enabled);
+	/** Optional (may be NULL). Showing or clicking does not activate the window (R_WINDOW_NO_ACTIVATE). */
+	int   (*window_set_no_activate)(rvn_pwindow_t* window, int enabled);
+	/** Optional (may be NULL). Keeps the window out of the system's screenshots and recordings (R_WINDOW_EXCLUDE_CAPTURE). */
+	int   (*window_set_excluded_from_capture)(rvn_pwindow_t* window, int excluded);
 	/**
 	 * Optional (may be NULL). `owner` (NULL: none) owns the window: the window
 	 * stays above it, out of the taskbar, and is minimized and restored with it
