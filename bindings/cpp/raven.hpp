@@ -521,6 +521,13 @@ public:
 
 	int get_mermaid() const { return Rlabel_get_mermaid(id_); }
 
+	/// Markdown: shows a floating copy button in the top-right corner
+	/// of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+	/// off). Clicking it copies the raw code of the block to the clipboard.
+	void set_code_copy(int enabled) const { Rlabel_set_code_copy(id_, enabled); }
+
+	int get_code_copy() const { return Rlabel_get_code_copy(id_); }
+
 	void set_link_callback(RLabelLinkCallback callback, void* user_data) const { Rlabel_set_link_callback(id_, callback, user_data); }
 	void set_link_callback(std::function<void(Rid, const char*)> callback) const {
 		Rlabel_set_link_callback(id_, [](Rid label, const char* url, void* kept_) -> void { return (*static_cast<std::function<void(Rid, const char*)>*>(kept_))(label, url); }, detail::keep(id_, 8, std::move(callback)));

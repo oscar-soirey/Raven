@@ -222,6 +222,7 @@ static const rvn_schema_attribute_t g_label[] = {
 	B("Markdown", "The text is Markdown: headings, emphasis, lists, quotes, code, tables, links."),
 	B("Selectable", "The text can be selected with the mouse and copied, as on a web page."),
 	B("Mermaid", "Markdown: the ```mermaid blocks are drawn as diagrams (default true); false shows them as code."),
+	B("CodeCopy", "Markdown: fenced code blocks show a floating copy button (default true)."),
 };
 static const rvn_schema_attribute_t g_button[] = {
 	T("Text", "The text of the button."),

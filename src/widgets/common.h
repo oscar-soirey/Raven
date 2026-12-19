@@ -392,8 +392,18 @@ void rvn_md_free(rvn_md_t* md);
  * returns the room it takes. Cheap when nothing changed. UI thread only.
  */
 rvn_vec2_t rvn_md_layout(rvn_md_t* md, const rvn_widget_t* widget, Rid font, float size, float width);
-/** Draws what the last layout placed, from (x, y) in the widget. `hot_link`: the link under the pointer, or -1. */
-void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* painter, float x, float y, rvn_color_t color, int hot_link);
+typedef struct rvn_md_paint_t {
+	int hot_link;
+	int sel_from, sel_to;
+	rvn_color_t selection;
+	int code_copy;
+	int hot_copy;
+	int pressed_copy;
+	int copied_block;
+} rvn_md_paint_t;
+
+/** Draws what the last layout placed, from (x, y) in the widget (boxes, selection, text runs, code copy buttons). */
+void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* painter, float x, float y, rvn_color_t color, const rvn_md_paint_t* state);
 /** Link at a point of the laid out text, or -1. */
 int rvn_md_link_at(const rvn_md_t* md, float x, float y);
 /** Address of a link, or NULL. */
@@ -403,6 +413,14 @@ int rvn_md_link_count(const rvn_md_t* md);
 void rvn_md_plain_text(const rvn_md_t* md, rvn_text_t* out);
 /** Draws the ```mermaid blocks as diagrams (on after parsing) or as code. */
 void rvn_md_set_mermaid(rvn_md_t* md, int enabled);
+/** Shows a copy button on fenced code blocks (on after parsing). */
+void rvn_md_set_code_copy(rvn_md_t* md, int enabled);
+/** How many fenced code blocks are shown as code (excluding rendered Mermaid diagrams). */
+int rvn_md_code_block_count(const rvn_md_t* md);
+/** Code block whose copy button contains (x, y), or -1. */
+int rvn_md_code_copy_at(const rvn_md_t* md, float x, float y);
+/** Raw text of code block `block_index` (not NUL-terminated), or NULL. */
+const char* rvn_md_code_text(const rvn_md_t* md, int block_index, size_t* length);
 /** How many diagrams the last layout placed. */
 int rvn_md_diagram_count(const rvn_md_t* md);
 /** How many diagrams a Markdown label shows (tests). */
