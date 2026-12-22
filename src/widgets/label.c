@@ -30,6 +30,11 @@ typedef struct rvn_label_t {
 	/** Link under the pointer, link the button went down on; -1 = none. */
 	int hot_link;
 	int pressed_link;
+	/** Code block whose copy button is hovered, pressed, or showing the copied checkmark; -1 = none. */
+	int hot_copy;
+	int pressed_copy;
+	int copied_block;
+	Rid copied_timer;
 	/** The tooltip shows the address of the link under the pointer (the label had none of its own). */
 	int link_tip;
 	RLabelLinkCallback link_callback;
@@ -112,6 +117,9 @@ static void rvn_label_forget(rvn_label_t* label) {
 	label->md = NULL;
 	label->hot_link = -1;
 	label->pressed_link = -1;
+	label->hot_copy = -1;
+	label->pressed_copy = -1;
+	rvn_label_clear_copied(label);
 	rvn_label_update_link_tip(label);
 	/* (the offsets were in the old text) */
 	label->anchor = label->caret = 0;
@@ -499,8 +507,9 @@ static void rvn_label_set_hot(rvn_widget_t* widget, int link, int copy) {
 	rvn_label_t* label = (rvn_label_t*)widget;
 	if (label->hot_link == link && label->hot_copy == copy) return;
 	label->hot_link = link;
+	label->hot_copy = copy;
 	rvn_label_update_link_tip(label);
-	widget->cursor = link >= 0 ? R_CURSOR_HAND : (label->selectable ? R_CURSOR_IBEAM : (RCursor)0);
+	rvn_label_update_cursor(label);
 	rvn_widget_invalidate_paint(widget);
 }
 

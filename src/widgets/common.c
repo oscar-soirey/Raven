@@ -645,6 +645,11 @@ int rvn_scrollbar_event(rvn_scrollbar_t* bar, rvn_widget_t* widget, const REvent
 	float start, length, travel;
 
 	*changed = R_FALSE;
+	/* the release went elsewhere (a hook, a drag that started): the thumb is not held any more */
+	if (bar->dragging && !rvn_widget_has_mouse(widget)) {
+		bar->dragging = R_FALSE;
+		rvn_widget_invalidate_paint(widget);
+	}
 	if (!bar->dragging && !rvn_scrollbar_needed(bar)) return R_FALSE;
 	rvn_scrollbar_thumb(bar, track_length, &start, &length);
 	travel = track_length - length;

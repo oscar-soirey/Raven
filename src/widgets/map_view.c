@@ -1048,6 +1048,8 @@ static int rvn_map_view_event(rvn_widget_t* widget, const REvent* event) {
 			return R_TRUE;
 		case R_EVENT_MOUSE_MOVE: {
 			float dx, dy;
+			/* (the release went elsewhere) */
+			if (view->dragging && !rvn_widget_has_mouse(widget)) view->dragging = R_FALSE;
 			if (!view->dragging) return R_FALSE;
 			if (!view->moved && fabsf(x - view->press_x) + fabsf(y - view->press_y) < 4.0f) return R_TRUE;
 			if (!view->moved) {

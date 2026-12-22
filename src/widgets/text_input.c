@@ -185,6 +185,8 @@ static int rvn_text_input_event(rvn_widget_t* widget, const REvent* event) {
 			rvn_widget_invalidate_paint(widget);
 			return R_TRUE;
 		case R_EVENT_MOUSE_MOVE:
+			/* (the release went elsewhere) */
+			if (input->edit.mouse_selecting && !rvn_widget_has_mouse(widget)) input->edit.mouse_selecting = R_FALSE;
 			if (!input->edit.mouse_selecting) return R_FALSE;
 			rvn_textedit_mouse_drag(&input->edit, widget, R_INVALID_ID, 0.0f, event->local_x - area.x);
 			rvn_widget_invalidate_paint(widget);

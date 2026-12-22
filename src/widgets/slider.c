@@ -271,6 +271,13 @@ static int rvn_slider_event(rvn_widget_t* widget, const REvent* event) {
 			return R_TRUE;
 		case R_EVENT_MOUSE_MOVE:
 			if (!(widget->flags & RVN_WF_PRESSED)) return R_FALSE;
+			if (!rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere) */
+				widget->flags &= ~RVN_WF_PRESSED;
+				slider->dragging = R_FALSE;
+				rvn_widget_invalidate_paint(widget);
+				return R_FALSE;
+			}
 			slider->dragging = R_TRUE;
 			rvn_slider_set(widget, rvn_slider_value_at(widget, event->local_x, event->local_y), R_TRUE);
 			return R_TRUE;
