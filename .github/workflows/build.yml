@@ -33,6 +33,12 @@ on:
 permissions:
   contents: read
 
+# a new push to a pull request stops the run of the push before: nobody waits
+# for it any more, and the macOS runners are few. The other runs all finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   VULKAN_HEADERS_TAG: v1.3.290
 
@@ -1089,6 +1095,51 @@ jobs:
             dist-installer/RavenSDKInstaller
             dist-installer/RavenSDKInstaller-macos.zip
           if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  #  One result for the jobs above, to require before a merge (the ruleset of
+  #  main, .github/rulesets/main.json). Without the Android emulator, as for a
+  #  release, and without the macOS and iOS jobs: their runners are few, and a
+  #  job may wait an hour for one and get none. What failed there is written as
+  #  a warning: look at it before merging. A release still needs them.
+  #
+  #  `needs` has the jobs that never run on macOS. Those of the matrices that
+  #  have a macOS row (test, build, packages, installer) are asked one by one:
+  #  `needs` would wait for the whole matrix.
+  # ---------------------------------------------------------------------------
+  build-ok:
+    name: Build OK
+    if: always()
+    needs: [sanitizers, fuzz, odin, dlang, nim, swift, haskell, lua, node-windows, android, mingw]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: read
+    steps:
+      - name: Every job outside macOS passed (or was not for this event)
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
+          JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
+          while true; do
+            # the latest attempt of each job: status, conclusion, macos or other, name
+            if gh api --paginate "$JOBS" --jq '.jobs[]
+                | select(.name != "Build OK" and .name != "release" and .name != "android (emulator, x86_64)")
+                | [.status, .conclusion // "-", (if any(.labels[]; startswith("macos")) then "macos" else "other" end), .name]
+                | @tsv' > jobs.tsv && grep -q "tests (linux)" jobs.tsv; then
+              if awk -F'\t' '$3 == "other" && $1 != "completed" { wait = 1 } END { exit wait }' jobs.tsv; then break; fi
+            fi
+            sleep 30
+          done
+          cat jobs.tsv
+          awk -F'\t' '
+            $2 == "success" || $2 == "skipped" { next }
+            $3 == "macos" { print "::warning::" $4 ": " ($1 == "completed" ? $2 : "not finished") " (macOS, not required)"; next }
+            { print "::error::" $4 ": " $2; failed = 1 }
+            END { exit failed }' jobs.tsv
 
   # ---------------------------------------------------------------------------
   #  GitHub Release, for a tag v*

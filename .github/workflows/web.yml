@@ -5,6 +5,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
+# a new push to a pull request stops the run of the push before: nobody waits
+# for it any more, and the macOS runners are few. The other runs all finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -59,3 +66,12 @@ jobs:
         with:
           name: browser-${{ matrix.browser }}
           path: build-web/browser.png
+
+  # one result for the three browsers, to require before a merge (.github/rulesets/main.json)
+  browsers-ok:
+    name: Browsers OK
+    if: always()
+    needs: [web]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.web.result }}" = success
