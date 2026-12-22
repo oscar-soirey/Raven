@@ -59,3 +59,12 @@ jobs:
         with:
           name: browser-${{ matrix.browser }}
           path: build-web/browser.png
+
+  # one result for the three browsers, to require before a merge (.github/rulesets/main.json)
+  browsers-ok:
+    name: Browsers OK
+    if: always()
+    needs: [web]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.web.result }}" = success

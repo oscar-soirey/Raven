@@ -1093,6 +1093,25 @@ jobs:
   # ---------------------------------------------------------------------------
   #  GitHub Release, for a tag v*
   # ---------------------------------------------------------------------------
+  # ---------------------------------------------------------------------------
+  #  One result for all the jobs above, to require before a merge (the ruleset
+  #  of main, .github/rulesets/main.json): the list of the jobs is kept here,
+  #  not in the settings of the repository. Without the Android emulator, as
+  #  for a release. A job that found no runner counts as failed: run it again.
+  # ---------------------------------------------------------------------------
+  build-ok:
+    name: Build OK
+    if: always()
+    needs: [test, sanitizers, fuzz, metal, odin, dlang, nim, swift, haskell, lua, build, packages, node-windows, ios-simulator, android, mingw, installer]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed (or was not for this event)
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
+
   release:
     name: release
     if: startsWith(github.ref, 'refs/tags/v')

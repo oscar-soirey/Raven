@@ -84,10 +84,11 @@ is a plan, not a promise: issues and pull requests can change the order.
   editor, rich text, diff view, spin box, tile view, dock area, file browser,
   header bar, label. No test of their own yet: carousel, tile view, dock area,
   file browser, header bar.
-- [ ] **Merges that lose code.** `main` did not build from 19 to 22 December
-  2026: a conflict of #329 was resolved with one side only. The branch
-  `ci/merge-queue` has a check (`tools/check_merges.py`) and the merge queue
-  (#274): merge it, and protect `main` with the CI.
+- [~] **Merges that lose code.** `main` did not build from 19 to 22 December
+  2026: a conflict of #329 was resolved with one side only, in its branch.
+  Done: a check of every merge of a pull request (`tools/check_merges.py`), one
+  result per workflow, and the rules of `main` as a file. Left: importing them
+  in the settings (CONTRIBUTING.md).
 - [x] **Vulkan: semaphores destroyed while a presentation used them** (#328):
   the queue is waited for before a swapchain or a window goes. Not yet: a test
   that runs with the validation layers in CI.

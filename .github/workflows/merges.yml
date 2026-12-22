@@ -1,0 +1,23 @@
+name: Merges
+
+# A merge can lose code without a word: a conflict resolved with one side only.
+# On a pull request, reads every merge it brings, those of main into its branch
+# included (tools/check_merges.py). Takes a minute, and does not wait for the builds.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  merges:
+    name: Merges OK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: No merge dropped one side's changes
+        run: python3 tools/check_merges.py --branch "origin/${{ github.base_ref || 'main' }}"
