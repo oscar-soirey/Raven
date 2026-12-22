@@ -17,8 +17,10 @@ library beside itself first.
 library itself, so the wheels of every platform can be made on any machine:
     raven.dll        win_amd64
     libraven.dylib   macosx_11_0_universal2 (universal) or _arm64 / _x86_64
-    libraven.so      manylinux_2_28_x86_64 (the library must then have been
-                     built on glibc 2.28 or older to run everywhere)
+    libraven.so      manylinux_<glibc>_x86_64: the glibc is the newest one the
+                     library asks for, so that pip refuses the wheel on a
+                     system where it would not load (built on glibc 2.28, as
+                     the CI does, it runs on every current distribution)
 
 Only the Python standard library is used. The version is the one of the
 CMake project (CMakeLists.txt at the root of Raven).
@@ -75,6 +77,14 @@ def find(prefix, names, folders):
     return None
 
 
+def needed_glibc(library):
+    """The newest version of the glibc whose symbols the library uses: "2_28"."""
+    with open(library, "rb") as f:
+        found = re.findall(rb"\0GLIBC_(\d+)\.(\d+)(?=[.\0])", f.read())
+    # (no wheel is tagged older than 2.17, the first of the manylinux of today)
+    return "%d_%d" % max([(int(a), int(b)) for a, b in found] + [(2, 17)])
+
+
 def library_format(library):
     """'pe', 'elf' or 'macho', and the platform tag, read from the file itself."""
     with open(library, "rb") as f:
@@ -83,7 +93,7 @@ def library_format(library):
         return "pe", "win_amd64"
     if head[:4] == b"\x7fELF":
         machine = int.from_bytes(head[18:20], "little")
-        return "elf", "manylinux_2_28_" + {0x3E: "x86_64", 0xB7: "aarch64"}.get(machine, platform.machine() or "x86_64")
+        return "elf", "manylinux_" + needed_glibc(library) + "_" + {0x3E: "x86_64", 0xB7: "aarch64"}.get(machine, platform.machine() or "x86_64")
     magic = int.from_bytes(head[:4], "big")
     if magic in (0xCAFEBABE, 0xCAFEBABF):          # universal (fat) Mach-O
         return "macho", "macosx_11_0_universal2"

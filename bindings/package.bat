@@ -140,7 +140,10 @@ if defined LINUX call :native_unix "%LINUX%" linux-x64 libraven.so
 if errorlevel 1 goto failed
 if defined MACOS call :native_unix "%MACOS%" osx libraven.dylib
 if errorlevel 1 goto failed
-dotnet pack "%BINDINGS%\csharp\Raven.Gui.csproj" -c Release -o "%OUT%\nuget" --nologo
+set "PARTIAL="
+if not defined LINUX set "PARTIAL=-p:RavenPartial=true"
+if not defined MACOS set "PARTIAL=-p:RavenPartial=true"
+dotnet pack "%BINDINGS%\csharp\Raven.Gui.csproj" -c Release -o "%OUT%\nuget" --nologo %PARTIAL%
 if errorlevel 1 goto failed
 set "MADE=%MADE% nuget"
 :nuget_done
@@ -199,6 +202,8 @@ echo ===========================================================================
 echo [package] done:%MADE%
 if defined SKIPPED echo           skipped ^(tool not installed^):%SKIPPED%
 echo           in "%OUT%"
+if not defined LINUX echo [package] WARNING: without --linux, the packages do not work on Linux: do not publish them.
+if not defined MACOS echo [package] WARNING: without --macos, the packages do not work on macOS: do not publish them.
 dir /s /b "%OUT%"
 endlocal
 exit /b 0

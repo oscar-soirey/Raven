@@ -43,17 +43,28 @@ luarocks\   raven-gui-0.2.3-1.rockspec, raven-gui-lua-0.2.3-1.rockspec
 It publishes nothing. A part whose tool is not installed (Python, the .NET
 SDK, cargo, Maven) is skipped with a message.
 
-The wheel, the NuGet package and the jar hold the native library, so a Windows build
-gives the Windows wheel and a NuGet package for Windows only. To add Linux and
-macOS, unzip the shared packages of a release (made by the Build workflow) and
-give them to the script:
+The wheel, the NuGet package and the jar hold the native library: made this way,
+they work on **Windows only**. Do not publish those.
 
-```bat
-bindings\package.bat --linux C:\tmp\raven-linux-x64-shared --macos C:\tmp\raven-macos-universal-shared
+**The ones to publish are made by the CI**, with the library of the three systems,
+and are installed and run on Windows, Linux and macOS before a release: they are the
+artifact `raven-bindings-packages` of the Build workflow, and are attached to each
+release (`.whl`, `.nupkg`, `.jar`). Their library for Linux is built on glibc 2.28,
+so that it loads on current distributions; the one of `raven-linux-x64-shared` needs
+the glibc of the CI's Ubuntu.
+
+To make them by hand, from the shared packages of a release, unzipped
+(`bindings/package.sh` on Linux or macOS, the same three on any machine):
+
+```sh
+bindings/package.sh --windows raven-windows-msvc-x64-shared --linux <built on glibc 2.28> --macos raven-macos-universal-shared
 ```
 
-This adds the Linux and macOS wheels, and their libraries in the NuGet
-package and the jar. `--prefix <folder>` uses an existing shared build of Raven for
+```bat
+bindings\package.bat --linux C:\tmp\linux --macos C:\tmp\raven-macos-universal-shared
+```
+
+`--prefix <folder>` gives `package.bat` an existing shared build of Raven for
 Windows instead of building one.
 
 The version is the one of `CMakeLists.txt`. To change it everywhere (CMake,
@@ -65,7 +76,9 @@ python bindings\set_version.py 0.2.3
 
 ## Publishing them (by hand)
 
-Create an account on each registry first. Then, from `dist\bindings\`:
+Create an account on each registry first. Take the `.whl`, `.nupkg` and `.jar` files
+from the release (above), the others from `dist\bindings\`. Then, from the folder
+that holds them (`pypi\`, `nuget\`...):
 
 ```bat
 rem PyPI (pip install twine)

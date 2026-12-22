@@ -16,6 +16,8 @@ dev/
 # build outputs of the bindings (.NET, Cargo)
 bindings/**/bin/
 bindings/**/obj/
+tests/package/bindings/nuget/bin/
+tests/package/bindings/nuget/obj/
 target/
 
 # Browser integration test dependencies
