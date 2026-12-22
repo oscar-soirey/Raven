@@ -1532,6 +1532,8 @@ const _symbols = {
 	Rnode_graph_from_canvas: { args: ["u32", "f32", "f32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_frame_all: { args: ["u32"], returns: "void" },
 	Rnode_graph_set_grid_visible: { args: ["u32", "i32"], returns: "void" },
+	Rnode_graph_set_minimap: { args: ["u32", "i32"], returns: "void" },
+	Rnode_graph_get_minimap: { args: ["u32"], returns: "i32" },
 	Rnode_graph_set_flow_visible: { args: ["u32", "i32"], returns: "void" },
 	Rnode_graph_set_read_only: { args: ["u32", "i32"], returns: "void" },
 	Rnode_graph_set_preset: { args: ["u32", "i32"], returns: "void" },
@@ -17606,6 +17608,20 @@ export function Rnode_graph_frame_all(graph: Rid): void {
 /** R_FALSE hides the grid of dots (shown by default). */
 export function Rnode_graph_set_grid_visible(graph: Rid, visible: number): void {
 	_lib.Rnode_graph_set_grid_visible(graph, visible);
+}
+
+/**
+ * R_TRUE shows the whole graph, small, in the bottom right corner
+ * (Minimap="true" in XML; hidden by default): its nodes in their colors,
+ * and a frame around what the widget shows. A press there brings the
+ * view, a drag moves it. A graph too small for it does not show it.
+ */
+export function Rnode_graph_set_minimap(graph: Rid, visible: number): void {
+	_lib.Rnode_graph_set_minimap(graph, visible);
+}
+
+export function Rnode_graph_get_minimap(graph: Rid): number {
+	return _lib.Rnode_graph_get_minimap(graph);
 }
 
 /**

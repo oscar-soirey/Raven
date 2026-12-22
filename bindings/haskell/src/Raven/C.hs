@@ -9685,6 +9685,14 @@ foreign import ccall safe "Rnode_graph_frame_all" rnode_graph_frame_all :: Rid -
 -- | R_FALSE hides the grid of dots (shown by default).
 foreign import ccall safe "Rnode_graph_set_grid_visible" rnode_graph_set_grid_visible :: Rid -> CInt -> IO ()
 
+-- | R_TRUE shows the whole graph, small, in the bottom right corner
+-- (Minimap="true" in XML; hidden by default): its nodes in their colors,
+-- and a frame around what the widget shows. A press there brings the
+-- view, a drag moves it. A graph too small for it does not show it.
+foreign import ccall safe "Rnode_graph_set_minimap" rnode_graph_set_minimap :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rnode_graph_get_minimap" rnode_graph_get_minimap :: Rid -> IO CInt
+
 -- | The pulses of light that run along the links, from output to
 -- input. By default they run while the pointer is over the graph, and
 -- the window rests the rest of the time. R_TRUE makes them run all the

@@ -29752,6 +29752,37 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rnode_graph_set_minimap$;
+
+    /**
+     * R_TRUE shows the whole graph, small, in the bottom right corner
+     * (Minimap="true" in XML; hidden by default): its nodes in their colors,
+     * and a frame around what the widget shows. A press there brings the
+     * view, a drag moves it. A graph too small for it does not show it.
+     */
+    public static void Rnode_graph_set_minimap(int graph, int visible) {
+        MethodHandle $h = Rnode_graph_set_minimap$;
+        if ($h == null) Rnode_graph_set_minimap$ = $h = find("Rnode_graph_set_minimap", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(graph, visible);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_get_minimap$;
+
+    public static int Rnode_graph_get_minimap(int graph) {
+        MethodHandle $h = Rnode_graph_get_minimap$;
+        if ($h == null) Rnode_graph_get_minimap$ = $h = find("Rnode_graph_get_minimap", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(graph);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rnode_graph_set_flow_visible$;
 
     /**

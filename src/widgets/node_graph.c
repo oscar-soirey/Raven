@@ -47,7 +47,9 @@ typedef enum rvn_ng_drag_t {
 	RVN_NG_DRAG_LINK,
 	/** A selection rectangle. */
 	RVN_NG_DRAG_BOX,
-	RVN_NG_DRAG_PAN
+	RVN_NG_DRAG_PAN,
+	/** Moving the view by the minimap. */
+	RVN_NG_DRAG_MINIMAP
 } rvn_ng_drag_t;
 
 typedef enum rvn_ng_flow_t {
@@ -206,6 +208,12 @@ typedef struct rvn_node_graph_t {
 	int frame_pending;
 
 	int grid_hidden;
+	/** Rnode_graph_set_minimap: the whole graph, small, in the bottom right corner. */
+	int minimap;
+	/** While the view is dragged on it: what it showed when the button went down (it does not slide under the hand). */
+	rvn_rect_t minimap_held;
+	/** From the middle of the view to the point it is held by, on the canvas. */
+	float minimap_grab_x, minimap_grab_y;
 	/** RVisualPreset (0: AUTO); what was given to the parts of the graph (attributes), allocated on first use. */
 	int preset;
 	rvn_look_overrides_t* over;
@@ -635,31 +643,118 @@ static void rvn_ng_zoom_at(rvn_node_graph_t* graph, float x, float y, float zoom
 	rvn_ng_set_view(graph, under_x - (x - half_x) / zoom, under_y - (y - half_y) / zoom, zoom, R_TRUE);
 }
 
+/* The part of the canvas the nodes take; R_FALSE without nodes. */
+static int rvn_ng_bounds(const rvn_node_graph_t* graph, float* x0, float* y0, float* x1, float* y1) {
+	uint32_t i;
+	*x0 = *y0 = *x1 = *y1 = 0.0f;
+	for (i = 0; i < graph->node_count; i++) {
+		const rvn_ng_node_t* node = &graph->nodes[i];
+		if (i == 0 || node->x < *x0) *x0 = node->x;
+		if (i == 0 || node->y < *y0) *y0 = node->y;
+		if (i == 0 || node->x + node->w > *x1) *x1 = node->x + node->w;
+		if (i == 0 || node->y + node->h > *y1) *y1 = node->y + node->h;
+	}
+	return graph->node_count > 0;
+}
+
 static void rvn_ng_frame_all(rvn_node_graph_t* graph, int animate) {
 	rvn_widget_t* widget = &graph->base;
-	float x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f, zoom;
-	uint32_t i;
+	float x0, y0, x1, y1, zoom;
 	if (widget->rect.w <= 1.0f || widget->rect.h <= 1.0f) {
 		graph->frame_pending = R_TRUE;
 		return;
 	}
 	graph->frame_pending = R_FALSE;
 	rvn_ng_geometry(graph);
-	if (graph->node_count == 0) {
+	if (!rvn_ng_bounds(graph, &x0, &y0, &x1, &y1)) {
 		rvn_ng_set_view(graph, 0.0f, 0.0f, 1.0f, animate);
 		return;
-	}
-	for (i = 0; i < graph->node_count; i++) {
-		const rvn_ng_node_t* node = &graph->nodes[i];
-		if (i == 0 || node->x < x0) x0 = node->x;
-		if (i == 0 || node->y < y0) y0 = node->y;
-		if (i == 0 || node->x + node->w > x1) x1 = node->x + node->w;
-		if (i == 0 || node->y + node->h > y1) y1 = node->y + node->h;
 	}
 	zoom = rvn_minf(widget->rect.w / (x1 - x0 + 96.0f), widget->rect.h / (y1 - y0 + 96.0f));
 	/* never larger than life, and on a round value: text is sharp there */
 	zoom = rvn_clampf(floorf(zoom * 20.0f) / 20.0f, RVN_NG_ZOOM_MIN, 1.0f);
 	rvn_ng_set_view(graph, (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zoom, animate);
+}
+
+/* ---------------------------------------------------------------------------
+ *  Minimap
+ * ------------------------------------------------------------------------- */
+
+#define RVN_NG_MAP_WIDTH  180.0f
+#define RVN_NG_MAP_HEIGHT 120.0f
+#define RVN_NG_MAP_MARGIN 12.0f
+
+/* Where the minimap is in the widget; R_FALSE when it does not show (off, no node, a widget too small for it). */
+static int rvn_ng_minimap_rect(const rvn_node_graph_t* graph, rvn_rect_t* map) {
+	const rvn_widget_t* widget = &graph->base;
+	float w = rvn_minf(RVN_NG_MAP_WIDTH, widget->rect.w * 0.35f), h = rvn_minf(RVN_NG_MAP_HEIGHT, widget->rect.h * 0.35f);
+	if (!graph->minimap || graph->node_count == 0 || w < 60.0f || h < 40.0f) return R_FALSE;
+	*map = rvn_rect(floorf(widget->rect.w - w - RVN_NG_MAP_MARGIN), floorf(widget->rect.h - h - RVN_NG_MAP_MARGIN), floorf(w), floorf(h));
+	return R_TRUE;
+}
+
+static int rvn_ng_on_minimap(const rvn_node_graph_t* graph, float x, float y) {
+	rvn_rect_t map;
+	return rvn_ng_minimap_rect(graph, &map) && rvn_rect_contains(map, x, y);
+}
+
+/* The part of the canvas the widget shows. */
+static rvn_rect_t rvn_ng_seen(const rvn_node_graph_t* graph) {
+	rvn_vec2_t corner = rvn_ng_to_canvas(graph, 0.0f, 0.0f);
+	return rvn_rect(corner.x, corner.y, graph->base.rect.w / graph->draw_zoom, graph->base.rect.h / graph->draw_zoom);
+}
+
+/* The part of the canvas the minimap shows, in its proportions: every node, and what the widget shows. */
+static rvn_rect_t rvn_ng_minimap_canvas(const rvn_node_graph_t* graph, rvn_rect_t map) {
+	rvn_rect_t seen = rvn_ng_seen(graph);
+	float x0, y0, x1, y1, w, h, ratio = map.w / map.h;
+	if (graph->drag == RVN_NG_DRAG_MINIMAP) return graph->minimap_held;
+	rvn_ng_bounds(graph, &x0, &y0, &x1, &y1);
+	x0 = rvn_minf(x0, seen.x);
+	y0 = rvn_minf(y0, seen.y);
+	x1 = rvn_maxf(x1, seen.x + seen.w);
+	y1 = rvn_maxf(y1, seen.y + seen.h);
+	w = (x1 - x0) * 1.08f;
+	h = (y1 - y0) * 1.08f;
+	if (w < h * ratio) w = h * ratio;
+	else h = w / ratio;
+	return rvn_rect((x0 + x1 - w) * 0.5f, (y0 + y1 - h) * 0.5f, w, h);
+}
+
+/* The view under the hand, at a point of the widget. */
+static void rvn_ng_minimap_to(rvn_node_graph_t* graph, float x, float y) {
+	rvn_rect_t map, canvas;
+	if (!rvn_ng_minimap_rect(graph, &map)) return;
+	canvas = rvn_ng_minimap_canvas(graph, map);
+	/* (not lost far from the nodes) */
+	x = rvn_clampf(x, map.x, map.x + map.w);
+	y = rvn_clampf(y, map.y, map.y + map.h);
+	rvn_ng_set_view(graph, canvas.x + (x - map.x) * canvas.w / map.w - graph->minimap_grab_x,
+		canvas.y + (y - map.y) * canvas.h / map.h - graph->minimap_grab_y, graph->zoom, R_FALSE);
+}
+
+/* A press on the minimap: the view is taken where it is, or comes under the pointer first. */
+static void rvn_ng_minimap_press(rvn_node_graph_t* graph, float x, float y) {
+	rvn_rect_t map, canvas, seen;
+	float cx, cy;
+	if (!rvn_ng_minimap_rect(graph, &map)) return;
+	rvn_ng_unpin(graph);
+	/* (a view still gliding stops where it is shown) */
+	seen = rvn_ng_seen(graph);
+	canvas = rvn_ng_minimap_canvas(graph, map);
+	graph->pan_from_x = graph->center_x;
+	graph->pan_from_y = graph->center_y;
+	graph->minimap_held = canvas;
+	graph->drag = RVN_NG_DRAG_MINIMAP;
+	cx = canvas.x + (x - map.x) * canvas.w / map.w;
+	cy = canvas.y + (y - map.y) * canvas.h / map.h;
+	graph->minimap_grab_x = graph->minimap_grab_y = 0.0f;
+	if (rvn_rect_contains(seen, cx, cy)) {
+		graph->minimap_grab_x = cx - (seen.x + seen.w * 0.5f);
+		graph->minimap_grab_y = cy - (seen.y + seen.h * 0.5f);
+	}
+	rvn_ng_minimap_to(graph, x, y);
+	rvn_widget_capture_mouse(&graph->base);
 }
 
 /* ---------------------------------------------------------------------------
@@ -995,7 +1090,7 @@ static int rvn_ng_tag_at(const rvn_node_graph_t* graph, float cx, float cy) {
 static void rvn_ng_update_hot(rvn_widget_t* widget, float x, float y) {
 	rvn_node_graph_t* graph = (rvn_node_graph_t*)widget;
 	rvn_vec2_t at = rvn_ng_to_canvas(graph, x, y);
-	int inside = graph->mouse_in && x >= 0.0f && y >= 0.0f && x < widget->rect.w && y < widget->rect.h;
+	int inside = graph->mouse_in && x >= 0.0f && y >= 0.0f && x < widget->rect.w && y < widget->rect.h && !rvn_ng_on_minimap(graph, x, y);
 	int pin = inside ? rvn_ng_pin_near(graph, at.x, at.y) : 0;
 	int node = inside && !pin ? rvn_ng_node_at(graph, at.x, at.y) : 0;
 	int link = inside && !pin && !node ? rvn_ng_link_at(graph, at.x, at.y) : 0;
@@ -1079,7 +1174,7 @@ static int rvn_node_graph_child_at(rvn_widget_t* widget, rvn_widget_t* child, fl
 	rvn_node_graph_t* graph = (rvn_node_graph_t*)widget;
 	rvn_vec2_t at = rvn_ng_to_canvas(graph, x, y);
 	const rvn_ng_node_t* node;
-	if (graph->drag != RVN_NG_DRAG_NONE || graph->draw_zoom < RVN_NG_ZOOM_USABLE) return R_FALSE;
+	if (graph->drag != RVN_NG_DRAG_NONE || graph->draw_zoom < RVN_NG_ZOOM_USABLE || rvn_ng_on_minimap(graph, x, y)) return R_FALSE;
 	if (rvn_ng_pin_near(graph, at.x, at.y)) return R_FALSE;
 	node = rvn_ng_node(graph, rvn_ng_node_at(graph, at.x, at.y));
 	return node && node->content == child;
@@ -1871,7 +1966,35 @@ static void rvn_node_graph_paint(rvn_widget_t* widget, RPainter* painter) {
 	graph->painted = R_TRUE;
 }
 
+/* Over the nodes and the widgets inside them. */
+static void rvn_ng_paint_minimap(rvn_node_graph_t* graph, RPainter* painter) {
+	rvn_rect_t map, canvas, seen;
+	rvn_ng_look_t look;
+	rvn_color_t back;
+	float scale;
+	uint32_t i;
+	if (!rvn_ng_minimap_rect(graph, &map)) return;
+	rvn_ng_resolve(graph, painter, &look);
+	canvas = rvn_ng_minimap_canvas(graph, map);
+	seen = rvn_ng_seen(graph);
+	scale = map.w / canvas.w;
+	back = rvn_color_a(look.body.background) ? look.body.background : rvn_widget_color(&graph->base, R_COLOR_PANEL);
+	rvn_paint_box(painter, map, 6.0f, rvn_color_fade(back, 0.97f), 1.0f, rvn_color_fade(look.text, 0.22f));
+	rvn_paint_push_clip(painter, rvn_rect(map.x + 1.0f, map.y + 1.0f, map.w - 2.0f, map.h - 2.0f));
+	for (i = 0; i < graph->node_count; i++) {
+		const rvn_ng_node_t* node = &graph->nodes[i];
+		rvn_color_t color = node->selected ? look.accent : (node->has_color ? node->color : rvn_color_fade(look.text, 0.45f));
+		/* (a node is never too small to be seen) */
+		rvn_paint_box(painter, rvn_rect(map.x + (node->x - canvas.x) * scale, map.y + (node->y - canvas.y) * scale,
+			rvn_maxf(node->w * scale, 2.0f), rvn_maxf(node->h * scale, 2.0f)), 1.5f, color, 0.0f, 0);
+	}
+	rvn_paint_box(painter, rvn_rect(map.x + (seen.x - canvas.x) * scale, map.y + (seen.y - canvas.y) * scale, seen.w * scale, seen.h * scale),
+		3.0f, rvn_color_fade(look.accent, graph->drag == RVN_NG_DRAG_MINIMAP ? 0.20f : 0.10f), 1.0f, rvn_color_fade(look.accent, 0.9f));
+	rvn_paint_pop_clip(painter);
+}
+
 static void rvn_node_graph_paint_overlay(rvn_widget_t* widget, RPainter* painter) {
+	rvn_ng_paint_minimap((rvn_node_graph_t*)widget, painter);
 	rvn_paint_focus(widget, painter, rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS));
 }
 
@@ -2123,6 +2246,8 @@ static void rvn_ng_end_drag(rvn_widget_t* widget, int cancel) {
 			graph->center_x -= rvn_clampf(graph->pan_speed_x * 0.14f, -400.0f, 400.0f) / graph->zoom;
 			graph->center_y -= rvn_clampf(graph->pan_speed_y * 0.14f, -400.0f, 400.0f) / graph->zoom;
 		}
+	} else if (drag == RVN_NG_DRAG_MINIMAP) {
+		if (cancel) rvn_ng_set_view(graph, graph->pan_from_x, graph->pan_from_y, graph->zoom, R_TRUE);
 	}
 }
 
@@ -2177,6 +2302,9 @@ static void rvn_ng_drag_to(rvn_widget_t* widget, float x, float y) {
 			rvn_ng_sync(graph, NULL);
 			break;
 		}
+		case RVN_NG_DRAG_MINIMAP:
+			rvn_ng_minimap_to(graph, x, y);
+			break;
 		default:
 			break;
 	}
@@ -2235,6 +2363,11 @@ static int rvn_node_graph_event(rvn_widget_t* widget, const REvent* event) {
 		case R_EVENT_MOUSE_WHEEL: {
 			float amount = event->wheel_y;
 			if (graph->drag != RVN_NG_DRAG_NONE && graph->drag != RVN_NG_DRAG_LINK) return R_TRUE;
+			if (rvn_ng_on_minimap(graph, x, y)) {
+				/* what the minimap covers is not what is looked at: the middle of the view stays */
+				x = widget->rect.w * 0.5f;
+				y = widget->rect.h * 0.5f;
+			}
 			if (event->wheel_precise) {
 				/* a trackpad: two fingers pan the canvas (they pinch to zoom); with Ctrl they zoom smoothly */
 				if (event->modifiers & R_MOD_CTRL) {
@@ -2270,6 +2403,10 @@ static int rvn_node_graph_event(rvn_widget_t* widget, const REvent* event) {
 			graph->press_cx = at.x;
 			graph->press_cy = at.y;
 			graph->drag_moved = R_FALSE;
+			if (rvn_ng_on_minimap(graph, x, y)) {
+				if (event->button == R_MOUSE_LEFT) rvn_ng_minimap_press(graph, x, y);
+				return R_TRUE;
+			}
 			if (event->button == R_MOUSE_MIDDLE || (event->button == R_MOUSE_LEFT && ((event->modifiers & R_MOD_ALT) || graph->space_down))) {
 				rvn_ng_unpin(graph);
 				graph->drag = RVN_NG_DRAG_PAN;
@@ -2783,6 +2920,9 @@ static int rvn_node_graph_set_attribute(rvn_widget_t* widget, const char* name, 
 	} else if (RVN_ATTR("Grid")) {
 		if (!rvn_parse_bool(value, &flag)) return R_FALSE;
 		graph->grid_hidden = !flag;
+	} else if (RVN_ATTR("Minimap")) {
+		if (!rvn_parse_bool(value, &flag)) return R_FALSE;
+		graph->minimap = flag;
 	} else if (RVN_ATTR("Flow")) {
 		if (rvn_stricmp(value, "Auto") == 0) graph->flow_mode = RVN_NG_FLOW_AUTO;
 		else if (rvn_parse_bool(value, &flag)) graph->flow_mode = flag ? RVN_NG_FLOW_ALWAYS : RVN_NG_FLOW_NEVER;
@@ -2828,7 +2968,7 @@ static int rvn_node_graph_zoom(rvn_widget_t* widget, float factor, float x, floa
 static int rvn_node_graph_touch_drags(rvn_widget_t* widget, float x, float y) {
 	rvn_node_graph_t* graph = (rvn_node_graph_t*)widget;
 	rvn_vec2_t at = rvn_ng_to_canvas(graph, x, y);
-	return rvn_ng_node_at(graph, at.x, at.y) != 0 || rvn_ng_pin_near(graph, at.x, at.y) != 0;
+	return rvn_ng_on_minimap(graph, x, y) || rvn_ng_node_at(graph, at.x, at.y) != 0 || rvn_ng_pin_near(graph, at.x, at.y) != 0;
 }
 
 const rvn_widget_class_t rvn_class_node_graph = {
@@ -3327,6 +3467,20 @@ void Rnode_graph_set_grid_visible(Rid id, int visible) {
 	RVN_NODE_GRAPH_VOID(graph, id);
 	graph->grid_hidden = !visible;
 	rvn_widget_invalidate_paint(&graph->base);
+}
+
+void Rnode_graph_set_minimap(Rid id, int visible) {
+	RVN_NODE_GRAPH_VOID(graph, id);
+	visible = visible != 0;
+	if (graph->minimap == visible) return;
+	if (graph->drag == RVN_NG_DRAG_MINIMAP) rvn_ng_end_drag(&graph->base, R_FALSE);
+	graph->minimap = visible;
+	rvn_widget_invalidate_paint(&graph->base);
+}
+
+int Rnode_graph_get_minimap(Rid id) {
+	RVN_NODE_GRAPH(graph, id, R_FALSE);
+	return graph->minimap;
 }
 
 void Rnode_graph_set_flow_visible(Rid id, int visible) {

@@ -16639,6 +16639,26 @@ def Rnode_graph_set_grid_visible(graph, visible):
     _lib.Rnode_graph_set_grid_visible(graph, visible)
 
 
+_lib.Rnode_graph_set_minimap.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rnode_graph_set_minimap.restype = None
+
+
+def Rnode_graph_set_minimap(graph, visible):
+    """R_TRUE shows the whole graph, small, in the bottom right corner
+    (Minimap="true" in XML; hidden by default): its nodes in their colors,
+    and a frame around what the widget shows. A press there brings the
+    view, a drag moves it. A graph too small for it does not show it."""
+    _lib.Rnode_graph_set_minimap(graph, visible)
+
+
+_lib.Rnode_graph_get_minimap.argtypes = [ctypes.c_uint32]
+_lib.Rnode_graph_get_minimap.restype = ctypes.c_int
+
+
+def Rnode_graph_get_minimap(graph):
+    return _lib.Rnode_graph_get_minimap(graph)
+
+
 _lib.Rnode_graph_set_flow_visible.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rnode_graph_set_flow_visible.restype = None
 

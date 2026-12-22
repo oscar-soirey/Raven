@@ -12628,6 +12628,18 @@ namespace Raven
         public static extern void Rnode_graph_set_grid_visible(uint graph, int visible);
 
         /// <summary>
+        /// R_TRUE shows the whole graph, small, in the bottom right corner
+        /// (Minimap="true" in XML; hidden by default): its nodes in their colors,
+        /// and a frame around what the widget shows. A press there brings the
+        /// view, a drag moves it. A graph too small for it does not show it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_minimap(uint graph, int visible);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnode_graph_get_minimap(uint graph);
+
+        /// <summary>
         /// The pulses of light that run along the links, from output to
         /// input. By default they run while the pointer is over the graph, and
         /// the window rests the rest of the time. R_TRUE makes them run all the

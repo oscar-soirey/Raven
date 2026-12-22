@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1284 of the 1790 functions of the C API are here, 32 are written by hand (the other files of this
+// 1286 of the 1792 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 474 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -6016,6 +6016,18 @@ node_graph_frame_all :: proc(graph: Widget) {
 // R_FALSE hides the grid of dots (shown by default).
 node_graph_set_grid_visible :: proc(graph: Widget, visible: bool) {
 	raw.Rnode_graph_set_grid_visible(raw.Rid(graph), (1 if visible else 0))
+}
+
+// R_TRUE shows the whole graph, small, in the bottom right corner
+// (Minimap="true" in XML; hidden by default): its nodes in their colors,
+// and a frame around what the widget shows. A press there brings the
+// view, a drag moves it. A graph too small for it does not show it.
+node_graph_set_minimap :: proc(graph: Widget, visible: bool) {
+	raw.Rnode_graph_set_minimap(raw.Rid(graph), (1 if visible else 0))
+}
+
+node_graph_get_minimap :: proc(graph: Widget) -> bool {
+	return raw.Rnode_graph_get_minimap(raw.Rid(graph)) != 0
 }
 
 // The pulses of light that run along the links, from output to

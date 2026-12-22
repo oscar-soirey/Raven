@@ -8166,6 +8166,16 @@ extern fn void r_node_graph_frame_all(Rid graph) @cname("Rnode_graph_frame_all")
 extern fn void r_node_graph_set_grid_visible(Rid graph, CInt visible) @cname("Rnode_graph_set_grid_visible");
 
 <*
+ R_TRUE shows the whole graph, small, in the bottom right corner
+ (Minimap="true" in XML; hidden by default): its nodes in their colors,
+ and a frame around what the widget shows. A press there brings the
+ view, a drag moves it. A graph too small for it does not show it.
+*>
+extern fn void r_node_graph_set_minimap(Rid graph, CInt visible) @cname("Rnode_graph_set_minimap");
+
+extern fn CInt r_node_graph_get_minimap(Rid graph) @cname("Rnode_graph_get_minimap");
+
+<*
  The pulses of light that run along the links, from output to
  input. By default they run while the pointer is over the graph, and
  the window rests the rest of the time. R_TRUE makes them run all the

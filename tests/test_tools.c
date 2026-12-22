@@ -1405,6 +1405,82 @@ static void test_looks(void) {
 }
 
 /* A node's title or name passed back from its getter (the setter used to free it first). */
+/* The minimap: a press brings the view, a drag moves it, Escape puts it back; what is under it is not touched. */
+static void test_node_graph_minimap(void) {
+	Rid window, graph;
+	int far_node;
+	float x, y, zoom, x2, y2, nx, ny;
+	const float right = 800.0f - 12.0f, bottom = 600.0f - 12.0f;   /* its corner */
+
+	CHECK(test_init(0));
+	window = make_window("<Window Width=\"800\" Height=\"600\"><NodeGraph Name=\"g\" Minimap=\"true\">"
+		"<Node Name=\"a\" Title=\"A\" X=\"0\" Y=\"0\"/><Node Name=\"z\" Title=\"Z\" X=\"4000\" Y=\"3000\" Color=\"#FF0000\"/>"
+		"<Node Name=\"under\" Title=\"Under\" X=\"640\" Y=\"500\"/></NodeGraph></Window>");
+	graph = Rwidget_find(window, "g");
+	CHECK(Rnode_graph_get_minimap(graph));
+	far_node = Rnode_graph_find_node(graph, "z");
+
+	/* near its bottom right corner: the far node comes in the view, at the same zoom */
+	click_at(window, right - 12.0f, bottom - 10.0f);
+	Rdraw_frame();
+	Rnode_graph_get_view(graph, &x, &y, &zoom);
+	CHECK(x > 3000.0f && y > 2200.0f && zoom == 1.0f);
+	/* the node that was under the pointer was not selected */
+	CHECK(Rnode_graph_get_selection_count(graph) == 0);
+
+	/* a drag that starts in the frame of the view takes it along: no jump at the press */
+	Rnode_graph_set_view(graph, 2000.0f, 1500.0f, 1.0f);
+	Rdraw_frame();
+	{
+		float cx = right - 90.0f, cy = bottom - 60.0f;   /* the middle: the view is in the middle of the nodes */
+		Rwindow_inject_mouse_move(window, cx + 4.0f, cy);
+		Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_TRUE);
+		Rnode_graph_get_view(graph, &x, &y, NULL);
+		CHECK(fabs(x - 2000.0f) < 1.0f && fabs(y - 1500.0f) < 1.0f);
+		Rwindow_inject_mouse_move(window, cx + 24.0f, cy);
+		Rnode_graph_get_view(graph, &x, &y, NULL);
+		CHECK(x > 2200.0f && fabs(y - 1500.0f) < 1.0f);
+		/* the map does not slide under the hand: as far again for as much of the pointer */
+		Rwindow_inject_mouse_move(window, cx + 44.0f, cy);
+		Rnode_graph_get_view(graph, &x2, &y2, NULL);
+		CHECK(fabs((x2 - x) - (x - 2000.0f)) < 1.0f);
+		/* Escape: back where it was */
+		Rwidget_focus(graph);
+		test_key(window, R_KEY_ESCAPE, 0);
+		Rnode_graph_get_view(graph, &x, &y, NULL);
+		CHECK(fabs(x - 2000.0f) < 1.0f && fabs(y - 1500.0f) < 1.0f);
+		Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_FALSE);
+		/* far outside: the view stops at the edge of the map */
+		Rwindow_inject_mouse_move(window, cx, cy);
+		Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_TRUE);
+		Rwindow_inject_mouse_move(window, -5000.0f, -5000.0f);
+		Rnode_graph_get_view(graph, &x, &y, NULL);
+		CHECK(x > -1500.0f && y > -1500.0f);
+		Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_FALSE);
+	}
+	/* the nodes did not move */
+	Rnode_graph_get_node_position(graph, far_node, &nx, &ny);
+	CHECK(nx == 4000.0f && ny == 3000.0f);
+
+	/* hidden: the same place selects the node there */
+	Rnode_graph_set_minimap(graph, R_FALSE);
+	CHECK(!Rnode_graph_get_minimap(graph));
+	Rnode_graph_set_view(graph, 400.0f, 300.0f, 1.0f);
+	Rdraw_frame();
+	click_at(window, 700.0f, 512.0f);
+	CHECK(Rnode_graph_is_node_selected(graph, Rnode_graph_find_node(graph, "under")));
+	/* no node, no minimap: a press there is on the canvas */
+	Rnode_graph_set_minimap(graph, R_TRUE);
+	Rnode_graph_clear(graph);
+	Rdraw_frame();
+	Rnode_graph_get_view(graph, &x, &y, NULL);
+	click_at(window, right - 12.0f, bottom - 10.0f);
+	Rnode_graph_get_view(graph, &x2, &y2, NULL);
+	CHECK(x == x2 && y == y2);
+	Rwindow_destroy(window);
+	Rshutdown();
+}
+
 static void test_node_graph_own_strings(void) {
 	Rid graph;
 	int node;
@@ -1558,6 +1634,7 @@ int main(void) {
 	RUN(test_node_graph);
 	RUN(test_node_graph_editor_hooks);
 	RUN(test_node_graph_own_strings);
+	RUN(test_node_graph_minimap);
 	RUN(test_zoomed_content);
 	RUN(test_blur_and_transparency);
 	RUN(test_hooks);

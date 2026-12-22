@@ -639,6 +639,7 @@ static const rvn_schema_attribute_t g_node_graph[] = {
 	N("CenterX", "What the middle of the widget shows, across the canvas."),
 	N("CenterY", "What the middle of the widget shows, down the canvas."),
 	B("Grid", "The dots of the canvas."),
+	B("Minimap", "The whole graph, small, in a corner: a press or a drag there moves the view."),
 	C("Flow", "Auto|true|false", "The pulses that run along the links: while the pointer is over the graph, always, or never."),
 	B("ReadOnly", "The user can look, select and move the view, but not change the graph."),
 	B("FrameAll", "Starts with every node in view."),

@@ -1408,6 +1408,8 @@ static struct {
 	void (*Rnode_graph_from_canvas)(Rid, float, float, float*, float*);
 	void (*Rnode_graph_frame_all)(Rid);
 	void (*Rnode_graph_set_grid_visible)(Rid, int);
+	void (*Rnode_graph_set_minimap)(Rid, int);
+	int (*Rnode_graph_get_minimap)(Rid);
 	void (*Rnode_graph_set_flow_visible)(Rid, int);
 	void (*Rnode_graph_set_read_only)(Rid, int);
 	void (*Rnode_graph_set_preset)(Rid, RVisualPreset);
@@ -3204,6 +3206,8 @@ static const struct {
 	{"Rnode_graph_from_canvas", offsetof(__typeof__(rn), Rnode_graph_from_canvas)},
 	{"Rnode_graph_frame_all", offsetof(__typeof__(rn), Rnode_graph_frame_all)},
 	{"Rnode_graph_set_grid_visible", offsetof(__typeof__(rn), Rnode_graph_set_grid_visible)},
+	{"Rnode_graph_set_minimap", offsetof(__typeof__(rn), Rnode_graph_set_minimap)},
+	{"Rnode_graph_get_minimap", offsetof(__typeof__(rn), Rnode_graph_get_minimap)},
 	{"Rnode_graph_set_flow_visible", offsetof(__typeof__(rn), Rnode_graph_set_flow_visible)},
 	{"Rnode_graph_set_read_only", offsetof(__typeof__(rn), Rnode_graph_set_read_only)},
 	{"Rnode_graph_set_preset", offsetof(__typeof__(rn), Rnode_graph_set_preset)},
@@ -28669,6 +28673,33 @@ static napi_value rn_w_Rnode_graph_set_grid_visible(napi_env env, napi_callback_
 	return result_;
 }
 
+static napi_value rn_w_Rnode_graph_set_minimap(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rnode_graph_set_minimap((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rnode_graph_get_minimap(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rnode_graph_get_minimap((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
 static napi_value rn_w_Rnode_graph_set_flow_visible(napi_env env, napi_callback_info info) {
 	size_t argc = 2;
 	napi_value argv[2];
@@ -37184,6 +37215,8 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rnode_graph_from_canvas", NULL, rn_w_Rnode_graph_from_canvas, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rnode_graph_frame_all", NULL, rn_w_Rnode_graph_frame_all, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rnode_graph_set_grid_visible", NULL, rn_w_Rnode_graph_set_grid_visible, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rnode_graph_set_minimap", NULL, rn_w_Rnode_graph_set_minimap, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rnode_graph_get_minimap", NULL, rn_w_Rnode_graph_get_minimap, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rnode_graph_set_flow_visible", NULL, rn_w_Rnode_graph_set_flow_visible, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rnode_graph_set_read_only", NULL, rn_w_Rnode_graph_set_read_only, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rnode_graph_set_preset", NULL, rn_w_Rnode_graph_set_preset, NULL, NULL, NULL, napi_enumerable, NULL},

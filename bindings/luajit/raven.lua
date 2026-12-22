@@ -2915,6 +2915,8 @@ void Rnode_graph_to_canvas(Rid graph, float x, float y, float* canvas_x, float* 
 void Rnode_graph_from_canvas(Rid graph, float canvas_x, float canvas_y, float* x, float* y);
 void Rnode_graph_frame_all(Rid graph);
 void Rnode_graph_set_grid_visible(Rid graph, int visible);
+void Rnode_graph_set_minimap(Rid graph, int visible);
+int Rnode_graph_get_minimap(Rid graph);
 void Rnode_graph_set_flow_visible(Rid graph, int visible);
 void Rnode_graph_set_read_only(Rid graph, int read_only);
 void Rnode_graph_set_preset(Rid graph, RVisualPreset preset);

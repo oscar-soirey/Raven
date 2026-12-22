@@ -1454,6 +1454,8 @@ typedef struct rl_table {
 	void (*Rnode_graph_from_canvas)(Rid, float, float, float*, float*);
 	void (*Rnode_graph_frame_all)(Rid);
 	void (*Rnode_graph_set_grid_visible)(Rid, int);
+	void (*Rnode_graph_set_minimap)(Rid, int);
+	int (*Rnode_graph_get_minimap)(Rid);
 	void (*Rnode_graph_set_flow_visible)(Rid, int);
 	void (*Rnode_graph_set_read_only)(Rid, int);
 	void (*Rnode_graph_set_preset)(Rid, RVisualPreset);
@@ -3252,6 +3254,8 @@ static const struct {
 	{"Rnode_graph_from_canvas", offsetof(rl_table, Rnode_graph_from_canvas)},
 	{"Rnode_graph_frame_all", offsetof(rl_table, Rnode_graph_frame_all)},
 	{"Rnode_graph_set_grid_visible", offsetof(rl_table, Rnode_graph_set_grid_visible)},
+	{"Rnode_graph_set_minimap", offsetof(rl_table, Rnode_graph_set_minimap)},
+	{"Rnode_graph_get_minimap", offsetof(rl_table, Rnode_graph_get_minimap)},
 	{"Rnode_graph_set_flow_visible", offsetof(rl_table, Rnode_graph_set_flow_visible)},
 	{"Rnode_graph_set_read_only", offsetof(rl_table, Rnode_graph_set_read_only)},
 	{"Rnode_graph_set_preset", offsetof(rl_table, Rnode_graph_set_preset)},
@@ -30097,6 +30101,32 @@ static int rl_w_Rnode_graph_set_grid_visible(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rnode_graph_set_minimap(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	RL(Rnode_graph_set_minimap)((Rid)a0, (int)a1);
+	return results_;
+}
+
+static int rl_w_Rnode_graph_get_minimap(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		int value_ = RL(Rnode_graph_get_minimap)((Rid)a0);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
 static int rl_w_Rnode_graph_set_flow_visible(lua_State* L) {
 	uint32_t a0;
 	int a1;
@@ -38109,6 +38139,8 @@ static const luaL_Reg rl_functions[] = {
 	{"Rnode_graph_from_canvas", rl_w_Rnode_graph_from_canvas},
 	{"Rnode_graph_frame_all", rl_w_Rnode_graph_frame_all},
 	{"Rnode_graph_set_grid_visible", rl_w_Rnode_graph_set_grid_visible},
+	{"Rnode_graph_set_minimap", rl_w_Rnode_graph_set_minimap},
+	{"Rnode_graph_get_minimap", rl_w_Rnode_graph_get_minimap},
 	{"Rnode_graph_set_flow_visible", rl_w_Rnode_graph_set_flow_visible},
 	{"Rnode_graph_set_read_only", rl_w_Rnode_graph_set_read_only},
 	{"Rnode_graph_set_preset", rl_w_Rnode_graph_set_preset},
