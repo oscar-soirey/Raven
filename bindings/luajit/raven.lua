@@ -739,6 +739,7 @@ typedef enum RToken {
 typedef enum RSearchFlags {
 	R_SEARCH_MATCH_CASE = 1,
 	R_SEARCH_WHOLE_WORD = 2,
+	R_SEARCH_REGEX = 4,
 } RSearchFlags;
 typedef enum RMarkerKind {
 	R_MARKER_ERROR = 848,
@@ -1978,6 +1979,8 @@ void Rlabel_set_markdown(Rid label, int enabled);
 int Rlabel_get_markdown(Rid label);
 void Rlabel_set_mermaid(Rid label, int enabled);
 int Rlabel_get_mermaid(Rid label);
+void Rlabel_set_code_copy(Rid label, int enabled);
+int Rlabel_get_code_copy(Rid label);
 void Rlabel_set_link_callback(Rid label, RLabelLinkCallback callback, void* user_data);
 const char* Rlabel_get_plain_text(Rid label);
 void Rlabel_set_selectable(Rid label, int selectable);
@@ -2703,6 +2706,7 @@ void Rtext_editor_set_hover_callback(Rid editor, RTextEditorHoverCallback callba
 void Rtext_editor_set_search(Rid editor, const char* query, Ruint flags);
 const char* Rtext_editor_get_search(Rid editor);
 Ruint Rtext_editor_get_search_flags(Rid editor);
+const char* Rtext_editor_get_search_error(Rid editor);
 int Rtext_editor_find_next(Rid editor);
 int Rtext_editor_find_previous(Rid editor);
 int Rtext_editor_get_match_count(Rid editor);
@@ -2943,12 +2947,25 @@ int Rnode_graph_get_link(Rid graph, int index);
 int Rnode_graph_get_link_output(Rid graph, int link);
 int Rnode_graph_get_link_input(Rid graph, int link);
 int Rnode_graph_get_input_link(Rid graph, int input_pin);
+int Rnode_graph_add_group(Rid graph, const char* title, float x, float y, float width, float height);
+void Rnode_graph_remove_group(Rid graph, int group);
+int Rnode_graph_get_group_count(Rid graph);
+int Rnode_graph_get_group(Rid graph, int index);
+void Rnode_graph_set_group_title(Rid graph, int group, const char* title);
+const char* Rnode_graph_get_group_title(Rid graph, int group);
+void Rnode_graph_set_group_rect(Rid graph, int group, float x, float y, float width, float height);
+void Rnode_graph_get_group_rect(Rid graph, int group, float* x, float* y, float* width, float* height);
+void Rnode_graph_set_group_color(Rid graph, int group, float r, float g, float b);
+int Rnode_graph_is_group_selected(Rid graph, int group);
+int Rnode_graph_get_group_at(Rid graph, float x, float y);
 void Rnode_graph_set_view(Rid graph, float center_x, float center_y, float zoom);
 void Rnode_graph_get_view(Rid graph, float* center_x, float* center_y, float* zoom);
 void Rnode_graph_to_canvas(Rid graph, float x, float y, float* canvas_x, float* canvas_y);
 void Rnode_graph_from_canvas(Rid graph, float canvas_x, float canvas_y, float* x, float* y);
 void Rnode_graph_frame_all(Rid graph);
 void Rnode_graph_set_grid_visible(Rid graph, int visible);
+void Rnode_graph_set_minimap(Rid graph, int visible);
+int Rnode_graph_get_minimap(Rid graph);
 void Rnode_graph_set_flow_visible(Rid graph, int visible);
 void Rnode_graph_set_read_only(Rid graph, int read_only);
 void Rnode_graph_set_preset(Rid graph, RVisualPreset preset);
@@ -2964,6 +2981,8 @@ void Rnode_graph_set_unlinked_callback(Rid graph, RNodeGraphItemCallback callbac
 void Rnode_graph_set_moved_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
 void Rnode_graph_set_selection_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
 void Rnode_graph_set_removed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
+void Rnode_graph_set_group_changed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
+void Rnode_graph_set_group_removed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
 void Rnode_graph_set_activated_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
 void Rnode_graph_set_context_callback(Rid graph, RNodeGraphContextCallback callback, void* user_data);
 void Rnode_graph_set_canvas_activated_callback(Rid graph, RNodeGraphPointCallback callback, void* user_data);

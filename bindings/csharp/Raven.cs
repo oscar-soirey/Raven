@@ -1881,6 +1881,15 @@ namespace Raven
         /// A match is a whole word: "for" does not find the start of "format".
         /// </summary>
         R_SEARCH_WHOLE_WORD = 2,
+        /// <summary>
+        /// The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+        /// (...) (?:...) a|b * + ? {n,m}, and lazy with a ? after. No back
+        /// reference inside the expression and no look-around: in exchange, the
+        /// time of a search only grows with the text, whatever the expression.
+        /// A match is never empty. In the replacement, $1 to $9 are the groups,
+        /// $0 the whole match, $$ a dollar, \n a line break, \t a tab.
+        /// </summary>
+        R_SEARCH_REGEX = 4,
     }
 
     /// <summary>
@@ -7592,6 +7601,17 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rlabel_get_mermaid(uint label);
 
+        /// <summary>
+        /// Markdown: shows a floating copy button in the top-right corner
+        /// of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+        /// off). Clicking it copies the raw code of the block to the clipboard.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlabel_set_code_copy(uint label, int enabled);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlabel_get_code_copy(uint label);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rlabel_set_link_callback(uint label, RLabelLinkCallback callback, IntPtr user_data);
 
@@ -11423,6 +11443,13 @@ namespace Raven
         public static extern uint Rtext_editor_get_search_flags(uint editor);
 
         /// <summary>
+        /// Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rtext_editor_get_search_error", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rtext_editor_get_search_error_(uint editor);
+        public static string Rtext_editor_get_search_error(uint editor) { return Text(Rtext_editor_get_search_error_(editor)); }
+
+        /// <summary>
         /// Selects the next match after the selection (or the cursor),
         /// going on from the start of the text after its end, and scrolls to it.
         /// Returns R_FALSE when the text has no match.
@@ -11462,8 +11489,9 @@ namespace Raven
         public static extern int Rtext_editor_select_match(uint editor, int index);
 
         /// <summary>
-        /// Replaces the selected match by `replacement`, as one step of
-        /// the history, then selects the next match. When the selection is not a
+        /// Replaces the selected match by `replacement` (where $1 is a
+        /// group of a regular expression: R_SEARCH_REGEX), as one step of the
+        /// history, then selects the next match. When the selection is not a
         /// match, only selects the next one (the user sees what will be replaced).
         /// Returns R_TRUE when something was replaced. As with
         /// Rtext_editor_insert_text, the changed callback is called.
@@ -12786,6 +12814,59 @@ namespace Raven
         public static extern int Rnode_graph_get_input_link(uint graph, int input_pin);
 
         /// <summary>
+        /// Adds a group: a titled frame behind the nodes, to say what a part
+        /// of the graph is for. Dragged by its title, it takes along the nodes and
+        /// the groups that are whole inside it; its corner resizes it. x, y: its
+        /// top-left corner on the canvas. Returns its number (never that of a
+        /// node), or 0.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnode_graph_add_group(uint graph, [MarshalAs(Utf8.Str)] string title, float x, float y, float width, float height);
+
+        /// <summary>
+        /// Removes a group; what it holds stays.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_remove_group(uint graph, int group);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnode_graph_get_group_count(uint graph);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnode_graph_get_group(uint graph, int index);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_group_title(uint graph, int group, [MarshalAs(Utf8.Str)] string title);
+
+        [DllImport(Lib, EntryPoint = "Rnode_graph_get_group_title", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rnode_graph_get_group_title_(uint graph, int group);
+        public static string Rnode_graph_get_group_title(uint graph, int group) { return Text(Rnode_graph_get_group_title_(graph, group)); }
+
+        /// <summary>
+        /// Moves or resizes a group alone: the nodes stay where they are.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_group_rect(uint graph, int group, float x, float y, float width, float height);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_get_group_rect(uint graph, int group, out float x, out float y, out float width, out float height);
+
+        /// <summary>
+        /// Color of the frame and of its title; a negative component restores the color of the look.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_group_color(uint graph, int group, float r, float g, float b);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnode_graph_is_group_selected(uint graph, int group);
+
+        /// <summary>
+        /// The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnode_graph_get_group_at(uint graph, float x, float y);
+
+        /// <summary>
         /// What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit).
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
@@ -12814,6 +12895,18 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rnode_graph_set_grid_visible(uint graph, int visible);
+
+        /// <summary>
+        /// R_TRUE shows the whole graph, small, in the bottom right corner
+        /// (Minimap="true" in XML; hidden by default): its nodes in their colors,
+        /// and a frame around what the widget shows. A press there brings the
+        /// view, a drag moves it. A graph too small for it does not show it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_minimap(uint graph, int visible);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnode_graph_get_minimap(uint graph);
 
         /// <summary>
         /// The pulses of light that run along the links, from output to
@@ -12885,6 +12978,20 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rnode_graph_set_removed_callback(uint graph, RNodeGraphItemCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_group_changed_callback(uint graph, RNodeGraphItemCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Called when the user deletes a selected group (the Delete key),
+        /// before it is removed. Without this callback the Delete key leaves the
+        /// groups.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_group_removed_callback(uint graph, RNodeGraphItemCallback callback, IntPtr user_data);
 
         /// <summary>
         /// Called when the user double-clicks a node (to open what it stands for).

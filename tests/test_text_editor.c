@@ -2010,6 +2010,76 @@ static void on_find_shortcut(Rid sender, const char* action, void* user_data) {
 	g_find_shortcuts++;
 }
 
+static void test_regex_search(void) {
+	int line, from, to;
+	open_editor("");
+	Rtext_editor_set_text(g_editor, "foo(1, 22)\nbar(333, 4)\nfoobar");
+	Rtext_editor_set_search(g_editor, "\\w+\\((\\d+), (\\d+)\\)", R_SEARCH_REGEX);
+	CHECK(Rtext_editor_get_search_flags(g_editor) == R_SEARCH_REGEX);
+	CHECK_STR(Rtext_editor_get_search_error(g_editor), "");
+	CHECK(Rtext_editor_get_match_count(g_editor) == 2);
+	CHECK(Rtext_editor_find_next(g_editor));
+	CHECK_SELECTION(0, 0, 0, 10);
+	CHECK(Rtext_editor_get_match_index(g_editor) == 0);
+	CHECK(Rtext_editor_find_previous(g_editor));
+	CHECK_SELECTION(1, 0, 1, 11);
+	Rdraw_frame();
+
+	/* the groups in the replacement: one match, then all of them in one step */
+	CHECK(Rtext_editor_replace(g_editor, "$2-$1"));
+	CHECK_STR(Rtext_editor_get_text(g_editor), "foo(1, 22)\n4-333\nfoobar");
+	Rtext_editor_undo(g_editor);
+	CHECK(Rtext_editor_replace_all(g_editor, "$0 // $1\\n") == 2);
+	CHECK_STR(Rtext_editor_get_text(g_editor), "foo(1, 22) // 1\n\nbar(333, 4) // 333\n\nfoobar");
+	Rtext_editor_undo(g_editor);
+	CHECK_STR(Rtext_editor_get_text(g_editor), "foo(1, 22)\nbar(333, 4)\nfoobar");
+
+	/* the case, the words, the ends of the lines */
+	Rtext_editor_set_search(g_editor, "FOO|BAR", R_SEARCH_REGEX);
+	CHECK(Rtext_editor_get_match_count(g_editor) == 4);
+	Rtext_editor_set_search(g_editor, "FOO|BAR", R_SEARCH_REGEX | R_SEARCH_MATCH_CASE);
+	CHECK(Rtext_editor_get_match_count(g_editor) == 0);
+	Rtext_editor_set_search(g_editor, "foo|bar", R_SEARCH_REGEX | R_SEARCH_WHOLE_WORD);
+	CHECK(Rtext_editor_get_match_count(g_editor) == 2);
+	Rtext_editor_set_search(g_editor, "[)r]$", R_SEARCH_REGEX);
+	CHECK(Rtext_editor_get_match_count(g_editor) == 3);
+	CHECK(Rtext_editor_get_match(g_editor, 1, &line, &from, &to) && line == 1 && from == 10 && to == 11);
+	/* the count follows the edits */
+	Rtext_editor_set_cursor(g_editor, 2, 0);
+	Rtext_editor_insert_text(g_editor, "r\n");
+	CHECK(Rtext_editor_get_match_count(g_editor) == 4);
+
+	/* not valid: nothing is found, nothing is replaced, and it is said why */
+	Rtext_editor_set_search(g_editor, "(foo", R_SEARCH_REGEX);
+	CHECK_STR(Rtext_editor_get_search_error(g_editor), "Missing )");
+	CHECK(Rtext_editor_get_match_count(g_editor) == 0 && !Rtext_editor_find_next(g_editor));
+	CHECK(Rtext_editor_replace_all(g_editor, "x") == 0);
+	/* the same text searched as it is */
+	Rtext_editor_set_search(g_editor, "(1", 0);
+	CHECK_STR(Rtext_editor_get_search_error(g_editor), "");
+	CHECK(Rtext_editor_get_match_count(g_editor) == 1);
+	/* without the option, $1 is only text */
+	CHECK(Rtext_editor_replace_all(g_editor, "$1") == 1);
+	CHECK(strncmp(Rtext_editor_get_text(g_editor), "foo$1, 22)", 10) == 0);
+
+	/* the bar: a selection becomes an expression that finds it, and a match does not take the place of the expression */
+	Rtext_editor_set_text(g_editor, "a.b axb a.b");
+	Rtext_editor_set_search(g_editor, "", R_SEARCH_REGEX);
+	Rtext_editor_select(g_editor, 0, 0, 0, 3);
+	key(R_KEY_F, R_MOD_CTRL);
+	Rdraw_frame();
+	CHECK_STR(Rtext_editor_get_search(g_editor), "a\\.b");
+	CHECK(Rtext_editor_get_match_count(g_editor) == 2);
+	type("a.b");
+	CHECK(Rtext_editor_get_match_count(g_editor) == 3);
+	key(R_KEY_F, R_MOD_CTRL);
+	CHECK_STR(Rtext_editor_get_search(g_editor), "a.b");
+	type("[a");
+	Rdraw_frame();
+	CHECK_STR(Rtext_editor_get_search_error(g_editor), "Missing ]");
+	Rwindow_destroy(g_window);
+}
+
 static void test_find_bar(void) {
 	open_editor("");
 	Rtext_editor_set_text(g_editor, "alpha beta\ngamma alpha\nbeta alpha");
@@ -2855,6 +2925,70 @@ static int caret_y(int* y) {
 	return Rwindow_get_text_input_rect(g_window, &x, y, &w, &h);
 }
 
+static void test_fold_markup(void) {
+	/* elements, whatever the indentation; one on a line, one closed on it, one without end tag, a comment */
+	open_editor("Language=\"XML\"");
+	Rtext_editor_set_text(g_editor,
+		"<?xml version=\"1.0\"?>\n"            /* 0 */
+		"<root>\n"                              /* 1 */
+		"<a><b x=\"</a>\">\n"                  /* 2 */
+		"text\n"                                /* 3 */
+		"</b>\n"                                /* 4 */
+		"<c/><d>one</d>\n"                      /* 5 */
+		"</a>\n"                                /* 6 */
+		"<a\n"                                  /* 7 */
+		"  y=\"1\"\n"                          /* 8 */
+		"/>\n"                                  /* 9 */
+		"<!-- <a>\n"                            /* 10 */
+		"</root> -->\n"                         /* 11 */
+		"<a>\n"                                 /* 12 */
+		"<a>\n"                                 /* 13 */
+		"</a>\n"                                /* 14 */
+		"</a></root>");                         /* 15 */
+	CHECK(Rtext_editor_get_fold_end(g_editor, 0) == -1);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 1) == 14);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 2) == 5);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 3) == -1);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 5) == -1);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 10) == -1);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 12) == 14);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 13) == -1);
+	/* the end tag stays in sight */
+	CHECK(Rtext_editor_fold(g_editor, 2));
+	Rdraw_frame();
+	CHECK(Rtext_editor_is_folded(g_editor, 2));
+	Rtext_editor_unfold(g_editor, 2);
+	/* the names of XML have a case; an element that is not closed folds by its indentation */
+	Rtext_editor_set_text(g_editor, "<root>\n<a>\n  x\n  y\nz</A>\n</root>");
+	CHECK(Rtext_editor_get_fold_end(g_editor, 0) == 4);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 1) == 3);
+
+	open_editor("Language=\"HTML\"");
+	Rtext_editor_set_text(g_editor,
+		"<!DOCTYPE html>\n"                     /* 0 */
+		"<DIV class=\"a\"><br><img src=\"x\"/>\n" /* 1 */
+		"<p>not closed\n"                       /* 2 */
+		"<ul><li>one\n"                         /* 3 */
+		"<li>two\n"                             /* 4 */
+		"</ul>\n"                               /* 5 */
+		"<script>\n"                            /* 6 */
+		"if (a<b) c = \"<div>\";\n"            /* 7 */
+		"</script>\n"                           /* 8 */
+		"</div>\n"                              /* 9 */
+		"end");                                 /* 10 */
+	CHECK(Rtext_editor_get_fold_end(g_editor, 1) == 8);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 2) == -1);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 3) == 4);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 4) == -1);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 6) == 7);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 9) == -1);
+	/* the regions follow the edits */
+	Rtext_editor_set_cursor(g_editor, 10, 0);
+	Rtext_editor_insert_text(g_editor, "<b>\nx\n</b>");
+	CHECK(Rtext_editor_get_fold_end(g_editor, 10) == 11);
+	Rwindow_destroy(g_window);
+}
+
 static void test_fold_view(void) {
 	float x, y, w, h;
 	int line, column, y_header, y_after, painted;
@@ -3114,6 +3248,7 @@ int main(void) {
 	RUN(test_search_utf8);
 	RUN(test_search_navigation);
 	RUN(test_replace);
+	RUN(test_regex_search);
 	RUN(test_find_bar);
 	RUN(test_find_replace_keys);
 	RUN(test_search_large);
@@ -3127,6 +3262,7 @@ int main(void) {
 	RUN(test_cursors_large);
 	RUN(test_cursors_composition);
 	RUN(test_fold_regions);
+	RUN(test_fold_markup);
 	RUN(test_fold_view);
 	RUN(test_fold_edits);
 	RUN(test_fold_wrap);

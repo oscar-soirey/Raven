@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Raven example - web_browser
+
+  A browser in the manner of Safari. The bar of the window holds the lights,
+  the button of the sidebar, the arrows, the address field in the middle
+  (with its star and its reload button) and the buttons of the tabs; under
+  it, the progress of the page, the favorites bar, then the sidebar and the
+  tabs, one SystemWebView per tab (made by main.c).
+
+  Raven cannot draw over a page of the system: nothing here opens over the
+  pages. The favorites and the history are in the sidebar, which pushes the
+  page aside instead of covering it.
+
+  Remember="browser": the size of the window, the tab of the sidebar and the
+  width of the sidebar come back at the next launch; main.c keeps the tabs,
+  the favorites and the history.
+-->
+<Window Title="Raven - web browser" Width="1240" Height="800" MinWidth="760" MinHeight="480" CustomHeader="true" Remember="browser">
+	<Shortcut Keys="Ctrl+T" Action="browser.new_tab"/>
+	<Shortcut Keys="Ctrl+W" Action="browser.close_tab"/>
+	<Shortcut Keys="Ctrl+Shift+T" Action="browser.reopen_tab"/>
+	<Shortcut Keys="Ctrl+Tab" Action="browser.next_tab"/>
+	<Shortcut Keys="Ctrl+Shift+Tab" Action="browser.previous_tab"/>
+	<Shortcut Keys="Ctrl+L" Action="browser.focus_address"/>
+	<Shortcut Keys="Ctrl+R" Action="browser.reload"/>
+	<Shortcut Keys="F5" Action="browser.reload"/>
+	<Shortcut Keys="Alt+Left" Action="browser.back"/>
+	<Shortcut Keys="Alt+Right" Action="browser.forward"/>
+	<Shortcut Keys="Ctrl+D" Action="browser.bookmark"/>
+	<Shortcut Keys="Ctrl+Shift+B" Action="browser.favorites_bar"/>
+	<Shortcut Keys="Ctrl+Shift+L" Action="browser.sidebar"/>
+	<Shortcut Keys="Ctrl+H" Action="browser.history"/>
+	<VBox>
+		<!-- the lights on the left, as on the Mac, whatever the system -->
+		<HeaderBar Name="header" Title="" ButtonSide="Left" Metric.ControlHeight="28">
+			<Button Name="sidebar_button" Style="Flat" OnClicked="browser.sidebar" Tooltip="Sidebar (Ctrl+Shift+L)" Slot.VAlign="Center" Slot.Padding="10,0,0,0">
+				<Image Source="raven:list" Width="17" Height="17"/>
+			</Button>
+			<Button Name="back" Style="Flat" OnClicked="browser.back" Tooltip="Back (Alt+Left)" Slot.VAlign="Center">
+				<Image Source="raven:chevron-left" Width="18" Height="18"/>
+			</Button>
+			<Button Name="forward" Style="Flat" OnClicked="browser.forward" Tooltip="Forward (Alt+Right)" Slot.VAlign="Center">
+				<Image Source="raven:chevron-right" Width="18" Height="18"/>
+			</Button>
+			<Spacer Slot.Fill="1"/>
+			<!-- the field of Safari: rounded, in the middle of the bar, between its star and its reload button -->
+			<Button Name="star" Style="Flat" OnClicked="browser.bookmark" Tooltip="Add to Favorites (Ctrl+D)" Slot.VAlign="Center">
+				<Image Name="star_icon" Source="raven:star" Width="16" Height="16"/>
+			</Button>
+			<TextInput Name="address" Width="560" Placeholder="Search or enter website name"
+				Metric.CornerRadius="10" OnCommitted="browser.go" Slot.VAlign="Center"/>
+			<Button Name="reload" Style="Flat" OnClicked="browser.reload" Tooltip="Reload this page (Ctrl+R)" Slot.VAlign="Center">
+				<Image Name="reload_icon" Source="raven:refresh" Width="16" Height="16"/>
+			</Button>
+			<Spacer Slot.Fill="1"/>
+			<Button Style="Flat" OnClicked="browser.history" Tooltip="History (Ctrl+H)" Slot.VAlign="Center">
+				<Image Source="raven:clock" Width="17" Height="17"/>
+			</Button>
+			<Button Style="Flat" OnClicked="browser.share" Tooltip="Copy the address of the page" Slot.VAlign="Center">
+				<Image Source="raven:share" Width="17" Height="17"/>
+			</Button>
+			<Button Style="Flat" OnClicked="browser.new_tab" Tooltip="New tab (Ctrl+T)" Slot.VAlign="Center" Slot.Padding="0,0,10,0">
+				<Image Source="raven:add" Width="18" Height="18"/>
+			</Button>
+		</HeaderBar>
+		<!-- the progress of the page: a thin line that fills, then goes -->
+		<ProgressBar Name="progress" Height="2" Value="0" Visibility="Hidden"/>
+		<!-- the favorites bar: main.c puts a button per favorite of "Favorites", and one per folder -->
+		<HBox Name="favorites_bar" Spacing="2" Height="30" Slot.Padding="8,1,8,1"/>
+		<Separator Name="favorites_line"/>
+		<HBox Slot.Fill="1">
+			<VBox Name="sidebar" Width="300" Visibility="Collapsed">
+				<TabView Name="sidebar_tabs" Slot.Fill="1">
+					<VBox Slot.Title="Favorites" Spacing="8" Slot.Padding="10">
+						<TextInput Name="bookmark_search" Placeholder="Search favorites" Metric.CornerRadius="8"/>
+						<TreeView Name="bookmark_tree" Slot.Fill="1"/>
+						<Label Name="bookmark_status" Wrap="true" Opacity="0.65" Text="Double-click a favorite to open it; right-click for more."/>
+						<HBox Spacing="6">
+							<Button OnClicked="browser.import_chrome" Tooltip="Read the favorites of every profile of Google Chrome on this computer" Slot.Fill="1">
+								<HBox Spacing="6" Slot.HAlign="Center">
+									<Image Source="raven:download" Width="15" Height="15" Slot.VAlign="Center"/>
+									<Label Text="Import from Chrome" Slot.VAlign="Center"/>
+								</HBox>
+							</Button>
+							<Button Style="Flat" OnClicked="browser.import_file" Tooltip="Import a Bookmarks file (Chrome, Edge, Brave...)">
+								<Image Source="raven:open" Width="16" Height="16"/>
+							</Button>
+							<Button Style="Flat" OnClicked="browser.bookmark_delete" Tooltip="Delete the favorite or the folder selected">
+								<Image Source="raven:delete" Width="16" Height="16"/>
+							</Button>
+						</HBox>
+					</VBox>
+					<VBox Slot.Title="History" Spacing="8" Slot.Padding="10">
+						<TextInput Name="history_search" Placeholder="Search history" Metric.CornerRadius="8"/>
+						<TreeView Name="history_tree" Slot.Fill="1"/>
+						<HBox Spacing="6">
+							<Button Text="Clear history..." OnClicked="browser.history_clear" Slot.Fill="1"/>
+							<Button Style="Flat" OnClicked="browser.history_delete" Tooltip="Delete the page selected from the history">
+								<Image Source="raven:delete" Width="16" Height="16"/>
+							</Button>
+						</HBox>
+					</VBox>
+				</TabView>
+			</VBox>
+			<Separator Name="sidebar_line" Orientation="Vertical" Visibility="Collapsed"/>
+			<!-- the tabs: main.c adds one SystemWebView per tab -->
+			<!-- (Remember="Never": main.c puts the tabs back itself, with their pages) -->
+			<TabView Name="tabs" Documents="true" Remember="Never" Slot.Fill="1"/>
+		</HBox>
+	</VBox>
+</Window>

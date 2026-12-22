@@ -1518,6 +1518,11 @@ static int rvn_timeline_event(rvn_widget_t* widget, const REvent* event) {
 			}
 			return R_TRUE;
 		case R_EVENT_MOUSE_MOVE:
+			if (tl->drag != RVN_TL_DRAG_NONE && !rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere: as Escape) */
+				rvn_tl_end_drag(widget, R_TRUE);
+				if (!rvn_widget_alive(widget)) return R_TRUE;
+			}
 			if (tl->drag == RVN_TL_DRAG_NONE) {
 				used = rvn_scrollbar_event(&tl->time_bar, widget, event, layout.time_track, R_FALSE, &changed);
 				if (!used) used = rvn_scrollbar_event(&tl->track_bar, widget, event, layout.track_track, R_TRUE, &changed);

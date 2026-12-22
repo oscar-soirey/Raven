@@ -1718,6 +1718,15 @@ public final class R {
      * A match is a whole word: "for" does not find the start of "format".
      */
     public static final int R_SEARCH_WHOLE_WORD = 2;
+    /**
+     * The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+     * (...) (?:...) a|b * + ? {n,m}, and lazy with a ? after. No back
+     * reference inside the expression and no look-around: in exchange, the
+     * time of a search only grows with the text, whatever the expression.
+     * A match is never empty. In the replacement, $1 to $9 are the groups,
+     * $0 the whole match, $$ a dollar, \n a line break, \t a tab.
+     */
+    public static final int R_SEARCH_REGEX = 4;
 
     // RMarkerKind: What a marker says about the text it underlines.
     public static final int R_MARKER_ERROR = 0x0350;
@@ -15153,6 +15162,36 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rlabel_set_code_copy$;
+
+    /**
+     * Markdown: shows a floating copy button in the top-right corner
+     * of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+     * off). Clicking it copies the raw code of the block to the clipboard.
+     */
+    public static void Rlabel_set_code_copy(int label, int enabled) {
+        MethodHandle $h = Rlabel_set_code_copy$;
+        if ($h == null) Rlabel_set_code_copy$ = $h = find("Rlabel_set_code_copy", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(label, enabled);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rlabel_get_code_copy$;
+
+    public static int Rlabel_get_code_copy(int label) {
+        MethodHandle $h = Rlabel_get_code_copy$;
+        if ($h == null) Rlabel_get_code_copy$ = $h = find("Rlabel_get_code_copy", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(label);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rlabel_set_link_callback$;
 
     public static void Rlabel_set_link_callback(int label, RLabelLinkCallback callback, MemorySegment user_data) {
@@ -26310,6 +26349,22 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rtext_editor_get_search_error$;
+
+    /**
+     * Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing.
+     */
+    public static String Rtext_editor_get_search_error(int editor) {
+        MethodHandle $h = Rtext_editor_get_search_error$;
+        if ($h == null) Rtext_editor_get_search_error$ = $h = find("Rtext_editor_get_search_error", FunctionDescriptor.of(ADDRESS, JAVA_INT));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact(editor);
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rtext_editor_find_next$;
 
     /**
@@ -26418,8 +26473,9 @@ public final class R {
     private static MethodHandle Rtext_editor_replace$;
 
     /**
-     * Replaces the selected match by `replacement`, as one step of
-     * the history, then selects the next match. When the selection is not a
+     * Replaces the selected match by `replacement` (where $1 is a
+     * group of a regular expression: R_SEARCH_REGEX), as one step of the
+     * history, then selects the next match. When the selection is not a
      * match, only selects the next one (the user sees what will be replaced).
      * Returns R_TRUE when something was replaced. As with
      * Rtext_editor_insert_text, the changed callback is called.
@@ -30142,6 +30198,173 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rnode_graph_add_group$;
+
+    /**
+     * Adds a group: a titled frame behind the nodes, to say what a part
+     * of the graph is for. Dragged by its title, it takes along the nodes and
+     * the groups that are whole inside it; its corner resizes it. x, y: its
+     * top-left corner on the canvas. Returns its number (never that of a
+     * node), or 0.
+     */
+    public static int Rnode_graph_add_group(int graph, String title, float x, float y, float width, float height) {
+        MethodHandle $h = Rnode_graph_add_group$;
+        if ($h == null) Rnode_graph_add_group$ = $h = find("Rnode_graph_add_group", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment title$ = title == null ? MemorySegment.NULL : utf8($a, title);
+            int $r = (int) $h.invokeExact(graph, title$, x, y, width, height);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_remove_group$;
+
+    /**
+     * Removes a group; what it holds stays.
+     */
+    public static void Rnode_graph_remove_group(int graph, int group) {
+        MethodHandle $h = Rnode_graph_remove_group$;
+        if ($h == null) Rnode_graph_remove_group$ = $h = find("Rnode_graph_remove_group", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(graph, group);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_get_group_count$;
+
+    public static int Rnode_graph_get_group_count(int graph) {
+        MethodHandle $h = Rnode_graph_get_group_count$;
+        if ($h == null) Rnode_graph_get_group_count$ = $h = find("Rnode_graph_get_group_count", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(graph);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_get_group$;
+
+    public static int Rnode_graph_get_group(int graph, int index) {
+        MethodHandle $h = Rnode_graph_get_group$;
+        if ($h == null) Rnode_graph_get_group$ = $h = find("Rnode_graph_get_group", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(graph, index);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_group_title$;
+
+    public static void Rnode_graph_set_group_title(int graph, int group, String title) {
+        MethodHandle $h = Rnode_graph_set_group_title$;
+        if ($h == null) Rnode_graph_set_group_title$ = $h = find("Rnode_graph_set_group_title", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment title$ = title == null ? MemorySegment.NULL : utf8($a, title);
+            $h.invokeExact(graph, group, title$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_get_group_title$;
+
+    public static String Rnode_graph_get_group_title(int graph, int group) {
+        MethodHandle $h = Rnode_graph_get_group_title$;
+        if ($h == null) Rnode_graph_get_group_title$ = $h = find("Rnode_graph_get_group_title", FunctionDescriptor.of(ADDRESS, JAVA_INT, JAVA_INT));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact(graph, group);
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_group_rect$;
+
+    /**
+     * Moves or resizes a group alone: the nodes stay where they are.
+     */
+    public static void Rnode_graph_set_group_rect(int graph, int group, float x, float y, float width, float height) {
+        MethodHandle $h = Rnode_graph_set_group_rect$;
+        if ($h == null) Rnode_graph_set_group_rect$ = $h = find("Rnode_graph_set_group_rect", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(graph, group, x, y, width, height);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_get_group_rect$;
+
+    public static void Rnode_graph_get_group_rect(int graph, int group, float[] x, float[] y, float[] width, float[] height) {
+        MethodHandle $h = Rnode_graph_get_group_rect$;
+        if ($h == null) Rnode_graph_get_group_rect$ = $h = find("Rnode_graph_get_group_rect", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment x$ = x == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment y$ = y == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment width$ = width == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment height$ = height == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            $h.invokeExact(graph, group, x$, y$, width$, height$);
+            if (x != null && x.length > 0) x[0] = x$.get(JAVA_FLOAT, 0);
+            if (y != null && y.length > 0) y[0] = y$.get(JAVA_FLOAT, 0);
+            if (width != null && width.length > 0) width[0] = width$.get(JAVA_FLOAT, 0);
+            if (height != null && height.length > 0) height[0] = height$.get(JAVA_FLOAT, 0);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_group_color$;
+
+    /**
+     * Color of the frame and of its title; a negative component restores the color of the look.
+     */
+    public static void Rnode_graph_set_group_color(int graph, int group, float r, float g, float b) {
+        MethodHandle $h = Rnode_graph_set_group_color$;
+        if ($h == null) Rnode_graph_set_group_color$ = $h = find("Rnode_graph_set_group_color", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(graph, group, r, g, b);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_is_group_selected$;
+
+    public static int Rnode_graph_is_group_selected(int graph, int group) {
+        MethodHandle $h = Rnode_graph_is_group_selected$;
+        if ($h == null) Rnode_graph_is_group_selected$ = $h = find("Rnode_graph_is_group_selected", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(graph, group);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_get_group_at$;
+
+    /**
+     * The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group).
+     */
+    public static int Rnode_graph_get_group_at(int graph, float x, float y) {
+        MethodHandle $h = Rnode_graph_get_group_at$;
+        if ($h == null) Rnode_graph_get_group_at$ = $h = find("Rnode_graph_get_group_at", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            int $r = (int) $h.invokeExact(graph, x, y);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rnode_graph_set_view$;
 
     /**
@@ -30235,6 +30458,37 @@ public final class R {
         if ($h == null) Rnode_graph_set_grid_visible$ = $h = find("Rnode_graph_set_grid_visible", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
         try {
             $h.invokeExact(graph, visible);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_minimap$;
+
+    /**
+     * R_TRUE shows the whole graph, small, in the bottom right corner
+     * (Minimap="true" in XML; hidden by default): its nodes in their colors,
+     * and a frame around what the widget shows. A press there brings the
+     * view, a drag moves it. A graph too small for it does not show it.
+     */
+    public static void Rnode_graph_set_minimap(int graph, int visible) {
+        MethodHandle $h = Rnode_graph_set_minimap$;
+        if ($h == null) Rnode_graph_set_minimap$ = $h = find("Rnode_graph_set_minimap", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(graph, visible);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_get_minimap$;
+
+    public static int Rnode_graph_get_minimap(int graph) {
+        MethodHandle $h = Rnode_graph_get_minimap$;
+        if ($h == null) Rnode_graph_get_minimap$ = $h = find("Rnode_graph_get_minimap", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(graph);
+            return $r;
         } catch (Throwable $t) {
             throw fail($t);
         }
@@ -30486,6 +30740,54 @@ public final class R {
      */
     public static void Rnode_graph_set_removed_callback(int graph, RNodeGraphItemCallback callback) {
         Rnode_graph_set_removed_callback(graph, callback, (MemorySegment) null);
+    }
+
+    private static MethodHandle Rnode_graph_set_group_changed_callback$;
+
+    /**
+     * Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual.
+     */
+    public static void Rnode_graph_set_group_changed_callback(int graph, RNodeGraphItemCallback callback, MemorySegment user_data) {
+        MethodHandle $h = Rnode_graph_set_group_changed_callback$;
+        if ($h == null) Rnode_graph_set_group_changed_callback$ = $h = find("Rnode_graph_set_group_changed_callback", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, ADDRESS));
+        try {
+            $h.invokeExact(graph, upcall(callback), (MemorySegment) (user_data == null ? MemorySegment.NULL : user_data));
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    /**
+     * Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual.
+     */
+    public static void Rnode_graph_set_group_changed_callback(int graph, RNodeGraphItemCallback callback) {
+        Rnode_graph_set_group_changed_callback(graph, callback, (MemorySegment) null);
+    }
+
+    private static MethodHandle Rnode_graph_set_group_removed_callback$;
+
+    /**
+     * Called when the user deletes a selected group (the Delete key),
+     * before it is removed. Without this callback the Delete key leaves the
+     * groups.
+     */
+    public static void Rnode_graph_set_group_removed_callback(int graph, RNodeGraphItemCallback callback, MemorySegment user_data) {
+        MethodHandle $h = Rnode_graph_set_group_removed_callback$;
+        if ($h == null) Rnode_graph_set_group_removed_callback$ = $h = find("Rnode_graph_set_group_removed_callback", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, ADDRESS));
+        try {
+            $h.invokeExact(graph, upcall(callback), (MemorySegment) (user_data == null ? MemorySegment.NULL : user_data));
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    /**
+     * Called when the user deletes a selected group (the Delete key),
+     * before it is removed. Without this callback the Delete key leaves the
+     * groups.
+     */
+    public static void Rnode_graph_set_group_removed_callback(int graph, RNodeGraphItemCallback callback) {
+        Rnode_graph_set_group_removed_callback(graph, callback, (MemorySegment) null);
     }
 
     private static MethodHandle Rnode_graph_set_activated_callback$;

@@ -505,6 +505,14 @@ static void rvn_win32_mouse_button(rvn_pwindow_t* window, RMouseButton button, i
 	rvn_pevent_t event;
 
 	if (pressed) rvn_win32_ime_complete(window);
+	/*
+	 * A click in the window takes the keyboard back. A native child of another
+	 * thread (the page of a SystemWebView, WebView2) keeps it otherwise: after
+	 * a click in the page, or a move or a resize of the window by its bar (the
+	 * modal loop of Windows gives it back to the page), the fields of Raven
+	 * would be focused without receiving a key.
+	 */
+	if (pressed && GetFocus() != window->handle) SetFocus(window->handle);
 	/* keep receiving the mouse while a button is held, also outside the window (drags) */
 	if (pressed) {
 		if (window->buttons_down++ == 0) SetCapture(window->handle);
@@ -1045,6 +1053,11 @@ static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM 
 			}
 			return 0;
 		}
+
+		case WM_MOVE:
+			/* the pages of the SystemWebViews place their popups and caret from the window */
+			rvn_wv2_parent_moved(handle);
+			break;
 
 		case WM_DPICHANGED: {
 			/* moved to a monitor with another scale: Windows suggests the new rectangle */

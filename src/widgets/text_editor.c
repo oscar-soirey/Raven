@@ -30,6 +30,7 @@
  */
 
 #include "common.h"
+#include "../core/regex.h"
 
 #define RVN_ED_PAD_X 8.0f
 #define RVN_ED_PAD_Y 6.0f
@@ -123,6 +124,9 @@ typedef struct rvn_ed_search_t {
 	/** The query starts / ends with a character of a word: R_SEARCH_WHOLE_WORD looks at what is beside it. */
 	int word_start;
 	int word_end;
+	/** With R_SEARCH_REGEX: the query compiled, NULL when it is not valid; what is wrong with it is then in regex_error. */
+	rvn_regex_t* regex;
+	const char* regex_error;
 	/** Changes with the query and the options: what was counted for another search is not used. Never 0. */
 	uint32_t stamp;
 	/** Number of matches of the whole text, counted for (count_version, count_stamp). */
@@ -1423,7 +1427,8 @@ static void rvn_ed_update_match(rvn_text_editor_t* ed) {
  *
  *  A line starts a region when it opens a bracket of code that closes on a
  *  later line: the region ends on the line before the closing one, which
- *  stays visible. Else, when the lines after it are more indented: the
+ *  stays visible. In markup, when it opens an element that closes on a
+ *  later line, the same way. Else, when the lines after it are more indented: the
  *  region ends on the last of them that is not blank. Brackets count with a
  *  language that has code (not markup, not formatted text).
  * ------------------------------------------------------------------------- */
@@ -1489,9 +1494,97 @@ static int rvn_ed_open_brackets(rvn_text_editor_t* ed, int line, int* columns, i
 	return out;
 }
 
+/** An element of markup that is open while its lines are read. */
+typedef struct rvn_ed_element_t {
+	const char* name;
+	int length;
+	/** It opens on the line the region starts at. */
+	int first;
+} rvn_ed_element_t;
+
+/* The elements of HTML that never have an end tag. */
+static int rvn_ed_is_void_element(const char* name, int length) {
+	static const char* const names[] = { "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr" };
+	size_t i;
+	for (i = 0; i < RVN_COUNT_OF(names); i++) {
+		if ((int)strlen(names[i]) == length && rvn_strnicmp(names[i], name, (size_t)length) == 0) return R_TRUE;
+	}
+	return R_FALSE;
+}
+
+/*
+ * The last line of the region of the element that a line of markup opens:
+ * the line before its end tag, which stays visible. Of several, the first
+ * that is not closed on the line. -1 when there is none: nothing opened, or
+ * no end tag before the one of an element around it (HTML leaves some out).
+ */
+static int rvn_ed_element_end(rvn_text_editor_t* ed, int line) {
+	const rvn_language_t* language = rvn_ed_language(ed);
+	const RLanguageDesc* desc = rvn_ed_language_desc(ed);
+	int html = desc && (desc->flags & R_LANGUAGE_IGNORE_CASE) != 0;
+	rvn_ed_element_t open[64];
+	int count = 0, found = -1, found_at = 64, budget = 100000, at, i, k;
+	for (at = line; at < (int)ed->line_count && budget-- > 0; at++) {
+		const rvn_ed_line_t* l = &ed->lines[at];
+		rvn_span_t spans[RVN_ED_MAX_SPANS];
+		int span_count = 0;
+		rvn_ed_lex_until(ed, (uint32_t)at);
+		rvn_syntax_line(language, l->text, l->length, l->lex_in, spans, RVN_ED_MAX_SPANS, &span_count);
+		for (i = 0; i < span_count; i++) {
+			const char* name = l->text + spans[i].start;
+			int length = spans[i].end - spans[i].start;
+			if (spans[i].token == RVN_TOKEN_PUNCTUATION && length == 2 && name[0] == '/' && name[1] == '>') {
+				/* <tag/>: what was just opened has nothing inside */
+				if (count > 0) count--;
+				continue;
+			}
+			if (spans[i].token != RVN_TOKEN_TAG || spans[i].start == 0) continue;
+			if (name[-1] == '<') {
+				if (html && rvn_ed_is_void_element(name, length)) {
+					/* (its "/>", when it has one, closes nothing) */
+					for (k = i + 1; k < span_count && spans[k].token != RVN_TOKEN_TAG; k++) {
+						if (spans[k].token == RVN_TOKEN_PUNCTUATION && l->text[spans[k].start] == '/') spans[k].token = RVN_TOKEN_TEXT;
+						else if (spans[k].token == RVN_TOKEN_PUNCTUATION && l->text[spans[k].start] == '>') break;
+					}
+					continue;
+				}
+				if (count == 64) return found;
+				open[count].name = name;
+				open[count].length = length;
+				open[count].first = at == line;
+				count++;
+			} else if (name[-1] == '/') {
+				for (k = count - 1; k >= 0; k--) {
+					if (open[k].length == length && (html ? rvn_strnicmp(open[k].name, name, (size_t)length) == 0 : memcmp(open[k].name, name, (size_t)length) == 0)) break;
+				}
+				if (k < 0) {
+					/* on the first line, the end of what other lines opened; after it, in HTML, an element around closes
+					 * (in XML every element has its end tag: one more is a mistake, which hides no region) */
+					if (at == line || !html) continue;
+					return found;
+				}
+				if (at > line && open[k].first && k < found_at) {
+					found = at - 1;
+					found_at = k;
+					if (k == 0) return found;
+				}
+				count = k;
+			}
+		}
+		/* nothing of the first line is open any more */
+		if (count == 0 || !open[0].first) return found;
+	}
+	return found;
+}
+
 /* The last line of the region that a line starts, or -1. */
 static int rvn_ed_region_end(rvn_text_editor_t* ed, int line) {
 	int end = -1, base, i;
+	const RLanguageDesc* desc = rvn_ed_language_desc(ed);
+	if (desc && (desc->flags & R_LANGUAGE_MARKUP)) {
+		end = rvn_ed_element_end(ed, line);
+		if (end > line) return end;
+	}
 	if (rvn_ed_folds_brackets(ed)) {
 		int columns[8], count = rvn_ed_open_brackets(ed, line, columns, 8);
 		for (i = 0; i < count; i++) {
@@ -3035,6 +3128,16 @@ static void rvn_ed_search_prepare(rvn_ed_search_t* search, const char* query, in
 	rvn_free(search->folded);
 	search->folded = NULL;
 	search->folded_count = 0;
+	rvn_regex_free(search->regex);
+	search->regex = NULL;
+	search->regex_error = NULL;
+	if (flags & R_SEARCH_REGEX) {
+		if (length > 0) {
+			search->regex = rvn_regex_compile(copy, length, (flags & R_SEARCH_MATCH_CASE) ? NULL : rvn_ed_fold,
+				(flags & R_SEARCH_WHOLE_WORD) != 0, &search->regex_error);
+		}
+		return;
+	}
 	if (!(flags & R_SEARCH_MATCH_CASE) && length > 0) {
 		const char* at = copy;
 		const char* end = copy + length;
@@ -3049,7 +3152,7 @@ static void rvn_ed_search_set(rvn_text_editor_t* ed, const char* query, Ruint fl
 	rvn_ed_search_t* search = &ed->search;
 	int length = query ? (int)strlen(query) : 0;
 
-	flags &= (Ruint)(R_SEARCH_MATCH_CASE | R_SEARCH_WHOLE_WORD);
+	flags &= (Ruint)(R_SEARCH_MATCH_CASE | R_SEARCH_WHOLE_WORD | R_SEARCH_REGEX);
 	search->hidden = R_FALSE;
 	rvn_widget_invalidate_paint(&ed->base);
 	if (length == search->length && flags == search->flags && (length == 0 || memcmp(query, search->query, (size_t)length) == 0)) return;
@@ -3078,6 +3181,13 @@ static int rvn_ed_match_at(const rvn_ed_search_t* search, const char* text, int 
 static int rvn_ed_search_line(const rvn_ed_search_t* search, const char* text, int length, int from, int* start, int* end) {
 	int at = from;
 	if (search->length == 0) return R_FALSE;
+	if (search->flags & R_SEARCH_REGEX) {
+		rvn_regex_match_t match;
+		if (!search->regex || !rvn_regex_search(search->regex, text, length, from, &match)) return R_FALSE;
+		*start = match.start[0];
+		*end = match.end[0];
+		return R_TRUE;
+	}
 	while (at < length) {
 		int stop;
 		/* the next place where the first character of the query is */
@@ -3251,6 +3361,16 @@ static int rvn_ed_find(rvn_text_editor_t* ed, int forward) {
 	return R_FALSE;
 }
 
+/* What replaces the match of a line that starts at `start`: the replacement, with the groups of a regular expression in it. Free with rvn_free. */
+static char* rvn_ed_replacement(const rvn_ed_search_t* search, const rvn_ed_line_t* l, int start, const char* replacement, int* length) {
+	rvn_regex_match_t match;
+	if (search->regex && rvn_regex_search(search->regex, l->text, l->length, start, &match)) {
+		return rvn_regex_expand(replacement, l->text, &match, length);
+	}
+	*length = (int)strlen(replacement);
+	return rvn_strdup(replacement);
+}
+
 /* Replaces the selected match, then goes to the next one. R_TRUE when something was replaced. */
 static int rvn_ed_replace_match(rvn_text_editor_t* ed, const char* replacement) {
 	int replaced = R_FALSE;
@@ -3258,9 +3378,11 @@ static int rvn_ed_replace_match(rvn_text_editor_t* ed, const char* replacement) 
 	rvn_ed_single(ed);
 	if (rvn_ed_selected_match(ed) >= 0) {
 		/* (the replacement may be a line of the editor, which the edit changes) */
-		char* copy = rvn_strdup(replacement ? replacement : "");
+		rvn_ed_pos_t from = rvn_ed_sel_min(ed);
+		int length;
+		char* copy = rvn_ed_replacement(&ed->search, &ed->lines[from.line], from.column, replacement ? replacement : "", &length);
 		rvn_ed_break_typing(ed);
-		ed->caret = ed->anchor = rvn_ed_replace(ed, rvn_ed_sel_min(ed), rvn_ed_sel_max(ed), copy, -1, R_TRUE);
+		ed->caret = ed->anchor = rvn_ed_replace(ed, from, rvn_ed_sel_max(ed), copy, length, R_TRUE);
 		rvn_ed_break_typing(ed);
 		rvn_free(copy);
 		replaced = R_TRUE;
@@ -3275,7 +3397,7 @@ static int rvn_ed_replace_match(rvn_text_editor_t* ed, const char* replacement) 
  * Returns the number of matches replaced.
  */
 static int rvn_ed_replace_all(rvn_text_editor_t* ed, const char* replacement) {
-	int first = -1, last = -1, line, count = 0, length = 0, cap = 0, replacement_length;
+	int first = -1, last = -1, line, count = 0, length = 0, cap = 0;
 	rvn_ed_pos_t from, to;
 	char* copy;
 	char* out = NULL;
@@ -3288,28 +3410,29 @@ static int rvn_ed_replace_all(rvn_text_editor_t* ed, const char* replacement) {
 		last = line;
 	}
 	copy = rvn_strdup(replacement ? replacement : "");
-	replacement_length = (int)strlen(copy);
 	from = rvn_ed_pos(first, 0);
 	to = rvn_ed_pos(last, 0);
 	for (line = first; line <= last; line++) {
 		const rvn_ed_line_t* l = &ed->lines[line];
 		int at = 0, kept = 0, start, end;
 		while (rvn_ed_search_line(&ed->search, l->text, l->length, at, &start, &end)) {
-			int need;
+			int need, by_length;
+			char* by = rvn_ed_replacement(&ed->search, l, start, copy, &by_length);
 			if (count == 0) {
 				/* what comes before the first match stays out of the edit */
 				from.column = start;
 				kept = start;
 			}
-			need = length + (start - kept) + replacement_length + 1;
+			need = length + (start - kept) + by_length + 1;
 			if (need > cap) {
 				cap = need * 2 + 64;
 				out = (char*)rvn_realloc(out, (size_t)cap);
 			}
 			memcpy(out + length, l->text + kept, (size_t)(start - kept));
 			length += start - kept;
-			memcpy(out + length, copy, (size_t)replacement_length);
-			length += replacement_length;
+			memcpy(out + length, by, (size_t)by_length);
+			length += by_length;
+			rvn_free(by);
 			kept = end;
 			at = end;
 			count++;
@@ -3357,7 +3480,8 @@ static void rvn_ed_paint_matches(rvn_text_editor_t* ed, RPainter* painter, const
 	sel_min = rvn_ed_sel_min(ed);
 	sel_max = rvn_ed_sel_max(ed);
 	/* only what can reach the row is read (a match has the length of the query); a long line is not read from its start for each row */
-	at = begin > 0 ? rvn_ed_clamp(ed, rvn_ed_pos(line, rvn_maxi(begin - ed->search.length + 1, 0))).column : 0;
+	/* (but those of a regular expression have any length: they are found again from the start of the line) */
+	at = begin > 0 && !(ed->search.flags & R_SEARCH_REGEX) ? rvn_ed_clamp(ed, rvn_ed_pos(line, rvn_maxi(begin - ed->search.length + 1, 0))).column : 0;
 	while (rvn_ed_search_line(&ed->search, l->text, l->length, at, &start, &stop) && start < end) {
 		at = stop;
 		if (stop > begin || (stop == begin && start == begin)) {
@@ -3392,6 +3516,7 @@ enum {
 	RVN_ED_FIND_QUERY,
 	RVN_ED_FIND_CASE,
 	RVN_ED_FIND_WORD,
+	RVN_ED_FIND_REGEX,
 	RVN_ED_FIND_PREVIOUS,
 	RVN_ED_FIND_NEXT,
 	RVN_ED_FIND_CLOSE,
@@ -3428,6 +3553,11 @@ static void rvn_ed_find_counter(rvn_text_editor_t* ed, char* out, size_t cap, in
 	*none = R_FALSE;
 	out[0] = '\0';
 	if (ed->search.length == 0) return;
+	if (ed->search.regex_error) {
+		*none = R_TRUE;
+		snprintf(out, cap, "%s", rvn_ed_text("Raven.FindNotValid", "Not valid"));
+		return;
+	}
 	if (count == 0) {
 		*none = R_TRUE;
 		snprintf(out, cap, "%s", rvn_ed_text("Raven.FindNoResults", "No results"));
@@ -3464,7 +3594,7 @@ static void rvn_ed_find_layout(rvn_text_editor_t* ed, const rvn_ed_metrics_t* m,
 		rvn_widget_text_width(widget, R_INVALID_ID, f->size, "888 of 888")) + 10.0f);
 	replace_w = ceilf(rvn_widget_text_width(widget, R_INVALID_ID, f->size, replace_text) + 18.0f);
 	all_w = ceilf(rvn_widget_text_width(widget, R_INVALID_ID, f->size, all_text) + 18.0f);
-	row1 = gap + counter_w + 5.0f * (button + gap);
+	row1 = gap + counter_w + 6.0f * (button + gap);
 	row2 = gap + replace_w + gap + all_w;
 	right = widget->rect.w - 1.0f - ((ed->wrap || rvn_scrollbar_needed(&ed->vbar)) ? m->bar : 0.0f) - 8.0f;
 	field = rvn_clampf(right - (m->gutter + 8.0f) - (pad * 2.0f + expand + gap + rvn_maxf(row1, row2)), 80.0f, 240.0f);
@@ -3564,7 +3694,8 @@ static void rvn_ed_find_paint(rvn_text_editor_t* ed, RPainter* painter, const rv
 		float cx = r.x + r.w * 0.5f, cy = r.y + r.h * 0.5f, icon = rvn_minf(r.h * 0.42f, 10.0f);
 		int hovered = ed->find_hover == i;
 		int on = (i == RVN_ED_FIND_CASE && (ed->search.flags & R_SEARCH_MATCH_CASE)) ||
-			(i == RVN_ED_FIND_WORD && (ed->search.flags & R_SEARCH_WHOLE_WORD));
+			(i == RVN_ED_FIND_WORD && (ed->search.flags & R_SEARCH_WHOLE_WORD)) ||
+			(i == RVN_ED_FIND_REGEX && (ed->search.flags & R_SEARCH_REGEX));
 		int disabled = (i == RVN_ED_FIND_PREVIOUS || i == RVN_ED_FIND_NEXT || i == RVN_ED_FIND_REPLACE_ONE || i == RVN_ED_FIND_REPLACE_ALL) && count == 0;
 		rvn_color_t ink = disabled ? rvn_widget_color(widget, R_COLOR_TEXT_DISABLED) : text;
 		if (r.w <= 0.0f || i == RVN_ED_FIND_QUERY || i == RVN_ED_FIND_REPLACE) continue;
@@ -3596,6 +3727,9 @@ static void rvn_ed_find_paint(rvn_text_editor_t* ed, RPainter* painter, const rv
 				rvn_paint_line(painter, cx + w * 0.5f + 2.0f, cy + icon * 0.75f, cx + w * 0.5f + 2.0f, cy + icon * 0.35f, 1.2f, ink);
 				break;
 			}
+			case RVN_ED_FIND_REGEX:
+				rvn_paint_text_in(painter, R_INVALID_ID, f.size, r, 0.5f, ".*", 2, ink);
+				break;
 			case RVN_ED_FIND_PREVIOUS:
 				rvn_paint_icon(painter, RVN_ICON_CHEVRON_UP, cx, cy, icon, ink);
 				break;
@@ -3652,9 +3786,26 @@ static void rvn_ed_find_open(rvn_text_editor_t* ed, int replace) {
 	if (replace && !ed->read_only) ed->find_open = 2;
 	else if (!ed->find_open) ed->find_open = 1;
 	ed->find_origin = from;
-	if (rvn_ed_has_selection(ed) && from.line == to.line) {
+	if ((ed->search.flags & R_SEARCH_REGEX) && ed->find_query.length > 0 && rvn_ed_selected_match(ed) >= 0) {
+		/* (the selection is what the expression found: it stays, rather than one of its matches) */
+		seeded = R_TRUE;
+	} else if (rvn_ed_has_selection(ed) && from.line == to.line) {
 		char* selected = rvn_ed_range(ed, from, to, NULL);
-		rvn_textedit_set_text(&ed->find_query, selected);
+		if (ed->search.flags & R_SEARCH_REGEX) {
+			/* the text itself, not what it would mean as an expression */
+			char* escaped = (char*)rvn_alloc(strlen(selected) * 2u + 1u);
+			char* out = escaped;
+			const char* in;
+			for (in = selected; *in; in++) {
+				if (strchr("\\^$.|?*+()[]{}", *in)) *out++ = '\\';
+				*out++ = *in;
+			}
+			*out = '\0';
+			rvn_textedit_set_text(&ed->find_query, escaped);
+			rvn_free(escaped);
+		} else {
+			rvn_textedit_set_text(&ed->find_query, selected);
+		}
 		rvn_free(selected);
 		seeded = R_TRUE;
 	} else if (ed->find_query.length == 0 && ed->search.length > 0 && !memchr(ed->search.query, '\n', (size_t)ed->search.length)) {
@@ -3733,6 +3884,7 @@ static void rvn_ed_find_press(rvn_text_editor_t* ed, int part, const REvent* eve
 			break;
 		case RVN_ED_FIND_CASE: rvn_ed_find_toggle(ed, R_SEARCH_MATCH_CASE); break;
 		case RVN_ED_FIND_WORD: rvn_ed_find_toggle(ed, R_SEARCH_WHOLE_WORD); break;
+		case RVN_ED_FIND_REGEX: rvn_ed_find_toggle(ed, R_SEARCH_REGEX); break;
 		case RVN_ED_FIND_PREVIOUS: rvn_ed_find_step(ed, R_FALSE); break;
 		case RVN_ED_FIND_NEXT: rvn_ed_find_step(ed, R_TRUE); break;
 		case RVN_ED_FIND_CLOSE: rvn_ed_find_close(ed); break;
@@ -3743,8 +3895,11 @@ static void rvn_ed_find_press(rvn_text_editor_t* ed, int part, const REvent* eve
 	rvn_widget_invalidate_paint(&ed->base);
 }
 
-static const char* rvn_ed_find_tip(int part) {
+static const char* rvn_ed_find_tip(const rvn_text_editor_t* ed, int part) {
 	switch (part) {
+		/* (what is wrong with the expression) */
+		case RVN_ED_FIND_QUERY: return ed->search.regex_error;
+		case RVN_ED_FIND_REGEX: return rvn_ed_text("Raven.FindRegex", "Regular expression");
 		case RVN_ED_FIND_EXPAND: return rvn_ed_text("Raven.FindToggleReplace", "Toggle replace");
 		case RVN_ED_FIND_CASE: return rvn_ed_text("Raven.FindMatchCase", "Match case");
 		case RVN_ED_FIND_WORD: return rvn_ed_text("Raven.FindWholeWord", "Whole word");
@@ -3782,7 +3937,7 @@ static int rvn_ed_find_mouse(rvn_text_editor_t* ed, const REvent* event) {
 	}
 	part = rvn_ed_find_hit(ed, event->local_x, event->local_y, &in_bar);
 	if (event->type == R_EVENT_MOUSE_MOVE) {
-		const char* tip = rvn_ed_find_tip(part);
+		const char* tip = rvn_ed_find_tip(ed, part);
 		if (part != ed->find_hover) {
 			ed->find_hover = part;
 			rvn_widget_invalidate_paint(widget);
@@ -4207,6 +4362,7 @@ static int rvn_ed_occurrence_search(rvn_text_editor_t* ed, rvn_ed_search_t* sear
 static void rvn_ed_search_free(rvn_ed_search_t* search) {
 	rvn_free(search->query);
 	rvn_free(search->folded);
+	rvn_regex_free(search->regex);
 	memset(search, 0, sizeof(*search));
 }
 
@@ -4737,6 +4893,13 @@ static int rvn_text_editor_event(rvn_widget_t* widget, const REvent* event) {
 			rvn_ed_pos_t pos;
 			float tx, ty;
 			int used;
+			if ((ed->selecting || ed->find_dragging) && event->type != R_EVENT_MOUSE_UP && !rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere) */
+				ed->selecting = R_FALSE;
+				ed->box_selecting = R_FALSE;
+				ed->find_dragging = R_FALSE;
+				if (ed->find_focus) rvn_ed_find_field(ed, ed->find_focus)->mouse_selecting = R_FALSE;
+			}
 			/* the find bar lies over the text and its scrollbar */
 			if (!ed->selecting && rvn_ed_find_mouse(ed, event)) return R_TRUE;
 			rvn_ed_metrics(ed, &m);
@@ -4940,8 +5103,7 @@ static void rvn_text_editor_destroy(rvn_widget_t* widget) {
 	for (i = 0; i < ed->marker_count; i++) rvn_free(ed->markers[i].message);
 	rvn_free(ed->markers);
 	if (ed->complete) rvn_widget_destroy(ed->complete);
-	rvn_free(ed->search.query);
-	rvn_free(ed->search.folded);
+	rvn_ed_search_free(&ed->search);
 	if (ed->find_ready) {
 		rvn_textedit_free(&ed->find_query);
 		rvn_textedit_free(&ed->find_replace);
@@ -5611,6 +5773,11 @@ const char* Rtext_editor_get_search(Rid id) {
 Ruint Rtext_editor_get_search_flags(Rid id) {
 	RVN_EDITOR(ed, id, 0);
 	return ed->search.flags;
+}
+
+const char* Rtext_editor_get_search_error(Rid id) {
+	RVN_EDITOR(ed, id, "");
+	return ed->search.regex_error ? ed->search.regex_error : "";
 }
 
 int Rtext_editor_find_next(Rid id) {

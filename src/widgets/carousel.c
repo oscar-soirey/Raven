@@ -717,6 +717,14 @@ static int rvn_carousel_event(rvn_widget_t* widget, const REvent* event) {
 			c->press_y = event->local_y;
 			return R_TRUE;
 		case R_EVENT_MOUSE_MOVE:
+			if (!rvn_widget_has_mouse(widget) && (c->dragging == RVN_DRAG_MOUSE || c->pressing || c->pressed != RVN_CAROUSEL_NONE)) {
+				/* (the release went elsewhere) */
+				c->pressing = R_FALSE;
+				c->pressed = RVN_CAROUSEL_NONE;
+				if (c->dragging == RVN_DRAG_MOUSE) rvn_carousel_settle(widget, 0.0f);
+				if (!rvn_widget_alive(widget)) return R_TRUE;
+				rvn_widget_invalidate_paint(widget);
+			}
 			if (c->dragging == RVN_DRAG_MOUSE) {
 				c->drag = vertical ? event->local_y - c->press_y : event->local_x - c->press_x;
 				rvn_carousel_track_speed(c);

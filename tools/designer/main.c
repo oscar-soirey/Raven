@@ -394,6 +394,7 @@ static const struct { const char* tag; const char* attributes; const char* about
 	{ "Key", "Time|Label|Color", "A moment, on a track of a Timeline." },
 	{ "Marker", "Time|Latitude|Longitude|Label|Color", "A flag on the ruler of a Timeline (Time), or a pin on a MapView (Latitude, Longitude)." },
 	{ "Node", "Name|Title|X|Y|Color|Selected", "A node of a NodeGraph: Input and Output elements, and a widget for its inside." },
+	{ "Group", "Title|X|Y|Width|Height|Color", "A titled frame behind the nodes of a NodeGraph: it takes along what is inside when it is dragged." },
 	{ "Input", "Name|Label|Type", "A pin on the left of a Node." },
 	{ "Output", "Name|Label|Type", "A pin on the right of a Node." },
 	{ "Link", "From|To", "A wire of a NodeGraph, from \"node.output\" to \"node.input\"." },
@@ -2478,6 +2479,14 @@ static int tree_drop_place(float x, float y, Rid* parent, int* index) {
 	return R_TRUE;
 }
 
+/* A press at (x, y) of the window is on an item of `tree`, not on its scrollbar nor on its empty space. */
+static int on_tree_item(Rid tree, float x, float y) {
+	float tx, ty, tw, th;
+	Rwidget_get_rect(tree, &tx, &ty, &tw, &th);
+	if (x - tx >= tw - Rtheme_get_metric(R_METRIC_SCROLLBAR_SIZE) - 1.0f) return R_FALSE;
+	return Rtree_view_get_item_at(tree, x - tx, y - ty) != R_INVALID_ID;
+}
+
 /*
  * Every event of the window passes here first: a press on the palette or on
  * an element of the preview arms a drag; past a few pixels it is one, and
@@ -2503,12 +2512,15 @@ static int window_hook(Rid window, const REvent* event, void* user_data) {
 			}
 			if (event->button != R_MOUSE_LEFT || (g.tab != TAB_WINDOW && g.tab != TAB_WIDGET) || !g.has_document) return R_FALSE;
 			if (is_inside_widget(event->target, g.palette)) {
+				/* (a press on its scrollbar scrolls: it does not carry the tag chosen before) */
+				if (!on_tree_item(g.palette, event->x, event->y)) return R_FALSE;
 				g.drag_armed = R_TRUE;
 				g.drag_from_palette = R_TRUE;
 			} else if (is_inside_widget(event->target, g.tree) && !(event->modifiers & (R_MOD_CTRL | R_MOD_SUPER | R_MOD_SHIFT))) {
 				/* an element of the Tree: dragged to another place of the Tree, or into the preview */
 				float tx, ty, tw, th;
 				Rid item, node;
+				if (!on_tree_item(g.tree, event->x, event->y)) return R_FALSE;
 				Rwidget_get_rect(g.tree, &tx, &ty, &tw, &th);
 				item = Rtree_view_get_item_at(g.tree, event->x - tx, event->y - ty);
 				node = item != R_INVALID_ID ? (Rid)(size_t)Rtree_item_get_user_handle(item) : R_INVALID_ID;

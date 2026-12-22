@@ -21,6 +21,7 @@
 #   carousel         pages swiped one at a time: an onboarding with dots, arrows, loop and autoplay
 #   transfer         pictures and formats on the clipboard, swatches dragged out to other applications
 #   web_view         a page shown by the web engine of the system (WKWebView), scripts and messages
+#   web_browser      a browser in the manner of Safari: tabs, a sidebar of favorites and history, the favorites of Chrome imported
 #   icons            the icons shipped with Raven, in the color of the text: a gallery, buttons, tabs, a tree
 #   notifications    notifications of the system with a tag, buttons and an icon; a toast where there are none
 #   animated_images  animated GIF and APNG in Image widgets: play, pause, stop, seek, loop count
@@ -113,6 +114,8 @@ raven_add_example(music music/main.c music/library.c music/tags.c music/music.h
 # A page shown by the web engine of the system (a message where the system has none Raven embeds).
 if(NOT EMSCRIPTEN)
 	raven_add_example(web_view web_view/main.c web_view/web_view.xml web_view/pages/welcome.html)
+	raven_add_example(web_browser web_browser/main.c web_browser/bookmarks.c web_browser/history.c
+		web_browser/chrome.c web_browser/json.c web_browser/browser.h web_browser/web_browser.xml web_browser/pages/start.html)
 endif()
 
 # A test of an interface (raven_testing.h), run by ctest too.

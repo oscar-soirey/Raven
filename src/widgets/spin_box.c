@@ -354,6 +354,13 @@ static int rvn_spin_box_event(rvn_widget_t* widget, const REvent* event) {
 			rvn_widget_invalidate_paint(widget);
 			return R_TRUE;
 		case R_EVENT_MOUSE_MOVE:
+			if (!rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere) */
+				if (spin->held) rvn_spin_box_release(widget);
+				spin->edit.mouse_selecting = R_FALSE;
+				spin->dragging = R_FALSE;
+				widget->flags &= ~RVN_WF_PRESSED;
+			}
 			{
 				int hot = rvn_spin_box_button_at(widget, event->local_x, event->local_y);
 				if (hot != spin->hot) {

@@ -171,6 +171,19 @@ void rvn_vk_wait_frames(void) {
 	}
 }
 
+/*
+ * The fence of a frame tells when its drawing is done, not when its
+ * presentation is: that one still waits on the semaphore of the image, and
+ * holds the swapchain. Before either is destroyed, the queue must be empty.
+ */
+static void rvn_vk_wait_presents(void) {
+	rvn_vk_wait_frames();
+	if (g_vk.device_lost) return;
+	rvn_vk_queue_lock();
+	rvn_vk_failed(rvn_vk.DeviceWaitIdle(g_vk.device), "vkDeviceWaitIdle");
+	rvn_vk_queue_unlock();
+}
+
 /* ---------------------------------------------------------------------------
  *  Swapchain
  * ------------------------------------------------------------------------- */
@@ -287,8 +300,8 @@ int rvn_vk_swapchain_create(rvn_vk_surface_t* surface, uint32_t width, uint32_t 
 	/* minimized: nothing can be created, the frame is skipped */
 	if (extent.width == 0 || extent.height == 0) return R_FALSE;
 
-	/* the previous images may still be in use by submitted frames */
-	rvn_vk_wait_frames();
+	/* the previous images may still be in use by submitted frames, and the swapchain by their presentation */
+	rvn_vk_wait_presents();
 	/* the offscreen images of glass have the size of the swapchain: they are made again on demand */
 	rvn_vk_glass_release(surface);
 
@@ -427,7 +440,7 @@ static int rvn_vk_frame_create(rvn_vk_frame_t* frame) {
 
 static void rvn_vk_surface_release(rvn_vk_surface_t* surface) {
 	uint32_t i;
-	rvn_vk_wait_frames();
+	rvn_vk_wait_presents();
 	for (i = 0; i < RVN_VK_FRAMES; i++) {
 		rvn_vk_frame_t* frame = &surface->frames[i];
 		rvn_vk_buffer_destroy(&frame->instances);

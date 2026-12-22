@@ -1005,8 +1005,9 @@ export const { R_TOKEN_TEXT, R_TOKEN_COMMENT, R_TOKEN_STRING, R_TOKEN_NUMBER, R_
 export const RSearchFlags = _enum({
 	R_SEARCH_MATCH_CASE: 1,
 	R_SEARCH_WHOLE_WORD: 2,
+	R_SEARCH_REGEX: 4,
 });
-export const { R_SEARCH_MATCH_CASE, R_SEARCH_WHOLE_WORD } = RSearchFlags;
+export const { R_SEARCH_MATCH_CASE, R_SEARCH_WHOLE_WORD, R_SEARCH_REGEX } = RSearchFlags;
 
 export const RMarkerKind = _enum({
 	R_MARKER_ERROR: 848,
@@ -4513,6 +4514,8 @@ export const Rlabel_set_markdown = _lib.Rlabel_set_markdown;
 export const Rlabel_get_markdown = _lib.Rlabel_get_markdown;
 export const Rlabel_set_mermaid = _lib.Rlabel_set_mermaid;
 export const Rlabel_get_mermaid = _lib.Rlabel_get_mermaid;
+export const Rlabel_set_code_copy = _lib.Rlabel_set_code_copy;
+export const Rlabel_get_code_copy = _lib.Rlabel_get_code_copy;
 export const Rlabel_set_link_callback = _lib.Rlabel_set_link_callback;
 export const Rlabel_get_plain_text = _lib.Rlabel_get_plain_text;
 export const Rlabel_set_selectable = _lib.Rlabel_set_selectable;
@@ -5258,6 +5261,7 @@ export const Rtext_editor_set_hover_callback = _lib.Rtext_editor_set_hover_callb
 export const Rtext_editor_set_search = _lib.Rtext_editor_set_search;
 export const Rtext_editor_get_search = _lib.Rtext_editor_get_search;
 export const Rtext_editor_get_search_flags = _lib.Rtext_editor_get_search_flags;
+export const Rtext_editor_get_search_error = _lib.Rtext_editor_get_search_error;
 export const Rtext_editor_find_next = _lib.Rtext_editor_find_next;
 export const Rtext_editor_find_previous = _lib.Rtext_editor_find_previous;
 export const Rtext_editor_get_match_count = _lib.Rtext_editor_get_match_count;
@@ -5500,12 +5504,25 @@ export const Rnode_graph_get_link = _lib.Rnode_graph_get_link;
 export const Rnode_graph_get_link_output = _lib.Rnode_graph_get_link_output;
 export const Rnode_graph_get_link_input = _lib.Rnode_graph_get_link_input;
 export const Rnode_graph_get_input_link = _lib.Rnode_graph_get_input_link;
+export const Rnode_graph_add_group = _lib.Rnode_graph_add_group;
+export const Rnode_graph_remove_group = _lib.Rnode_graph_remove_group;
+export const Rnode_graph_get_group_count = _lib.Rnode_graph_get_group_count;
+export const Rnode_graph_get_group = _lib.Rnode_graph_get_group;
+export const Rnode_graph_set_group_title = _lib.Rnode_graph_set_group_title;
+export const Rnode_graph_get_group_title = _lib.Rnode_graph_get_group_title;
+export const Rnode_graph_set_group_rect = _lib.Rnode_graph_set_group_rect;
+export const Rnode_graph_get_group_rect = _lib.Rnode_graph_get_group_rect;
+export const Rnode_graph_set_group_color = _lib.Rnode_graph_set_group_color;
+export const Rnode_graph_is_group_selected = _lib.Rnode_graph_is_group_selected;
+export const Rnode_graph_get_group_at = _lib.Rnode_graph_get_group_at;
 export const Rnode_graph_set_view = _lib.Rnode_graph_set_view;
 export const Rnode_graph_get_view = _lib.Rnode_graph_get_view;
 export const Rnode_graph_to_canvas = _lib.Rnode_graph_to_canvas;
 export const Rnode_graph_from_canvas = _lib.Rnode_graph_from_canvas;
 export const Rnode_graph_frame_all = _lib.Rnode_graph_frame_all;
 export const Rnode_graph_set_grid_visible = _lib.Rnode_graph_set_grid_visible;
+export const Rnode_graph_set_minimap = _lib.Rnode_graph_set_minimap;
+export const Rnode_graph_get_minimap = _lib.Rnode_graph_get_minimap;
 export const Rnode_graph_set_flow_visible = _lib.Rnode_graph_set_flow_visible;
 export const Rnode_graph_set_read_only = _lib.Rnode_graph_set_read_only;
 export const Rnode_graph_set_preset = _lib.Rnode_graph_set_preset;
@@ -5521,6 +5538,8 @@ export const Rnode_graph_set_unlinked_callback = _lib.Rnode_graph_set_unlinked_c
 export const Rnode_graph_set_moved_callback = _lib.Rnode_graph_set_moved_callback;
 export const Rnode_graph_set_selection_callback = _lib.Rnode_graph_set_selection_callback;
 export const Rnode_graph_set_removed_callback = _lib.Rnode_graph_set_removed_callback;
+export const Rnode_graph_set_group_changed_callback = _lib.Rnode_graph_set_group_changed_callback;
+export const Rnode_graph_set_group_removed_callback = _lib.Rnode_graph_set_group_removed_callback;
 export const Rnode_graph_set_activated_callback = _lib.Rnode_graph_set_activated_callback;
 export const Rnode_graph_set_context_callback = _lib.Rnode_graph_set_context_callback;
 export const Rnode_graph_set_canvas_activated_callback = _lib.Rnode_graph_set_canvas_activated_callback;

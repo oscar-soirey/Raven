@@ -20,3 +20,6 @@ target/
 
 # Browser integration test dependencies
 tests/web/node_modules/
+
+# object files left by a compiler run by hand
+*.o

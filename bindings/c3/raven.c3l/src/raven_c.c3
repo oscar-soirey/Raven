@@ -1206,6 +1206,15 @@ alias RSearchFlags = CInt;
 const RSearchFlags R_SEARCH_MATCH_CASE = 1;
 <* A match is a whole word: "for" does not find the start of "format". *>
 const RSearchFlags R_SEARCH_WHOLE_WORD = 2;
+<*
+ The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+ (...) (?:...) a|b * + ? {n,m}, and lazy with a ? after. No back
+ reference inside the expression and no look-around: in exchange, the
+ time of a search only grows with the text, whatever the expression.
+ A match is never empty. In the replacement, $1 to $9 are the groups,
+ $0 the whole match, $$ a dollar, \n a line break, \t a tab.
+*>
+const RSearchFlags R_SEARCH_REGEX = 4;
 
 <* What a marker says about the text it underlines. *>
 alias RMarkerKind = CInt;
@@ -5073,6 +5082,15 @@ extern fn void r_label_set_mermaid(Rid label, CInt enabled) @cname("Rlabel_set_m
 
 extern fn CInt r_label_get_mermaid(Rid label) @cname("Rlabel_get_mermaid");
 
+<*
+ Markdown: shows a floating copy button in the top-right corner
+ of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+ off). Clicking it copies the raw code of the block to the clipboard.
+*>
+extern fn void r_label_set_code_copy(Rid label, CInt enabled) @cname("Rlabel_set_code_copy");
+
+extern fn CInt r_label_get_code_copy(Rid label) @cname("Rlabel_get_code_copy");
+
 extern fn void r_label_set_link_callback(Rid label, RLabelLinkCallback callback, void* user_data) @cname("Rlabel_set_link_callback");
 
 <* The text of a Markdown label without its marks, as a reader sees it. Valid until the next call. *>
@@ -7400,6 +7418,9 @@ extern fn char* r_text_editor_get_search(Rid editor) @cname("Rtext_editor_get_se
 <* Returns The RSearchFlags of the search. *>
 extern fn Ruint r_text_editor_get_search_flags(Rid editor) @cname("Rtext_editor_get_search_flags");
 
+<* Returns What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing. *>
+extern fn char* r_text_editor_get_search_error(Rid editor) @cname("Rtext_editor_get_search_error");
+
 <*
  Selects the next match after the selection (or the cursor),
  going on from the start of the text after its end, and scrolls to it.
@@ -7426,8 +7447,9 @@ extern fn CInt r_text_editor_get_match(Rid editor, CInt index, CInt* line, CInt*
 extern fn CInt r_text_editor_select_match(Rid editor, CInt index) @cname("Rtext_editor_select_match");
 
 <*
- Replaces the selected match by `replacement`, as one step of
- the history, then selects the next match. When the selection is not a
+ Replaces the selected match by `replacement` (where $1 is a
+ group of a regular expression: R_SEARCH_REGEX), as one step of the
+ history, then selects the next match. When the selection is not a
  match, only selects the next one (the user sees what will be replaced).
  Returns R_TRUE when something was replaced. As with
  Rtext_editor_insert_text, the changed callback is called.
@@ -8259,6 +8281,39 @@ extern fn CInt r_node_graph_get_link_input(Rid graph, CInt link) @cname("Rnode_g
 <* Returns The link that arrives at an input pin, or 0. *>
 extern fn CInt r_node_graph_get_input_link(Rid graph, CInt input_pin) @cname("Rnode_graph_get_input_link");
 
+<*
+ Adds a group: a titled frame behind the nodes, to say what a part
+ of the graph is for. Dragged by its title, it takes along the nodes and
+ the groups that are whole inside it; its corner resizes it. x, y: its
+ top-left corner on the canvas. Returns its number (never that of a
+ node), or 0.
+*>
+extern fn CInt r_node_graph_add_group(Rid graph, char* title, float x, float y, float width, float height) @cname("Rnode_graph_add_group");
+
+<* Removes a group; what it holds stays. *>
+extern fn void r_node_graph_remove_group(Rid graph, CInt group) @cname("Rnode_graph_remove_group");
+
+extern fn CInt r_node_graph_get_group_count(Rid graph) @cname("Rnode_graph_get_group_count");
+
+extern fn CInt r_node_graph_get_group(Rid graph, CInt index) @cname("Rnode_graph_get_group");
+
+extern fn void r_node_graph_set_group_title(Rid graph, CInt group, char* title) @cname("Rnode_graph_set_group_title");
+
+extern fn char* r_node_graph_get_group_title(Rid graph, CInt group) @cname("Rnode_graph_get_group_title");
+
+<* Moves or resizes a group alone: the nodes stay where they are. *>
+extern fn void r_node_graph_set_group_rect(Rid graph, CInt group, float x, float y, float width, float height) @cname("Rnode_graph_set_group_rect");
+
+extern fn void r_node_graph_get_group_rect(Rid graph, CInt group, float* x, float* y, float* width, float* height) @cname("Rnode_graph_get_group_rect");
+
+<* Color of the frame and of its title; a negative component restores the color of the look. *>
+extern fn void r_node_graph_set_group_color(Rid graph, CInt group, float r, float g, float b) @cname("Rnode_graph_set_group_color");
+
+extern fn CInt r_node_graph_is_group_selected(Rid graph, CInt group) @cname("Rnode_graph_is_group_selected");
+
+<* The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group). *>
+extern fn CInt r_node_graph_get_group_at(Rid graph, float x, float y) @cname("Rnode_graph_get_group_at");
+
 <* What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit). *>
 extern fn void r_node_graph_set_view(Rid graph, float center_x, float center_y, float zoom) @cname("Rnode_graph_set_view");
 
@@ -8274,6 +8329,16 @@ extern fn void r_node_graph_frame_all(Rid graph) @cname("Rnode_graph_frame_all")
 
 <* R_FALSE hides the grid of dots (shown by default). *>
 extern fn void r_node_graph_set_grid_visible(Rid graph, CInt visible) @cname("Rnode_graph_set_grid_visible");
+
+<*
+ R_TRUE shows the whole graph, small, in the bottom right corner
+ (Minimap="true" in XML; hidden by default): its nodes in their colors,
+ and a frame around what the widget shows. A press there brings the
+ view, a drag moves it. A graph too small for it does not show it.
+*>
+extern fn void r_node_graph_set_minimap(Rid graph, CInt visible) @cname("Rnode_graph_set_minimap");
+
+extern fn CInt r_node_graph_get_minimap(Rid graph) @cname("Rnode_graph_get_minimap");
 
 <*
  The pulses of light that run along the links, from output to
@@ -8320,6 +8385,16 @@ extern fn void r_node_graph_set_selection_callback(Rid graph, RNodeGraphItemCall
  links: the application decides whether nodes can be deleted.
 *>
 extern fn void r_node_graph_set_removed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data) @cname("Rnode_graph_set_removed_callback");
+
+<* Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual. *>
+extern fn void r_node_graph_set_group_changed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data) @cname("Rnode_graph_set_group_changed_callback");
+
+<*
+ Called when the user deletes a selected group (the Delete key),
+ before it is removed. Without this callback the Delete key leaves the
+ groups.
+*>
+extern fn void r_node_graph_set_group_removed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data) @cname("Rnode_graph_set_group_removed_callback");
 
 <* Called when the user double-clicks a node (to open what it stands for). *>
 extern fn void r_node_graph_set_activated_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data) @cname("Rnode_graph_set_activated_callback");

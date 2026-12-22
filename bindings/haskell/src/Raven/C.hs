@@ -1863,6 +1863,14 @@ pattern R_SEARCH_MATCH_CASE = RSearchFlags 1
 -- | A match is a whole word: "for" does not find the start of "format".
 pattern R_SEARCH_WHOLE_WORD :: RSearchFlags
 pattern R_SEARCH_WHOLE_WORD = RSearchFlags 2
+-- | The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+-- (...) (?:...) a|b * + ? {n,m}, and lazy with a ? after. No back
+-- reference inside the expression and no look-around: in exchange, the
+-- time of a search only grows with the text, whatever the expression.
+-- A match is never empty. In the replacement, $1 to $9 are the groups,
+-- $0 the whole match, $$ a dollar, \n a line break, \t a tab.
+pattern R_SEARCH_REGEX :: RSearchFlags
+pattern R_SEARCH_REGEX = RSearchFlags 4
 
 -- | What a marker says about the text it underlines.
 newtype RMarkerKind = RMarkerKind CInt
@@ -6840,6 +6848,13 @@ foreign import ccall safe "Rlabel_set_mermaid" rlabel_set_mermaid :: Rid -> CInt
 
 foreign import ccall safe "Rlabel_get_mermaid" rlabel_get_mermaid :: Rid -> IO CInt
 
+-- | Markdown: shows a floating copy button in the top-right corner
+-- of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+-- off). Clicking it copies the raw code of the block to the clipboard.
+foreign import ccall safe "Rlabel_set_code_copy" rlabel_set_code_copy :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rlabel_get_code_copy" rlabel_get_code_copy :: Rid -> IO CInt
+
 foreign import ccall safe "Rlabel_set_link_callback" rlabel_set_link_callback :: Rid -> RLabelLinkCallback -> Ptr () -> IO ()
 
 -- | The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.
@@ -8988,6 +9003,9 @@ foreign import ccall safe "Rtext_editor_get_search" rtext_editor_get_search :: R
 -- | Returns: The RSearchFlags of the search.
 foreign import ccall safe "Rtext_editor_get_search_flags" rtext_editor_get_search_flags :: Rid -> IO Word32
 
+-- | Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing.
+foreign import ccall safe "Rtext_editor_get_search_error" rtext_editor_get_search_error :: Rid -> IO CString
+
 -- | Selects the next match after the selection (or the cursor),
 -- going on from the start of the text after its end, and scrolls to it.
 -- Returns R_FALSE when the text has no match.
@@ -9009,8 +9027,9 @@ foreign import ccall safe "Rtext_editor_get_match" rtext_editor_get_match :: Rid
 -- | Selects a match by its index and scrolls to it. Returns R_FALSE when `index` is out of range.
 foreign import ccall safe "Rtext_editor_select_match" rtext_editor_select_match :: Rid -> CInt -> IO CInt
 
--- | Replaces the selected match by `replacement`, as one step of
--- the history, then selects the next match. When the selection is not a
+-- | Replaces the selected match by `replacement` (where $1 is a
+-- group of a regular expression: R_SEARCH_REGEX), as one step of the
+-- history, then selects the next match. When the selection is not a
 -- match, only selects the next one (the user sees what will be replaced).
 -- Returns R_TRUE when something was replaced. As with
 -- Rtext_editor_insert_text, the changed callback is called.
@@ -9779,6 +9798,37 @@ foreign import ccall safe "Rnode_graph_get_link_input" rnode_graph_get_link_inpu
 -- | Returns: The link that arrives at an input pin, or 0.
 foreign import ccall safe "Rnode_graph_get_input_link" rnode_graph_get_input_link :: Rid -> CInt -> IO CInt
 
+-- | Adds a group: a titled frame behind the nodes, to say what a part
+-- of the graph is for. Dragged by its title, it takes along the nodes and
+-- the groups that are whole inside it; its corner resizes it. x, y: its
+-- top-left corner on the canvas. Returns its number (never that of a
+-- node), or 0.
+foreign import ccall safe "Rnode_graph_add_group" rnode_graph_add_group :: Rid -> CString -> CFloat -> CFloat -> CFloat -> CFloat -> IO CInt
+
+-- | Removes a group; what it holds stays.
+foreign import ccall safe "Rnode_graph_remove_group" rnode_graph_remove_group :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rnode_graph_get_group_count" rnode_graph_get_group_count :: Rid -> IO CInt
+
+foreign import ccall safe "Rnode_graph_get_group" rnode_graph_get_group :: Rid -> CInt -> IO CInt
+
+foreign import ccall safe "Rnode_graph_set_group_title" rnode_graph_set_group_title :: Rid -> CInt -> CString -> IO ()
+
+foreign import ccall safe "Rnode_graph_get_group_title" rnode_graph_get_group_title :: Rid -> CInt -> IO CString
+
+-- | Moves or resizes a group alone: the nodes stay where they are.
+foreign import ccall safe "Rnode_graph_set_group_rect" rnode_graph_set_group_rect :: Rid -> CInt -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
+
+foreign import ccall safe "Rnode_graph_get_group_rect" rnode_graph_get_group_rect :: Rid -> CInt -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> IO ()
+
+-- | Color of the frame and of its title; a negative component restores the color of the look.
+foreign import ccall safe "Rnode_graph_set_group_color" rnode_graph_set_group_color :: Rid -> CInt -> CFloat -> CFloat -> CFloat -> IO ()
+
+foreign import ccall safe "Rnode_graph_is_group_selected" rnode_graph_is_group_selected :: Rid -> CInt -> IO CInt
+
+-- | The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group).
+foreign import ccall safe "Rnode_graph_get_group_at" rnode_graph_get_group_at :: Rid -> CFloat -> CFloat -> IO CInt
+
 -- | What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit).
 foreign import ccall safe "Rnode_graph_set_view" rnode_graph_set_view :: Rid -> CFloat -> CFloat -> CFloat -> IO ()
 
@@ -9794,6 +9844,14 @@ foreign import ccall safe "Rnode_graph_frame_all" rnode_graph_frame_all :: Rid -
 
 -- | R_FALSE hides the grid of dots (shown by default).
 foreign import ccall safe "Rnode_graph_set_grid_visible" rnode_graph_set_grid_visible :: Rid -> CInt -> IO ()
+
+-- | R_TRUE shows the whole graph, small, in the bottom right corner
+-- (Minimap="true" in XML; hidden by default): its nodes in their colors,
+-- and a frame around what the widget shows. A press there brings the
+-- view, a drag moves it. A graph too small for it does not show it.
+foreign import ccall safe "Rnode_graph_set_minimap" rnode_graph_set_minimap :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rnode_graph_get_minimap" rnode_graph_get_minimap :: Rid -> IO CInt
 
 -- | The pulses of light that run along the links, from output to
 -- input. By default they run while the pointer is over the graph, and
@@ -9836,6 +9894,14 @@ foreign import ccall safe "Rnode_graph_set_selection_callback" rnode_graph_set_s
 -- it is removed. Without this callback the Delete key only removes
 -- links: the application decides whether nodes can be deleted.
 foreign import ccall safe "Rnode_graph_set_removed_callback" rnode_graph_set_removed_callback :: Rid -> RNodeGraphItemCallback -> Ptr () -> IO ()
+
+-- | Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual.
+foreign import ccall safe "Rnode_graph_set_group_changed_callback" rnode_graph_set_group_changed_callback :: Rid -> RNodeGraphItemCallback -> Ptr () -> IO ()
+
+-- | Called when the user deletes a selected group (the Delete key),
+-- before it is removed. Without this callback the Delete key leaves the
+-- groups.
+foreign import ccall safe "Rnode_graph_set_group_removed_callback" rnode_graph_set_group_removed_callback :: Rid -> RNodeGraphItemCallback -> Ptr () -> IO ()
 
 -- | Called when the user double-clicks a node (to open what it stands for).
 foreign import ccall safe "Rnode_graph_set_activated_callback" rnode_graph_set_activated_callback :: Rid -> RNodeGraphItemCallback -> Ptr () -> IO ()

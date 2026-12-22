@@ -14,8 +14,8 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1282 of the 1818 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 504 are raw only: call them through the package `raven`, imported as `raw`.
+// 1298 of the 1836 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 506 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
 //   a handle that is not known (256):
@@ -85,7 +85,7 @@
 //     Rmermaid_view_save_svg Rmermaid_view_to_svg Rtest_click_at Rtest_hover_at Rtest_drag_to Rtest_key
 //     Rtest_type_text Rtest_expect_golden Rtest_dump_tree Rtest_save_tree Rtest_save_png
 //
-//   a callback (121):
+//   a callback (123):
 //     Rset_app_event_callback Rtask_post Rtask_run_async Rparallel_for Raction_set_default_handler
 //     Raction_bind_with_parameters Rset_device_reset_callback Rwindow_set_keyboard_callback
 //     Rwindow_set_back_callback Rwindow_set_close_callback Rwindow_set_resize_callback
@@ -117,6 +117,7 @@
 //     Rtimeline_set_selection_callback Rtimeline_set_activated_callback Rtimeline_set_removed_callback
 //     Rnode_graph_set_connect_callback Rnode_graph_set_linked_callback Rnode_graph_set_unlinked_callback
 //     Rnode_graph_set_moved_callback Rnode_graph_set_selection_callback Rnode_graph_set_removed_callback
+//     Rnode_graph_set_group_changed_callback Rnode_graph_set_group_removed_callback
 //     Rnode_graph_set_activated_callback Rnode_graph_set_context_callback
 //     Rnode_graph_set_canvas_activated_callback Rnode_graph_set_wire_dropped_callback
 //     Rnode_graph_set_pin_clicked_callback Rblock_editor_set_changed_callback
@@ -2366,6 +2367,17 @@ label_set_mermaid :: proc(label: Widget, enabled: bool) {
 
 label_get_mermaid :: proc(label: Widget) -> bool {
 	return raw.Rlabel_get_mermaid(raw.Rid(label)) != 0
+}
+
+// Markdown: shows a floating copy button in the top-right corner
+// of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+// off). Clicking it copies the raw code of the block to the clipboard.
+label_set_code_copy :: proc(label: Widget, enabled: bool) {
+	raw.Rlabel_set_code_copy(raw.Rid(label), (1 if enabled else 0))
+}
+
+label_get_code_copy :: proc(label: Widget) -> bool {
+	return raw.Rlabel_get_code_copy(raw.Rid(label)) != 0
 }
 
 // The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.
@@ -4735,6 +4747,11 @@ text_editor_get_search_flags :: proc(editor: Widget) -> u32 {
 	return raw.Rtext_editor_get_search_flags(raw.Rid(editor))
 }
 
+// Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing.
+text_editor_get_search_error :: proc(editor: Widget) -> string {
+	return string(raw.Rtext_editor_get_search_error(raw.Rid(editor)))
+}
+
 // Selects the next match after the selection (or the cursor),
 // going on from the start of the text after its end, and scrolls to it.
 // Returns R_FALSE when the text has no match.
@@ -4769,8 +4786,9 @@ text_editor_select_match :: proc(editor: Widget, index: i32) -> i32 {
 	return raw.Rtext_editor_select_match(raw.Rid(editor), index)
 }
 
-// Replaces the selected match by `replacement`, as one step of
-// the history, then selects the next match. When the selection is not a
+// Replaces the selected match by `replacement` (where $1 is a
+// group of a regular expression: R_SEARCH_REGEX), as one step of the
+// history, then selects the next match. When the selection is not a
 // match, only selects the next one (the user sees what will be replaced).
 // Returns R_TRUE when something was replaced. As with
 // Rtext_editor_insert_text, the changed callback is called.
@@ -5984,6 +6002,62 @@ node_graph_get_input_link :: proc(graph: Widget, input_pin: i32) -> i32 {
 	return raw.Rnode_graph_get_input_link(raw.Rid(graph), input_pin)
 }
 
+// Adds a group: a titled frame behind the nodes, to say what a part
+// of the graph is for. Dragged by its title, it takes along the nodes and
+// the groups that are whole inside it; its corner resizes it. x, y: its
+// top-left corner on the canvas. Returns its number (never that of a
+// node), or 0.
+node_graph_add_group :: proc(graph: Widget, title: string, x: f32, y: f32, width: f32, height: f32) -> i32 {
+	buffer_title: [cstring_buffer_size]u8
+	return raw.Rnode_graph_add_group(raw.Rid(graph), to_cstring(title, &buffer_title), x, y, width, height)
+}
+
+// Removes a group; what it holds stays.
+node_graph_remove_group :: proc(graph: Widget, group: i32) {
+	raw.Rnode_graph_remove_group(raw.Rid(graph), group)
+}
+
+node_graph_get_group_count :: proc(graph: Widget) -> i32 {
+	return raw.Rnode_graph_get_group_count(raw.Rid(graph))
+}
+
+node_graph_get_group :: proc(graph: Widget, index: i32) -> i32 {
+	return raw.Rnode_graph_get_group(raw.Rid(graph), index)
+}
+
+node_graph_set_group_title :: proc(graph: Widget, group: i32, title: string) {
+	buffer_title: [cstring_buffer_size]u8
+	raw.Rnode_graph_set_group_title(raw.Rid(graph), group, to_cstring(title, &buffer_title))
+}
+
+node_graph_get_group_title :: proc(graph: Widget, group: i32) -> string {
+	return string(raw.Rnode_graph_get_group_title(raw.Rid(graph), group))
+}
+
+// Moves or resizes a group alone: the nodes stay where they are.
+node_graph_set_group_rect :: proc(graph: Widget, group: i32, x: f32, y: f32, width: f32, height: f32) {
+	raw.Rnode_graph_set_group_rect(raw.Rid(graph), group, x, y, width, height)
+}
+
+node_graph_get_group_rect :: proc(graph: Widget, group: i32) -> (x: f32, y: f32, width: f32, height: f32) {
+	raw.Rnode_graph_get_group_rect(raw.Rid(graph), group, &x, &y, &width, &height)
+	return
+}
+
+// Color of the frame and of its title; a negative component restores the color of the look.
+node_graph_set_group_color :: proc(graph: Widget, group: i32, r: f32, g: f32, b: f32) {
+	raw.Rnode_graph_set_group_color(raw.Rid(graph), group, r, g, b)
+}
+
+node_graph_is_group_selected :: proc(graph: Widget, group: i32) -> bool {
+	return raw.Rnode_graph_is_group_selected(raw.Rid(graph), group) != 0
+}
+
+// The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group).
+node_graph_get_group_at :: proc(graph: Widget, x: f32, y: f32) -> i32 {
+	return raw.Rnode_graph_get_group_at(raw.Rid(graph), x, y)
+}
+
 // What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit).
 node_graph_set_view :: proc(graph: Widget, center_x: f32, center_y: f32, zoom: f32) {
 	raw.Rnode_graph_set_view(raw.Rid(graph), center_x, center_y, zoom)
@@ -6013,6 +6087,18 @@ node_graph_frame_all :: proc(graph: Widget) {
 // R_FALSE hides the grid of dots (shown by default).
 node_graph_set_grid_visible :: proc(graph: Widget, visible: bool) {
 	raw.Rnode_graph_set_grid_visible(raw.Rid(graph), (1 if visible else 0))
+}
+
+// R_TRUE shows the whole graph, small, in the bottom right corner
+// (Minimap="true" in XML; hidden by default): its nodes in their colors,
+// and a frame around what the widget shows. A press there brings the
+// view, a drag moves it. A graph too small for it does not show it.
+node_graph_set_minimap :: proc(graph: Widget, visible: bool) {
+	raw.Rnode_graph_set_minimap(raw.Rid(graph), (1 if visible else 0))
+}
+
+node_graph_get_minimap :: proc(graph: Widget) -> bool {
+	return raw.Rnode_graph_get_minimap(raw.Rid(graph)) != 0
 }
 
 // The pulses of light that run along the links, from output to

@@ -753,6 +753,11 @@ static int rvn_color_picker_event(rvn_widget_t* widget, const REvent* event) {
 			}
 			return R_FALSE;
 		case R_EVENT_MOUSE_MOVE:
+			if (picker->drag && !rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere) */
+				picker->drag = RVN_CP_DRAG_NONE;
+				rvn_widget_invalidate_paint(widget);
+			}
 			if (picker->drag) {
 				rvn_cp_drag_to(widget, x, y);
 				return R_TRUE;

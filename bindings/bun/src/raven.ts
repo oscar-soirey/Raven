@@ -589,6 +589,8 @@ const _symbols = {
 	Rlabel_get_markdown: { args: ["u32"], returns: "i32" },
 	Rlabel_set_mermaid: { args: ["u32", "i32"], returns: "void" },
 	Rlabel_get_mermaid: { args: ["u32"], returns: "i32" },
+	Rlabel_set_code_copy: { args: ["u32", "i32"], returns: "void" },
+	Rlabel_get_code_copy: { args: ["u32"], returns: "i32" },
 	Rlabel_set_link_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rlabel_get_plain_text: { args: ["u32"], returns: "cstring" },
 	Rlabel_set_selectable: { args: ["u32", "i32"], returns: "void" },
@@ -1314,6 +1316,7 @@ const _symbols = {
 	Rtext_editor_set_search: { args: ["u32", "ptr", "u32"], returns: "void" },
 	Rtext_editor_get_search: { args: ["u32"], returns: "cstring" },
 	Rtext_editor_get_search_flags: { args: ["u32"], returns: "u32" },
+	Rtext_editor_get_search_error: { args: ["u32"], returns: "cstring" },
 	Rtext_editor_find_next: { args: ["u32"], returns: "i32" },
 	Rtext_editor_find_previous: { args: ["u32"], returns: "i32" },
 	Rtext_editor_get_match_count: { args: ["u32"], returns: "i32" },
@@ -1554,12 +1557,25 @@ const _symbols = {
 	Rnode_graph_get_link_output: { args: ["u32", "i32"], returns: "i32" },
 	Rnode_graph_get_link_input: { args: ["u32", "i32"], returns: "i32" },
 	Rnode_graph_get_input_link: { args: ["u32", "i32"], returns: "i32" },
+	Rnode_graph_add_group: { args: ["u32", "ptr", "f32", "f32", "f32", "f32"], returns: "i32" },
+	Rnode_graph_remove_group: { args: ["u32", "i32"], returns: "void" },
+	Rnode_graph_get_group_count: { args: ["u32"], returns: "i32" },
+	Rnode_graph_get_group: { args: ["u32", "i32"], returns: "i32" },
+	Rnode_graph_set_group_title: { args: ["u32", "i32", "ptr"], returns: "void" },
+	Rnode_graph_get_group_title: { args: ["u32", "i32"], returns: "cstring" },
+	Rnode_graph_set_group_rect: { args: ["u32", "i32", "f32", "f32", "f32", "f32"], returns: "void" },
+	Rnode_graph_get_group_rect: { args: ["u32", "i32", "ptr", "ptr", "ptr", "ptr"], returns: "void" },
+	Rnode_graph_set_group_color: { args: ["u32", "i32", "f32", "f32", "f32"], returns: "void" },
+	Rnode_graph_is_group_selected: { args: ["u32", "i32"], returns: "i32" },
+	Rnode_graph_get_group_at: { args: ["u32", "f32", "f32"], returns: "i32" },
 	Rnode_graph_set_view: { args: ["u32", "f32", "f32", "f32"], returns: "void" },
 	Rnode_graph_get_view: { args: ["u32", "ptr", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_to_canvas: { args: ["u32", "f32", "f32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_from_canvas: { args: ["u32", "f32", "f32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_frame_all: { args: ["u32"], returns: "void" },
 	Rnode_graph_set_grid_visible: { args: ["u32", "i32"], returns: "void" },
+	Rnode_graph_set_minimap: { args: ["u32", "i32"], returns: "void" },
+	Rnode_graph_get_minimap: { args: ["u32"], returns: "i32" },
 	Rnode_graph_set_flow_visible: { args: ["u32", "i32"], returns: "void" },
 	Rnode_graph_set_read_only: { args: ["u32", "i32"], returns: "void" },
 	Rnode_graph_set_preset: { args: ["u32", "i32"], returns: "void" },
@@ -1575,6 +1591,8 @@ const _symbols = {
 	Rnode_graph_set_moved_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_set_selection_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_set_removed_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rnode_graph_set_group_changed_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rnode_graph_set_group_removed_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_set_activated_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_set_context_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_set_canvas_activated_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
@@ -3868,10 +3886,20 @@ export enum RSearchFlags {
 	R_SEARCH_MATCH_CASE = 1,
 	/** A match is a whole word: "for" does not find the start of "format". */
 	R_SEARCH_WHOLE_WORD = 2,
+	/**
+	 * The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+	 * (...) (?:...) a|b * + ? {n,m}, and lazy with a ? after. No back
+	 * reference inside the expression and no look-around: in exchange, the
+	 * time of a search only grows with the text, whatever the expression.
+	 * A match is never empty. In the replacement, $1 to $9 are the groups,
+	 * $0 the whole match, $$ a dollar, \n a line break, \t a tab.
+	 */
+	R_SEARCH_REGEX = 4,
 }
 
 export const R_SEARCH_MATCH_CASE = RSearchFlags.R_SEARCH_MATCH_CASE;
 export const R_SEARCH_WHOLE_WORD = RSearchFlags.R_SEARCH_WHOLE_WORD;
+export const R_SEARCH_REGEX = RSearchFlags.R_SEARCH_REGEX;
 
 /** What a marker says about the text it underlines. */
 export enum RMarkerKind {
@@ -12462,6 +12490,19 @@ export function Rlabel_get_mermaid(label: Rid): number {
 	return _lib.Rlabel_get_mermaid(label);
 }
 
+/**
+ * Markdown: shows a floating copy button in the top-right corner
+ * of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+ * off). Clicking it copies the raw code of the block to the clipboard.
+ */
+export function Rlabel_set_code_copy(label: Rid, enabled: number): void {
+	_lib.Rlabel_set_code_copy(label, enabled);
+}
+
+export function Rlabel_get_code_copy(label: Rid): number {
+	return _lib.Rlabel_get_code_copy(label);
+}
+
 export function Rlabel_set_link_callback(label: Rid, callback: RLabelLinkCallback | Pointer | null, user_data: RPointer = null): void {
 	_lib.Rlabel_set_link_callback(label, _adapt_RLabelLinkCallback(callback), user_data);
 }
@@ -16373,6 +16414,11 @@ export function Rtext_editor_get_search_flags(editor: Rid): number {
 	return _lib.Rtext_editor_get_search_flags(editor);
 }
 
+/** Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing. */
+export function Rtext_editor_get_search_error(editor: Rid): string | null {
+	return _lib.Rtext_editor_get_search_error(editor);
+}
+
 /**
  * Selects the next match after the selection (or the cursor),
  * going on from the start of the text after its end, and scrolls to it.
@@ -16415,8 +16461,9 @@ export function Rtext_editor_select_match(editor: Rid, index: number): number {
 }
 
 /**
- * Replaces the selected match by `replacement`, as one step of
- * the history, then selects the next match. When the selection is not a
+ * Replaces the selected match by `replacement` (where $1 is a
+ * group of a regular expression: R_SEARCH_REGEX), as one step of the
+ * history, then selects the next match. When the selection is not a
  * match, only selects the next one (the user sees what will be replaced).
  * Returns R_TRUE when something was replaced. As with
  * Rtext_editor_insert_text, the changed callback is called.
@@ -17794,6 +17841,66 @@ export function Rnode_graph_get_input_link(graph: Rid, input_pin: number): numbe
 	return _lib.Rnode_graph_get_input_link(graph, input_pin);
 }
 
+/**
+ * Adds a group: a titled frame behind the nodes, to say what a part
+ * of the graph is for. Dragged by its title, it takes along the nodes and
+ * the groups that are whole inside it; its corner resizes it. x, y: its
+ * top-left corner on the canvas. Returns its number (never that of a
+ * node), or 0.
+ */
+export function Rnode_graph_add_group(graph: Rid, title: string | null, x: number, y: number, width: number, height: number): number {
+	return _lib.Rnode_graph_add_group(graph, _s(title), x, y, width, height);
+}
+
+/** Removes a group; what it holds stays. */
+export function Rnode_graph_remove_group(graph: Rid, group: number): void {
+	_lib.Rnode_graph_remove_group(graph, group);
+}
+
+export function Rnode_graph_get_group_count(graph: Rid): number {
+	return _lib.Rnode_graph_get_group_count(graph);
+}
+
+export function Rnode_graph_get_group(graph: Rid, index: number): number {
+	return _lib.Rnode_graph_get_group(graph, index);
+}
+
+export function Rnode_graph_set_group_title(graph: Rid, group: number, title: string | null): void {
+	_lib.Rnode_graph_set_group_title(graph, group, _s(title));
+}
+
+export function Rnode_graph_get_group_title(graph: Rid, group: number): string | null {
+	return _lib.Rnode_graph_get_group_title(graph, group);
+}
+
+/** Moves or resizes a group alone: the nodes stay where they are. */
+export function Rnode_graph_set_group_rect(graph: Rid, group: number, x: number, y: number, width: number, height: number): void {
+	_lib.Rnode_graph_set_group_rect(graph, group, x, y, width, height);
+}
+
+export function Rnode_graph_get_group_rect(graph: Rid, group: number): [x: number, y: number, width: number, height: number] {
+	const x_ = new Float32Array(1);
+	const y_ = new Float32Array(1);
+	const width_ = new Float32Array(1);
+	const height_ = new Float32Array(1);
+	_lib.Rnode_graph_get_group_rect(graph, group, x_, y_, width_, height_);
+	return [x_[0]!, y_[0]!, width_[0]!, height_[0]!];
+}
+
+/** Color of the frame and of its title; a negative component restores the color of the look. */
+export function Rnode_graph_set_group_color(graph: Rid, group: number, r: number, g: number, b: number): void {
+	_lib.Rnode_graph_set_group_color(graph, group, r, g, b);
+}
+
+export function Rnode_graph_is_group_selected(graph: Rid, group: number): number {
+	return _lib.Rnode_graph_is_group_selected(graph, group);
+}
+
+/** The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group). */
+export function Rnode_graph_get_group_at(graph: Rid, x: number, y: number): number {
+	return _lib.Rnode_graph_get_group_at(graph, x, y);
+}
+
 /** What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit). */
 export function Rnode_graph_set_view(graph: Rid, center_x: number, center_y: number, zoom: number): void {
 	_lib.Rnode_graph_set_view(graph, center_x, center_y, zoom);
@@ -17830,6 +17937,20 @@ export function Rnode_graph_frame_all(graph: Rid): void {
 /** R_FALSE hides the grid of dots (shown by default). */
 export function Rnode_graph_set_grid_visible(graph: Rid, visible: number): void {
 	_lib.Rnode_graph_set_grid_visible(graph, visible);
+}
+
+/**
+ * R_TRUE shows the whole graph, small, in the bottom right corner
+ * (Minimap="true" in XML; hidden by default): its nodes in their colors,
+ * and a frame around what the widget shows. A press there brings the
+ * view, a drag moves it. A graph too small for it does not show it.
+ */
+export function Rnode_graph_set_minimap(graph: Rid, visible: number): void {
+	_lib.Rnode_graph_set_minimap(graph, visible);
+}
+
+export function Rnode_graph_get_minimap(graph: Rid): number {
+	return _lib.Rnode_graph_get_minimap(graph);
 }
 
 /**
@@ -17906,6 +18027,20 @@ export function Rnode_graph_set_selection_callback(graph: Rid, callback: RNodeGr
  */
 export function Rnode_graph_set_removed_callback(graph: Rid, callback: RNodeGraphItemCallback | Pointer | null, user_data: RPointer = null): void {
 	_lib.Rnode_graph_set_removed_callback(graph, _adapt_RNodeGraphItemCallback(callback), user_data);
+}
+
+/** Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual. */
+export function Rnode_graph_set_group_changed_callback(graph: Rid, callback: RNodeGraphItemCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rnode_graph_set_group_changed_callback(graph, _adapt_RNodeGraphItemCallback(callback), user_data);
+}
+
+/**
+ * Called when the user deletes a selected group (the Delete key),
+ * before it is removed. Without this callback the Delete key leaves the
+ * groups.
+ */
+export function Rnode_graph_set_group_removed_callback(graph: Rid, callback: RNodeGraphItemCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rnode_graph_set_group_removed_callback(graph, _adapt_RNodeGraphItemCallback(callback), user_data);
 }
 
 /** Called when the user double-clicks a node (to open what it stands for). */

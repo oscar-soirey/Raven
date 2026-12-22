@@ -1446,6 +1446,15 @@ constset SearchFlags : CInt
 	MATCH_CASE = 1,
 	<* A match is a whole word: "for" does not find the start of "format". *>
 	WHOLE_WORD = 2,
+	<*
+	 The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+	 (...) (?:...) a|b * + ? {n,m}, and lazy with a ? after. No back
+	 reference inside the expression and no look-around: in exchange, the
+	 time of a search only grows with the text, whatever the expression.
+	 A match is never empty. In the replacement, $1 to $9 are the groups,
+	 $0 the whole match, $$ a dollar, \n a line break, \t a tab.
+	*>
+	REGEX = 4,
 }
 
 <* Whether every flag of `flags` is set. *>
@@ -3961,6 +3970,15 @@ fn void Label.set_mermaid(self, bool enabled) @inline => c::r_label_set_mermaid(
 
 fn CInt Label.get_mermaid(self) @inline => c::r_label_get_mermaid((c::Rid)self);
 
+<*
+ Markdown: shows a floating copy button in the top-right corner
+ of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+ off). Clicking it copies the raw code of the block to the clipboard.
+*>
+fn void Label.set_code_copy(self, bool enabled) @inline => c::r_label_set_code_copy((c::Rid)self, (CInt)enabled);
+
+fn CInt Label.get_code_copy(self) @inline => c::r_label_get_code_copy((c::Rid)self);
+
 fn void Label.set_link_callback(self, LabelLinkCallback callback, void* user_data) @inline => c::r_label_set_link_callback((c::Rid)self, (c::RLabelLinkCallback)callback, user_data);
 
 <* The text of a Markdown label without its marks, as a reader sees it. Valid until the next call. *>
@@ -4970,6 +4988,9 @@ fn ZString TextEditor.get_search(self) @inline => (ZString)c::r_text_editor_get_
 <* Returns The RSearchFlags of the search. *>
 fn SearchFlags TextEditor.get_search_flags(self) @inline => (SearchFlags)c::r_text_editor_get_search_flags((c::Rid)self);
 
+<* Returns What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing. *>
+fn ZString TextEditor.get_search_error(self) @inline => (ZString)c::r_text_editor_get_search_error((c::Rid)self);
+
 <*
  Selects the next match after the selection (or the cursor),
  going on from the start of the text after its end, and scrolls to it.
@@ -4996,8 +5017,9 @@ fn CInt TextEditor.get_match(self, CInt index, CInt* line, CInt* from_column, CI
 fn CInt TextEditor.select_match(self, CInt index) @inline => c::r_text_editor_select_match((c::Rid)self, index);
 
 <*
- Replaces the selected match by `replacement`, as one step of
- the history, then selects the next match. When the selection is not a
+ Replaces the selected match by `replacement` (where $1 is a
+ group of a regular expression: R_SEARCH_REGEX), as one step of the
+ history, then selects the next match. When the selection is not a
  match, only selects the next one (the user sees what will be replaced).
  Returns R_TRUE when something was replaced. As with
  Rtext_editor_insert_text, the changed callback is called.
@@ -5793,6 +5815,39 @@ fn CInt NodeGraph.get_link_input(self, CInt link) @inline => c::r_node_graph_get
 <* Returns The link that arrives at an input pin, or 0. *>
 fn CInt NodeGraph.get_input_link(self, CInt input_pin) @inline => c::r_node_graph_get_input_link((c::Rid)self, input_pin);
 
+<*
+ Adds a group: a titled frame behind the nodes, to say what a part
+ of the graph is for. Dragged by its title, it takes along the nodes and
+ the groups that are whole inside it; its corner resizes it. x, y: its
+ top-left corner on the canvas. Returns its number (never that of a
+ node), or 0.
+*>
+fn CInt NodeGraph.add_group(self, ZString title, float x, float y, float width, float height) @inline => c::r_node_graph_add_group((c::Rid)self, (char*)title, x, y, width, height);
+
+<* Removes a group; what it holds stays. *>
+fn void NodeGraph.remove_group(self, CInt group) @inline => c::r_node_graph_remove_group((c::Rid)self, group);
+
+fn CInt NodeGraph.get_group_count(self) @inline => c::r_node_graph_get_group_count((c::Rid)self);
+
+fn CInt NodeGraph.get_group(self, CInt index) @inline => c::r_node_graph_get_group((c::Rid)self, index);
+
+fn void NodeGraph.set_group_title(self, CInt group, ZString title) @inline => c::r_node_graph_set_group_title((c::Rid)self, group, (char*)title);
+
+fn ZString NodeGraph.get_group_title(self, CInt group) @inline => (ZString)c::r_node_graph_get_group_title((c::Rid)self, group);
+
+<* Moves or resizes a group alone: the nodes stay where they are. *>
+fn void NodeGraph.set_group_rect(self, CInt group, float x, float y, float width, float height) @inline => c::r_node_graph_set_group_rect((c::Rid)self, group, x, y, width, height);
+
+fn void NodeGraph.get_group_rect(self, CInt group, float* x, float* y, float* width, float* height) @inline => c::r_node_graph_get_group_rect((c::Rid)self, group, x, y, width, height);
+
+<* Color of the frame and of its title; a negative component restores the color of the look. *>
+fn void NodeGraph.set_group_color(self, CInt group, float r, float g, float b) @inline => c::r_node_graph_set_group_color((c::Rid)self, group, r, g, b);
+
+fn bool NodeGraph.is_group_selected(self, CInt group) @inline => c::r_node_graph_is_group_selected((c::Rid)self, group) != 0;
+
+<* The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group). *>
+fn CInt NodeGraph.get_group_at(self, float x, float y) @inline => c::r_node_graph_get_group_at((c::Rid)self, x, y);
+
 <* What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit). *>
 fn void NodeGraph.set_view(self, float center_x, float center_y, float zoom) @inline => c::r_node_graph_set_view((c::Rid)self, center_x, center_y, zoom);
 
@@ -5808,6 +5863,16 @@ fn void NodeGraph.frame_all(self) @inline => c::r_node_graph_frame_all((c::Rid)s
 
 <* R_FALSE hides the grid of dots (shown by default). *>
 fn void NodeGraph.set_grid_visible(self, bool visible) @inline => c::r_node_graph_set_grid_visible((c::Rid)self, (CInt)visible);
+
+<*
+ R_TRUE shows the whole graph, small, in the bottom right corner
+ (Minimap="true" in XML; hidden by default): its nodes in their colors,
+ and a frame around what the widget shows. A press there brings the
+ view, a drag moves it. A graph too small for it does not show it.
+*>
+fn void NodeGraph.set_minimap(self, bool visible) @inline => c::r_node_graph_set_minimap((c::Rid)self, (CInt)visible);
+
+fn CInt NodeGraph.get_minimap(self) @inline => c::r_node_graph_get_minimap((c::Rid)self);
 
 <*
  The pulses of light that run along the links, from output to
@@ -5854,6 +5919,16 @@ fn void NodeGraph.set_selection_callback(self, NodeGraphItemCallback callback, v
  links: the application decides whether nodes can be deleted.
 *>
 fn void NodeGraph.set_removed_callback(self, NodeGraphItemCallback callback, void* user_data) @inline => c::r_node_graph_set_removed_callback((c::Rid)self, (c::RNodeGraphItemCallback)callback, user_data);
+
+<* Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual. *>
+fn void NodeGraph.set_group_changed_callback(self, NodeGraphItemCallback callback, void* user_data) @inline => c::r_node_graph_set_group_changed_callback((c::Rid)self, (c::RNodeGraphItemCallback)callback, user_data);
+
+<*
+ Called when the user deletes a selected group (the Delete key),
+ before it is removed. Without this callback the Delete key leaves the
+ groups.
+*>
+fn void NodeGraph.set_group_removed_callback(self, NodeGraphItemCallback callback, void* user_data) @inline => c::r_node_graph_set_group_removed_callback((c::Rid)self, (c::RNodeGraphItemCallback)callback, user_data);
 
 <* Called when the user double-clicks a node (to open what it stands for). *>
 fn void NodeGraph.set_activated_callback(self, NodeGraphItemCallback callback, void* user_data) @inline => c::r_node_graph_set_activated_callback((c::Rid)self, (c::RNodeGraphItemCallback)callback, user_data);

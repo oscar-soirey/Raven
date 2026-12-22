@@ -1286,6 +1286,11 @@
 					"name": "Mermaid",
 					"kind": "bool",
 					"description": "Markdown: the ```mermaid blocks are drawn as diagrams (default true); false shows them as code."
+				},
+				{
+					"name": "CodeCopy",
+					"kind": "bool",
+					"description": "Markdown: fenced code blocks show a floating copy button (default true)."
 				}
 			],
 			"accepted": [
@@ -3608,7 +3613,7 @@
 		},
 		{
 			"name": "NodeGraph",
-			"description": "Nodes linked by wires: Node elements (Input, Output, any widget), Link and Type elements.",
+			"description": "Nodes linked by wires: Node elements (Input, Output, any widget), Link, Type and Group elements.",
 			"children": "none",
 			"attributes": [
 				{
@@ -3630,6 +3635,11 @@
 					"name": "Grid",
 					"kind": "bool",
 					"description": "The dots of the canvas."
+				},
+				{
+					"name": "Minimap",
+					"kind": "bool",
+					"description": "The whole graph, small, in a corner: a press or a drag there moves the view."
 				},
 				{
 					"name": "Flow",

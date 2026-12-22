@@ -325,6 +325,13 @@ extern "C" {
 	RAVEN_API void Rlabel_set_mermaid(Rid label, int enabled);
 	RAVEN_API int Rlabel_get_mermaid(Rid label);
 	/**
+	 * @brief Markdown: shows a floating copy button in the top-right corner
+	 * of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+	 * off). Clicking it copies the raw code of the block to the clipboard.
+	 */
+	RAVEN_API void Rlabel_set_code_copy(Rid label, int enabled);
+	RAVEN_API int Rlabel_get_code_copy(Rid label);
+	/**
 	 * @brief Called when the user clicks a link of a Markdown label.
 	 *
 	 * Without a callback, a link written [Save](action:file.save) fires the

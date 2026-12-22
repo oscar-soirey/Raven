@@ -1254,6 +1254,11 @@ static int rvn_table_event(rvn_widget_t* widget, const REvent* event) {
 	}
 	switch (event->type) {
 		case R_EVENT_MOUSE_MOVE:
+			if (table->resizing >= 0 && !rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere) */
+				table->resizing = -1;
+				rvn_widget_invalidate_paint(widget);
+			}
 			if (table->resizing >= 0) {
 				rvn_table_column_t* column = &table->columns[table->resizing];
 				column->width = rvn_maxf(RVN_TABLE_MIN_COLUMN, roundf(table->resize_from_width + event->local_x - table->resize_from_x));

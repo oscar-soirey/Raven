@@ -1154,6 +1154,13 @@ RSearchFlags :: i32
 R_SEARCH_MATCH_CASE :: 1
 // A match is a whole word: "for" does not find the start of "format".
 R_SEARCH_WHOLE_WORD :: 2
+// The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+// (...) (?:...) a|b * + ? {n,m}, and lazy with a ? after. No back
+// reference inside the expression and no look-around: in exchange, the
+// time of a search only grows with the text, whatever the expression.
+// A match is never empty. In the replacement, $1 to $9 are the groups,
+// $0 the whole match, $$ a dollar, \n a line break, \t a tab.
+R_SEARCH_REGEX :: 4
 
 // What a marker says about the text it underlines.
 RMarkerKind :: i32
@@ -3890,6 +3897,11 @@ foreign lib {
 	// they are shown as code. A diagram wider than the label is scaled down.
 	Rlabel_set_mermaid :: proc(label: Rid, enabled: i32) ---
 	Rlabel_get_mermaid :: proc(label: Rid) -> i32 ---
+	// Markdown: shows a floating copy button in the top-right corner
+	// of fenced code blocks (on by default; CodeCopy="false" in XML turns it
+	// off). Clicking it copies the raw code of the block to the clipboard.
+	Rlabel_set_code_copy :: proc(label: Rid, enabled: i32) ---
+	Rlabel_get_code_copy :: proc(label: Rid) -> i32 ---
 	Rlabel_set_link_callback :: proc(label: Rid, callback: RLabelLinkCallback, user_data: rawptr) ---
 	// The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.
 	Rlabel_get_plain_text :: proc(label: Rid) -> cstring ---
@@ -5313,6 +5325,8 @@ foreign lib {
 	Rtext_editor_get_search :: proc(editor: Rid) -> cstring ---
 	// Returns: The RSearchFlags of the search.
 	Rtext_editor_get_search_flags :: proc(editor: Rid) -> u32 ---
+	// Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing.
+	Rtext_editor_get_search_error :: proc(editor: Rid) -> cstring ---
 	// Selects the next match after the selection (or the cursor),
 	// going on from the start of the text after its end, and scrolls to it.
 	// Returns R_FALSE when the text has no match.
@@ -5328,8 +5342,9 @@ foreign lib {
 	Rtext_editor_get_match :: proc(editor: Rid, index: i32, line: ^i32, from_column: ^i32, to_column: ^i32) -> i32 ---
 	// Selects a match by its index and scrolls to it. Returns R_FALSE when `index` is out of range.
 	Rtext_editor_select_match :: proc(editor: Rid, index: i32) -> i32 ---
-	// Replaces the selected match by `replacement`, as one step of
-	// the history, then selects the next match. When the selection is not a
+	// Replaces the selected match by `replacement` (where $1 is a
+	// group of a regular expression: R_SEARCH_REGEX), as one step of the
+	// history, then selects the next match. When the selection is not a
 	// match, only selects the next one (the user sees what will be replaced).
 	// Returns R_TRUE when something was replaced. As with
 	// Rtext_editor_insert_text, the changed callback is called.
@@ -5864,6 +5879,26 @@ foreign lib {
 	Rnode_graph_get_link_input :: proc(graph: Rid, link: i32) -> i32 ---
 	// Returns: The link that arrives at an input pin, or 0.
 	Rnode_graph_get_input_link :: proc(graph: Rid, input_pin: i32) -> i32 ---
+	// Adds a group: a titled frame behind the nodes, to say what a part
+	// of the graph is for. Dragged by its title, it takes along the nodes and
+	// the groups that are whole inside it; its corner resizes it. x, y: its
+	// top-left corner on the canvas. Returns its number (never that of a
+	// node), or 0.
+	Rnode_graph_add_group :: proc(graph: Rid, title: cstring, x: f32, y: f32, width: f32, height: f32) -> i32 ---
+	// Removes a group; what it holds stays.
+	Rnode_graph_remove_group :: proc(graph: Rid, group: i32) ---
+	Rnode_graph_get_group_count :: proc(graph: Rid) -> i32 ---
+	Rnode_graph_get_group :: proc(graph: Rid, index: i32) -> i32 ---
+	Rnode_graph_set_group_title :: proc(graph: Rid, group: i32, title: cstring) ---
+	Rnode_graph_get_group_title :: proc(graph: Rid, group: i32) -> cstring ---
+	// Moves or resizes a group alone: the nodes stay where they are.
+	Rnode_graph_set_group_rect :: proc(graph: Rid, group: i32, x: f32, y: f32, width: f32, height: f32) ---
+	Rnode_graph_get_group_rect :: proc(graph: Rid, group: i32, x: ^f32, y: ^f32, width: ^f32, height: ^f32) ---
+	// Color of the frame and of its title; a negative component restores the color of the look.
+	Rnode_graph_set_group_color :: proc(graph: Rid, group: i32, r: f32, g: f32, b: f32) ---
+	Rnode_graph_is_group_selected :: proc(graph: Rid, group: i32) -> i32 ---
+	// The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group).
+	Rnode_graph_get_group_at :: proc(graph: Rid, x: f32, y: f32) -> i32 ---
 	// What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit).
 	Rnode_graph_set_view :: proc(graph: Rid, center_x: f32, center_y: f32, zoom: f32) ---
 	Rnode_graph_get_view :: proc(graph: Rid, center_x: ^f32, center_y: ^f32, zoom: ^f32) ---
@@ -5874,6 +5909,12 @@ foreign lib {
 	Rnode_graph_frame_all :: proc(graph: Rid) ---
 	// R_FALSE hides the grid of dots (shown by default).
 	Rnode_graph_set_grid_visible :: proc(graph: Rid, visible: i32) ---
+	// R_TRUE shows the whole graph, small, in the bottom right corner
+	// (Minimap="true" in XML; hidden by default): its nodes in their colors,
+	// and a frame around what the widget shows. A press there brings the
+	// view, a drag moves it. A graph too small for it does not show it.
+	Rnode_graph_set_minimap :: proc(graph: Rid, visible: i32) ---
+	Rnode_graph_get_minimap :: proc(graph: Rid) -> i32 ---
 	// The pulses of light that run along the links, from output to
 	// input. By default they run while the pointer is over the graph, and
 	// the window rests the rest of the time. R_TRUE makes them run all the
@@ -5901,6 +5942,12 @@ foreign lib {
 	// it is removed. Without this callback the Delete key only removes
 	// links: the application decides whether nodes can be deleted.
 	Rnode_graph_set_removed_callback :: proc(graph: Rid, callback: RNodeGraphItemCallback, user_data: rawptr) ---
+	// Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual.
+	Rnode_graph_set_group_changed_callback :: proc(graph: Rid, callback: RNodeGraphItemCallback, user_data: rawptr) ---
+	// Called when the user deletes a selected group (the Delete key),
+	// before it is removed. Without this callback the Delete key leaves the
+	// groups.
+	Rnode_graph_set_group_removed_callback :: proc(graph: Rid, callback: RNodeGraphItemCallback, user_data: rawptr) ---
 	// Called when the user double-clicks a node (to open what it stands for).
 	Rnode_graph_set_activated_callback :: proc(graph: Rid, callback: RNodeGraphItemCallback, user_data: rawptr) ---
 	Rnode_graph_set_context_callback :: proc(graph: Rid, callback: RNodeGraphContextCallback, user_data: rawptr) ---

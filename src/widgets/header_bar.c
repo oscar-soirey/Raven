@@ -492,6 +492,8 @@ static int rvn_header_bar_event(rvn_widget_t* widget, const REvent* event) {
 
 	switch (event->type) {
 		case R_EVENT_MOUSE_MOVE:
+			/* (the release went elsewhere) */
+			if (bar->down >= 0 && !rvn_widget_has_mouse(widget)) bar->down = -1;
 			/* (the event bubbles up from the children: the pointer is then on one of them, not on a button) */
 			if (event->target != widget->id && bar->down < 0) at = -1;
 			if (bar->hot != at) {

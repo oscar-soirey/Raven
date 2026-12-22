@@ -180,6 +180,8 @@ set(RAVEN_CORE_SOURCES
 	src/core/lfmap.c
 	src/core/lfmap.h
 	src/core/memory.c
+	src/core/regex.c
+	src/core/regex.h
 	src/core/thread.h
 	src/core/transfer.c
 	src/core/transfer.h
