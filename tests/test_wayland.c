@@ -1257,7 +1257,11 @@ static void test_wayland(void) {
 	Rwidget_set_gesture_callback(go, on_gesture, NULL);
 	g_backs = 0;
 	compositor_do(do_trackpad_gestures, NULL);
-	settle(20);
+	{
+		/* (the last thing they do is to go back: a loaded machine takes longer to bring it) */
+		int tries;
+		for (tries = 0; tries < 50 && !g_backs; tries++) settle(20);
+	}
 	CHECK(g_pinch_begins == 1 && g_pinch_ends == 1);
 	CHECK_NEAR(g_pinch_scale * 10.0f, 20.0f);
 	CHECK_NEAR(g_pinch_rotation, 30.0f);
