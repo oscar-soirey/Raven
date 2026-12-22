@@ -38,6 +38,8 @@ composition), with a password input for passwords and the keyboard of each kind 
 
 ## Disclaimer : This project is still in active development and public API is subject to change.
 
+What can change, and when: [the stability of the API](docs/API_STABILITY.md). What did: the [changelog](CHANGELOG.md).
+
 ## Build from source
 
 > **For the latest features, clone and build Raven yourself** rather than
