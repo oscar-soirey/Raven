@@ -1208,6 +1208,7 @@ typedef struct rl_table {
 	void (*Rtext_editor_set_search)(Rid, const char*, Ruint);
 	const char* (*Rtext_editor_get_search)(Rid);
 	Ruint (*Rtext_editor_get_search_flags)(Rid);
+	const char* (*Rtext_editor_get_search_error)(Rid);
 	int (*Rtext_editor_find_next)(Rid);
 	int (*Rtext_editor_find_previous)(Rid);
 	int (*Rtext_editor_get_match_count)(Rid);
@@ -3021,6 +3022,7 @@ static const struct {
 	{"Rtext_editor_set_search", offsetof(rl_table, Rtext_editor_set_search)},
 	{"Rtext_editor_get_search", offsetof(rl_table, Rtext_editor_get_search)},
 	{"Rtext_editor_get_search_flags", offsetof(rl_table, Rtext_editor_get_search_flags)},
+	{"Rtext_editor_get_search_error", offsetof(rl_table, Rtext_editor_get_search_error)},
 	{"Rtext_editor_find_next", offsetof(rl_table, Rtext_editor_find_next)},
 	{"Rtext_editor_find_previous", offsetof(rl_table, Rtext_editor_find_previous)},
 	{"Rtext_editor_get_match_count", offsetof(rl_table, Rtext_editor_get_match_count)},
@@ -26377,6 +26379,20 @@ static int rl_w_Rtext_editor_get_search_flags(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rtext_editor_get_search_error(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		const char* value_ = RL(Rtext_editor_get_search_error)((Rid)a0);
+		rl_push_text(L, value_);
+		results_++;
+	}
+	return results_;
+}
+
 static int rl_w_Rtext_editor_find_next(lua_State* L) {
 	uint32_t a0;
 	int results_ = 0;
@@ -38156,6 +38172,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rtext_editor_set_search", rl_w_Rtext_editor_set_search},
 	{"Rtext_editor_get_search", rl_w_Rtext_editor_get_search},
 	{"Rtext_editor_get_search_flags", rl_w_Rtext_editor_get_search_flags},
+	{"Rtext_editor_get_search_error", rl_w_Rtext_editor_get_search_error},
 	{"Rtext_editor_find_next", rl_w_Rtext_editor_find_next},
 	{"Rtext_editor_find_previous", rl_w_Rtext_editor_find_previous},
 	{"Rtext_editor_get_match_count", rl_w_Rtext_editor_get_match_count},
@@ -39525,6 +39542,7 @@ static const rl_constant rl_constants[] = {
 	{"R_TOKEN_LINK", 942.0},
 	{"R_SEARCH_MATCH_CASE", 1.0},
 	{"R_SEARCH_WHOLE_WORD", 2.0},
+	{"R_SEARCH_REGEX", 4.0},
 	{"R_MARKER_ERROR", 848.0},
 	{"R_MARKER_WARNING", 849.0},
 	{"R_MARKER_INFO", 850.0},

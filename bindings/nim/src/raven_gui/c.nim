@@ -2240,6 +2240,13 @@ const
     ## Cyrillic and Armenian.
   R_SEARCH_WHOLE_WORD*: RSearchFlags = 2
     ## A match is a whole word: "for" does not find the start of "format".
+  R_SEARCH_REGEX*: RSearchFlags = 4
+    ## The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+    ## (...) (?:...) a\|b * + ? {n,m}, and lazy with a ? after. No back
+    ## reference inside the expression and no look-around: in exchange, the
+    ## time of a search only grows with the text, whatever the expression.
+    ## A match is never empty. In the replacement, $1 to $9 are the groups,
+    ## $0 the whole match, $$ a dollar, \n a line break, \t a tab.
 
   # RMarkerKind
   R_MARKER_ERROR*: RMarkerKind = 0x0350
@@ -5269,6 +5276,8 @@ proc Rtext_editor_get_search*(editor: Rid): cstring {.rapi.}
   ## Returns: The text searched for, "" when there is none.
 proc Rtext_editor_get_search_flags*(editor: Rid): uint32 {.rapi.}
   ## Returns: The RSearchFlags of the search.
+proc Rtext_editor_get_search_error*(editor: Rid): cstring {.rapi.}
+  ## Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing.
 proc Rtext_editor_find_next*(editor: Rid): cint {.rapi.}
   ## Selects the next match after the selection (or the cursor),
   ## going on from the start of the text after its end, and scrolls to it.
@@ -5285,8 +5294,9 @@ proc Rtext_editor_get_match*(editor: Rid, index: cint, line: ptr cint, from_colu
 proc Rtext_editor_select_match*(editor: Rid, index: cint): cint {.rapi.}
   ## Selects a match by its index and scrolls to it. Returns R_FALSE when `index` is out of range.
 proc Rtext_editor_replace*(editor: Rid, replacement: cstring): cint {.rapi.}
-  ## Replaces the selected match by `replacement`, as one step of
-  ## the history, then selects the next match. When the selection is not a
+  ## Replaces the selected match by `replacement` (where $1 is a
+  ## group of a regular expression: R_SEARCH_REGEX), as one step of the
+  ## history, then selects the next match. When the selection is not a
   ## match, only selects the next one (the user sees what will be replaced).
   ## Returns R_TRUE when something was replaced. As with
   ## Rtext_editor_insert_text, the changed callback is called.

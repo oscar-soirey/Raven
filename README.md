@@ -970,7 +970,17 @@ Rtext_editor_replace_all(editor, "pin");             /* one undo puts them all b
 Matches are counted per line and counted again only where the text changed,
 so a text of hundreds of thousands of lines stays fast. Case is ignored for
 ASCII, Latin-1, the Latin letters of Unicode, Greek, Cyrillic and Armenian.
-There are no regular expressions.
+
+With `R_SEARCH_REGEX` (the `.*` button of the bar) the query is a regular
+expression: `\d+`, `[a-z]*`, `^...$`, `\bword\b`, `(a|b)`, `{2,4}`, lazy with a
+`?` after; `$1` in the replacement is what the first group found. Raven has an
+engine of its own, whose time only grows with the text: no expression can hang
+the interface. In exchange it has no back references and no look-around.
+
+```c
+Rtext_editor_set_search(editor, "(\\w+)\\((\\d+)\\)", R_SEARCH_REGEX);
+Rtext_editor_replace_all(editor, "$1[$2]");          /* at(12) -> at[12] */
+```
 
 **Several cursors.** `Alt+click` (`Option+click`) adds a cursor, `Ctrl+D`
 (`Cmd+D`) selects the word at the caret and then adds the next occurrence of
@@ -2845,8 +2855,7 @@ What Raven does not do yet, by area. Contributions are welcome.
   joining is done.
 - Spell checking on iOS, Android and the web, and misspelled words reported
   to screen readers.
-- In the text editor: a language server client; regular expressions in the
-  search; folding by the tags of markup (XML and HTML fold by indentation).
+- In the text editor: a language server client.
 
 **Windows and docking**
 - Dragging from a Raven window to another application on X11 and Wayland

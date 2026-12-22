@@ -4,7 +4,7 @@
 #   test_text_editor, test_shell, test_dialogs, test_themes, test_markdown, test_tools,
 #   test_locale, test_datetime, test_fonts, test_touch, test_more_widgets, test_date_range, test_notifications,
 #   test_pdf, test_pdf_document, test_chart, test_carousel, test_animated_images, test_diff_view,
-#   test_diff_engine, test_mermaid, test_system_web_view, test_deep_trees, test_lifecycle, test_package,
+#   test_diff_engine, test_regex, test_mermaid, test_system_web_view, test_deep_trees, test_lifecycle, test_package,
 #   test_testing, test_table_edit, test_combo_search, test_transfer, test_device, test_preedit,
 #   test_icons, test_spell, test_headless, test_web_input, test_script, test_window_state,
 #   test_video_view
@@ -195,6 +195,7 @@ raven_add_test(test_rich_text)
 if(NOT RAVEN_BUILD_SHARED)
 	# the comparison itself (core/diff.c), through its internal header
 	raven_add_test(test_diff_engine)
+	raven_add_test(test_regex)
 	# Mermaid diagrams: the reader and the layouts through their internal header, the widget, the Markdown
 	raven_add_test(test_mermaid)
 endif()

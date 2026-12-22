@@ -1528,9 +1528,11 @@ class RSearchFlags(enum.IntFlag):
     """Options of a search (Rtext_editor_set_search), a bitmask."""
     R_SEARCH_MATCH_CASE = 1
     R_SEARCH_WHOLE_WORD = 2
+    R_SEARCH_REGEX = 4
 
 R_SEARCH_MATCH_CASE = RSearchFlags.R_SEARCH_MATCH_CASE
 R_SEARCH_WHOLE_WORD = RSearchFlags.R_SEARCH_WHOLE_WORD
+R_SEARCH_REGEX = RSearchFlags.R_SEARCH_REGEX
 
 class RMarkerKind(enum.IntEnum):
     """What a marker says about the text it underlines."""
@@ -14298,6 +14300,15 @@ def Rtext_editor_get_search_flags(editor):
     return _lib.Rtext_editor_get_search_flags(editor)
 
 
+_lib.Rtext_editor_get_search_error.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_get_search_error.restype = ctypes.c_char_p
+
+
+def Rtext_editor_get_search_error(editor):
+    """Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing."""
+    return _r(_lib.Rtext_editor_get_search_error(editor))
+
+
 _lib.Rtext_editor_find_next.argtypes = [ctypes.c_uint32]
 _lib.Rtext_editor_find_next.restype = ctypes.c_int
 
@@ -14364,8 +14375,9 @@ _lib.Rtext_editor_replace.restype = ctypes.c_int
 
 
 def Rtext_editor_replace(editor, replacement):
-    """Replaces the selected match by `replacement`, as one step of
-    the history, then selects the next match. When the selection is not a
+    """Replaces the selected match by `replacement` (where $1 is a
+    group of a regular expression: R_SEARCH_REGEX), as one step of the
+    history, then selects the next match. When the selection is not a
     match, only selects the next one (the user sees what will be replaced).
     Returns R_TRUE when something was replaced. As with
     Rtext_editor_insert_text, the changed callback is called."""

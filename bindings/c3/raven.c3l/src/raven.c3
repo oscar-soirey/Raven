@@ -1435,6 +1435,15 @@ constset SearchFlags : CInt
 	MATCH_CASE = 1,
 	<* A match is a whole word: "for" does not find the start of "format". *>
 	WHOLE_WORD = 2,
+	<*
+	 The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+	 (...) (?:...) a|b * + ? {n,m}, and lazy with a ? after. No back
+	 reference inside the expression and no look-around: in exchange, the
+	 time of a search only grows with the text, whatever the expression.
+	 A match is never empty. In the replacement, $1 to $9 are the groups,
+	 $0 the whole match, $$ a dollar, \n a line break, \t a tab.
+	*>
+	REGEX = 4,
 }
 
 <* Whether every flag of `flags` is set. *>
@@ -4963,6 +4972,9 @@ fn ZString TextEditor.get_search(self) @inline => (ZString)c::r_text_editor_get_
 <* Returns The RSearchFlags of the search. *>
 fn SearchFlags TextEditor.get_search_flags(self) @inline => (SearchFlags)c::r_text_editor_get_search_flags((c::Rid)self);
 
+<* Returns What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing. *>
+fn ZString TextEditor.get_search_error(self) @inline => (ZString)c::r_text_editor_get_search_error((c::Rid)self);
+
 <*
  Selects the next match after the selection (or the cursor),
  going on from the start of the text after its end, and scrolls to it.
@@ -4989,8 +5001,9 @@ fn CInt TextEditor.get_match(self, CInt index, CInt* line, CInt* from_column, CI
 fn CInt TextEditor.select_match(self, CInt index) @inline => c::r_text_editor_select_match((c::Rid)self, index);
 
 <*
- Replaces the selected match by `replacement`, as one step of
- the history, then selects the next match. When the selection is not a
+ Replaces the selected match by `replacement` (where $1 is a
+ group of a regular expression: R_SEARCH_REGEX), as one step of the
+ history, then selects the next match. When the selection is not a
  match, only selects the next one (the user sees what will be replaced).
  Returns R_TRUE when something was replaced. As with
  Rtext_editor_insert_text, the changed callback is called.

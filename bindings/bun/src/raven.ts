@@ -1286,6 +1286,7 @@ const _symbols = {
 	Rtext_editor_set_search: { args: ["u32", "ptr", "u32"], returns: "void" },
 	Rtext_editor_get_search: { args: ["u32"], returns: "cstring" },
 	Rtext_editor_get_search_flags: { args: ["u32"], returns: "u32" },
+	Rtext_editor_get_search_error: { args: ["u32"], returns: "cstring" },
 	Rtext_editor_find_next: { args: ["u32"], returns: "i32" },
 	Rtext_editor_find_previous: { args: ["u32"], returns: "i32" },
 	Rtext_editor_get_match_count: { args: ["u32"], returns: "i32" },
@@ -3841,10 +3842,20 @@ export enum RSearchFlags {
 	R_SEARCH_MATCH_CASE = 1,
 	/** A match is a whole word: "for" does not find the start of "format". */
 	R_SEARCH_WHOLE_WORD = 2,
+	/**
+	 * The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+	 * (...) (?:...) a|b * + ? {n,m}, and lazy with a ? after. No back
+	 * reference inside the expression and no look-around: in exchange, the
+	 * time of a search only grows with the text, whatever the expression.
+	 * A match is never empty. In the replacement, $1 to $9 are the groups,
+	 * $0 the whole match, $$ a dollar, \n a line break, \t a tab.
+	 */
+	R_SEARCH_REGEX = 4,
 }
 
 export const R_SEARCH_MATCH_CASE = RSearchFlags.R_SEARCH_MATCH_CASE;
 export const R_SEARCH_WHOLE_WORD = RSearchFlags.R_SEARCH_WHOLE_WORD;
+export const R_SEARCH_REGEX = RSearchFlags.R_SEARCH_REGEX;
 
 /** What a marker says about the text it underlines. */
 export enum RMarkerKind {
@@ -16164,6 +16175,11 @@ export function Rtext_editor_get_search_flags(editor: Rid): number {
 	return _lib.Rtext_editor_get_search_flags(editor);
 }
 
+/** Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing. */
+export function Rtext_editor_get_search_error(editor: Rid): string | null {
+	return _lib.Rtext_editor_get_search_error(editor);
+}
+
 /**
  * Selects the next match after the selection (or the cursor),
  * going on from the start of the text after its end, and scrolls to it.
@@ -16206,8 +16222,9 @@ export function Rtext_editor_select_match(editor: Rid, index: number): number {
 }
 
 /**
- * Replaces the selected match by `replacement`, as one step of
- * the history, then selects the next match. When the selection is not a
+ * Replaces the selected match by `replacement` (where $1 is a
+ * group of a regular expression: R_SEARCH_REGEX), as one step of the
+ * history, then selects the next match. When the selection is not a
  * match, only selects the next one (the user sees what will be replaced).
  * Returns R_TRUE when something was replaced. As with
  * Rtext_editor_insert_text, the changed callback is called.
