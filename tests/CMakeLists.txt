@@ -5,8 +5,8 @@
 #   test_locale, test_datetime, test_fonts, test_touch, test_more_widgets, test_date_range, test_notifications,
 #   test_pdf, test_pdf_document, test_chart, test_carousel, test_animated_images, test_diff_view,
 #   test_diff_engine, test_regex, test_mermaid, test_system_web_view, test_deep_trees, test_lifecycle, test_package,
-#   test_testing, test_table_edit, test_combo_search, test_transfer, test_device, test_preedit,
-#   test_icons, test_spell, test_headless, test_web_input, test_script, test_window_state,
+#   test_testing, test_table_edit, test_combo_search, test_list_search, test_transfer, test_device,
+#   test_preedit, test_icons, test_spell, test_headless, test_web_input, test_script, test_window_state,
 #   test_video_view
 #       run headless (null platform + null backend): no display and no GPU are
 #       needed, so they run on any build machine.
@@ -213,6 +213,8 @@ if(NOT RAVEN_BUILD_SHARED)
 	# TreeTable: the nodes, the rows shown, sorting within parents, keys, a virtual tree of 100 000 nodes (the screen reader tree is internal)
 	raven_add_test(test_tree_table)
 	raven_add_test(test_combo_search)
+	# the search of the lists, the trees and the containers (Searchable, SearchBar)
+	raven_add_test(test_list_search)
 endif()
 # the icons shipped with Raven and SVGs in currentColor, tinted by the widgets (a backend of the test records what is drawn)
 raven_add_test(test_icons)

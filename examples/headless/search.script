@@ -1,0 +1,24 @@
+# A script for examples/search: something typed in every search field. From
+# the build folder:
+#
+#   RAVEN_HEADLESS=1 RAVEN_SCRIPT=../examples/headless/search.script bin/raven_search
+
+# the SearchBar of the toolbar filters the table: two words, two columns, no accents
+click find
+type "guin the"
+expect status contains "2 of 18"
+
+# the other lists have their own field: Ctrl+F goes to it
+key places Ctrl+F
+type "sant"
+key icons Ctrl+F
+type "arrow"
+key log Ctrl+F
+type "error printed"
+# (from a widget of the box, which does not take the keyboard itself)
+key "text:Dark theme" Ctrl+F
+type "sound"
+expect "text:Sound of the keys" shown
+expect "text:Clear the cache" hidden
+settle 30
+snap search

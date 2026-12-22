@@ -4,6 +4,7 @@
  */
 
 #include "widget.h"
+#include "../widgets/search.h"
 
 static int rvn_event_bubbles(REventType type) {
 	switch (type) {
@@ -64,6 +65,8 @@ static int rvn_widget_deliver_scoped(rvn_widget_t* target, REvent* event, int bu
 		}
 		/* events do not leave a popup, and a deleted widget has no parent any more */
 		if (!bubbles || is_popup_root || (widget->flags & RVN_WF_DEAD)) break;
+		/* what the search field of a widget leaves is not for that widget, which is under it; the wheel goes on */
+		if (widget->parent && widget->parent->search && rvn_search_field(widget->parent) == widget && event->type != R_EVENT_MOUSE_WHEEL) break;
 		widget = widget->parent;
 	}
 	rvn_dispatch_end();

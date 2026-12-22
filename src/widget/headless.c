@@ -26,6 +26,7 @@
 #include "../core/handle.h"
 #include "../core/accessibility.h"
 #include "../core/fs.h"
+#include "../widgets/search.h"
 
 #include <stdio.h>
 
@@ -416,6 +417,10 @@ static void rvn_json_widget(rvn_text_t* out, rvn_widget_t* widget, const char* p
 	rvn_free(description);
 
 	rvn_json_items(out, widget, depth + 1, &first);
+	if (widget->search && rvn_search_field(widget)) {
+		rvn_json_key(out, depth + 1, &first, "search_field");
+		rvn_json_widget(out, rvn_search_field(widget), path.data, depth + 1);
+	}
 	if (widget->child_count > 0) {
 		uint32_t written = 0;
 		rvn_json_key(out, depth + 1, &first, "children");
@@ -780,6 +785,10 @@ static Rid rvn_run_find_text(rvn_widget_t* widget, const char* text) {
 	uint32_t i;
 	if (!widget || (widget->flags & RVN_WF_DEAD) || !rvn_widget_is_shown(widget)) return R_INVALID_ID;
 	if (strcmp(Rtest_get_text(widget->id), text) == 0) return widget->id;
+	if (widget->search && rvn_search_field(widget)) {
+		Rid found = rvn_run_find_text(rvn_search_field(widget), text);
+		if (found != R_INVALID_ID) return found;
+	}
 	for (i = 0; i < widget->child_count; i++) {
 		Rid found = rvn_run_find_text(widget->children[i], text);
 		if (found != R_INVALID_ID) return found;

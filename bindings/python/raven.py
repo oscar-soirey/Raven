@@ -1013,6 +1013,7 @@ class RWidgetType(enum.IntEnum):
     R_WIDGET_TREE_TABLE = 0x023A
     R_WIDGET_RICH_TEXT_EDITOR = 0x023B
     R_WIDGET_VIDEO_VIEW = 0x023C
+    R_WIDGET_SEARCH_BAR = 0x023D
 
 R_WIDGET_VBOX = RWidgetType.R_WIDGET_VBOX
 R_WIDGET_HBOX = RWidgetType.R_WIDGET_HBOX
@@ -1075,6 +1076,7 @@ R_WIDGET_MERMAID_VIEW = RWidgetType.R_WIDGET_MERMAID_VIEW
 R_WIDGET_TREE_TABLE = RWidgetType.R_WIDGET_TREE_TABLE
 R_WIDGET_RICH_TEXT_EDITOR = RWidgetType.R_WIDGET_RICH_TEXT_EDITOR
 R_WIDGET_VIDEO_VIEW = RWidgetType.R_WIDGET_VIDEO_VIEW
+R_WIDGET_SEARCH_BAR = RWidgetType.R_WIDGET_SEARCH_BAR
 
 class RHAlign(enum.IntEnum):
     R_HALIGN_FILL = 0x0240
@@ -2799,6 +2801,14 @@ RWidgetEventCallback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_uint32, ctypes.PO
 def _adapt_RWidgetEventCallback(function):
     def call(widget, event, user_data):
         return function(widget, event.contents if event else None, user_data) or 0
+    return call
+
+RSearchCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RSearchCallback(function):
+    def call(widget, text, count, user_data):
+        function(widget, _r(text), count, user_data)
     return call
 
 RTabChangedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
@@ -7315,6 +7325,122 @@ _lib.Rwidget_get_font.restype = ctypes.c_uint32
 def Rwidget_get_font(widget):
     """Returns: The font given to the widget itself, or R_INVALID_ID."""
     return _lib.Rwidget_get_font(widget)
+
+
+_lib.Rwidget_set_searchable.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rwidget_set_searchable.restype = None
+
+
+def Rwidget_set_searchable(widget, searchable):
+    """Shows a search field above the content of the widget, or removes
+    it (what was searched is forgotten). Default R_FALSE.
+    The rectangle of the widget (Rwidget_get_rect, the points of its events)
+    is then the part under the field."""
+    _lib.Rwidget_set_searchable(widget, searchable)
+
+
+_lib.Rwidget_is_searchable.argtypes = [ctypes.c_uint32]
+_lib.Rwidget_is_searchable.restype = ctypes.c_int
+
+
+def Rwidget_is_searchable(widget):
+    """Returns: R_TRUE when the widget has a search field above its content."""
+    return _lib.Rwidget_is_searchable(widget)
+
+
+_lib.Rwidget_set_search_text.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rwidget_set_search_text.restype = None
+
+
+def Rwidget_set_search_text(widget, text):
+    """Searches as if the text was typed, with or without a field;
+    NULL or "" shows everything again."""
+    _lib.Rwidget_set_search_text(widget, _s(text))
+
+
+_lib.Rwidget_get_search_text.argtypes = [ctypes.c_uint32]
+_lib.Rwidget_get_search_text.restype = ctypes.c_char_p
+
+
+def Rwidget_get_search_text(widget):
+    """Returns: What is searched, "" for nothing. Valid until it changes."""
+    return _r(_lib.Rwidget_get_search_text(widget))
+
+
+_lib.Rwidget_set_search_placeholder.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rwidget_set_search_placeholder.restype = None
+
+
+def Rwidget_set_search_placeholder(widget, text):
+    """Text of the empty field, also its name for a screen reader. NULL: "Search", translated (Raven.Search)."""
+    _lib.Rwidget_set_search_placeholder(widget, _s(text))
+
+
+_lib.Rwidget_get_search_field.argtypes = [ctypes.c_uint32]
+_lib.Rwidget_get_search_field.restype = ctypes.c_uint32
+
+
+def Rwidget_get_search_field(widget):
+    """Returns: The TextInput of the search field (to give it the focus, a class), or R_INVALID_ID."""
+    return _lib.Rwidget_get_search_field(widget)
+
+
+_lib.Rwidget_get_search_count.argtypes = [ctypes.c_uint32]
+_lib.Rwidget_get_search_count.restype = ctypes.c_int
+
+
+def Rwidget_get_search_count(widget):
+    """Returns: How many items (rows, nodes, tiles, children) match, -1 when
+    nothing is searched. It grows while Rwidget_is_searching."""
+    return _lib.Rwidget_get_search_count(widget)
+
+
+_lib.Rwidget_is_searching.argtypes = [ctypes.c_uint32]
+_lib.Rwidget_is_searching.restype = ctypes.c_int
+
+
+def Rwidget_is_searching(widget):
+    """Returns: R_TRUE while rows of the application are still to be looked at."""
+    return _lib.Rwidget_is_searching(widget)
+
+
+_lib.Rwidget_refresh_search.argtypes = [ctypes.c_uint32]
+_lib.Rwidget_refresh_search.restype = None
+
+
+def Rwidget_refresh_search(widget):
+    """Searches again: the texts a callback gives are not the same any more."""
+    _lib.Rwidget_refresh_search(widget)
+
+
+_lib.Rwidget_set_search_callback.argtypes = [ctypes.c_uint32, RSearchCallback, ctypes.c_void_p]
+_lib.Rwidget_set_search_callback.restype = None
+
+
+def Rwidget_set_search_callback(widget, callback, user_data=None):
+    """Called when the text searched or the number of matches changes."""
+    _lib.Rwidget_set_search_callback(widget, _callback(RSearchCallback, _adapt_RSearchCallback, callback), user_data)
+
+
+_lib.Rsearch_bar_set_target.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+_lib.Rsearch_bar_set_target.restype = None
+
+
+def Rsearch_bar_set_target(bar, target):
+    """SearchBar (XML <SearchBar For="name"/>): the field alone, for a
+    toolbar, that filters `target`. The search functions above, called with
+    the SearchBar, act on its target.
+    target R_INVALID_ID: none."""
+    _lib.Rsearch_bar_set_target(bar, target)
+
+
+_lib.Rsearch_bar_get_target.argtypes = [ctypes.c_uint32]
+_lib.Rsearch_bar_get_target.restype = ctypes.c_uint32
+
+
+def Rsearch_bar_get_target(bar):
+    """Returns: What it filters, looked for by its name when XML gave one; R_INVALID_ID for none."""
+    return _lib.Rsearch_bar_get_target(bar)
 
 
 _lib.Rpanel_set_spacing.argtypes = [ctypes.c_uint32, ctypes.c_float]

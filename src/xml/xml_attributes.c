@@ -9,6 +9,7 @@
 
 #include "../widgets/common.h"
 #include "xml.h"
+#include "../widgets/search.h"
 #include <float.h>
 
 /* ---------------------------------------------------------------------------
@@ -551,6 +552,7 @@ int rvn_widget_set_attribute(rvn_widget_t* widget, const char* name, const char*
 	if (widget->xml_tag && rvn_xml_tag_attribute(widget, name, value)) return R_TRUE;
 	/* the class goes first: "Text", "Spacing"... may mean something specific for it */
 	if (widget->cls->set_attribute && widget->cls->set_attribute(widget, name, value)) return R_TRUE;
+	if (rvn_search_set_attribute(widget, name, value)) return R_TRUE;
 	return rvn_widget_set_base_attribute(widget, name, value);
 }
 

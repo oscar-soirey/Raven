@@ -5,6 +5,7 @@
  */
 
 #include "widget.h"
+#include "../widgets/search.h"
 
 /* ---------------------------------------------------------------------------
  *  Lookup
@@ -123,6 +124,7 @@ static void rvn_widget_walk_end(rvn_widget_walk_t* walk) {
 
 /* First phase of a destruction: the subtree loses its handles and is marked dead. */
 static void rvn_widget_kill_one(rvn_widget_t* widget) {
+	if (widget->search && rvn_search_field(widget)) rvn_widget_kill_one(rvn_search_field(widget));
 	widget->flags |= RVN_WF_DEAD;
 	rvn_pool_remove(&g_rvn.widgets, widget->id);
 	widget->window = NULL;
@@ -154,6 +156,14 @@ static void rvn_widget_free_enter(rvn_widget_t* widget) {
 }
 
 static void rvn_widget_free_leave(rvn_widget_t* widget) {
+	if (widget->search) {
+		rvn_widget_t* field = rvn_search_field(widget);
+		rvn_search_free(widget);
+		if (field) {
+			rvn_widget_free_enter(field);
+			rvn_widget_free_leave(field);
+		}
+	}
 	rvn_free(widget->children);
 	rvn_free(widget->style);
 	rvn_free(widget->fx);
@@ -233,6 +243,7 @@ void rvn_widget_set_window(rvn_widget_t* widget, rvn_window_t* window) {
 		widget->flags |= RVN_WF_LAYOUT_DIRTY;
 	}
 	widget->window = window;
+	if (widget->search && rvn_search_field(widget)) rvn_widget_set_window(rvn_search_field(widget), window);
 	for (i = 0; i < widget->child_count; i++) rvn_widget_set_window(widget->children[i], window);
 }
 
@@ -257,6 +268,17 @@ static void rvn_widget_add_counts(rvn_widget_t* from, int subtree, int ui_paint)
 		walk->subtree_count = (uint32_t)((int)walk->subtree_count + subtree);
 		walk->ui_paint_count = (uint32_t)((int)walk->ui_paint_count + ui_paint);
 	}
+}
+
+void rvn_widget_adopt(rvn_widget_t* owner, rvn_widget_t* part) {
+	rvn_a11y_structure_changed();
+	part->parent = owner;
+	part->flags |= RVN_WF_INTERNAL;
+	rvn_widget_inherit_theme(part, owner->theme);
+	rvn_widget_spread_font(part, owner->font_scope);
+	rvn_widget_add_counts(owner, (int)part->subtree_count, (int)part->ui_paint_count);
+	rvn_widget_set_window(part, owner->window);
+	rvn_widget_invalidate_layout(owner);
 }
 
 void rvn_widget_add_ui_paint(rvn_widget_t* widget, int delta) {
@@ -288,7 +310,9 @@ void rvn_widget_detach(rvn_widget_t* widget) {
 		widget->parent = NULL;
 	}
 	if (window) rvn_widget_set_window(widget, NULL);
+	widget->flags &= ~RVN_WF_FILTERED;
 	if (parent) {
+		if (parent->search) rvn_search_child_removed(parent, widget);
 		if (parent->cls->children_changed) parent->cls->children_changed(parent);
 		rvn_widget_invalidate_layout(parent);
 	}
@@ -321,6 +345,7 @@ int rvn_widget_add_child(rvn_widget_t* parent, rvn_widget_t* child, int index) {
 	rvn_widget_add_counts(parent, (int)child->subtree_count, (int)child->ui_paint_count);
 	rvn_widget_set_window(child, parent->window);
 	rvn_widget_appear(child);
+	if (parent->cls->search == &rvn_search_children) rvn_search_refresh(parent);
 	if (parent->cls->children_changed) parent->cls->children_changed(parent);
 	rvn_widget_invalidate_layout(parent);
 	return R_TRUE;
@@ -332,6 +357,7 @@ void rvn_widget_spread_font(rvn_widget_t* widget, Rid scope) {
 	if (widget->font_scope == font) return;
 	widget->font_scope = font;
 	widget->flags |= RVN_WF_LAYOUT_DIRTY;
+	if (widget->search && rvn_search_field(widget)) rvn_widget_spread_font(rvn_search_field(widget), font);
 	for (i = 0; i < widget->child_count; i++) rvn_widget_spread_font(widget->children[i], font);
 }
 
@@ -358,7 +384,7 @@ int rvn_widget_is_shown(const rvn_widget_t* widget) {
 	const rvn_widget_t* walk;
 	if (!widget->window) return R_FALSE;
 	for (walk = widget; walk; walk = walk->parent) {
-		if (walk->visibility != R_VISIBLE) return R_FALSE;
+		if (walk->visibility != R_VISIBLE || (walk->flags & RVN_WF_FILTERED)) return R_FALSE;
 		/* an open popup is shown whatever its place in the tree */
 		if (walk->flags & RVN_WF_POPUP) return R_TRUE;
 		if (walk->parent && walk->parent->cls->child_active &&
@@ -875,7 +901,8 @@ static rvn_widget_t* rvn_widget_pick(rvn_widget_t* widget, float x, float y) {
 	float local_x = x - widget->rect.x, local_y = y - widget->rect.y;
 	int inside = local_x >= 0.0f && local_y >= 0.0f && local_x < widget->rect.w && local_y < widget->rect.h;
 	uint32_t i;
-	if (widget->visibility != R_VISIBLE) return NULL;
+	if (widget->visibility != R_VISIBLE || (widget->flags & RVN_WF_FILTERED)) return NULL;
+	if (widget->search && local_y < 0.0f && rvn_search_field(widget)) return rvn_widget_pick(rvn_search_field(widget), local_x, local_y);
 	if (!inside && ((widget->flags & RVN_WF_CLIP) || !(widget->cls->flags & RVN_CF_OVERFLOW))) return NULL;
 	for (i = widget->child_count; i > 0; i--) {
 		rvn_widget_t* child = widget->children[i - 1];

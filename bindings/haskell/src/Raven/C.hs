@@ -1244,6 +1244,9 @@ pattern R_WIDGET_RICH_TEXT_EDITOR = RWidgetType 571
 -- | The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
 pattern R_WIDGET_VIDEO_VIEW :: RWidgetType
 pattern R_WIDGET_VIDEO_VIEW = RWidgetType 572
+-- | A search field that filters a list or a container elsewhere in the window (Rsearch_bar_set_target).
+pattern R_WIDGET_SEARCH_BAR :: RWidgetType
+pattern R_WIDGET_SEARCH_BAR = RWidgetType 573
 
 newtype RHAlign = RHAlign CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -2776,6 +2779,13 @@ type RWidgetEventCallback = FunPtr (Rid -> Ptr REvent -> Ptr () -> IO CInt)
 -- | Makes a 'RWidgetEventCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
 -- no longer calls it.
 foreign import ccall "wrapper" mkRWidgetEventCallback :: (Rid -> Ptr REvent -> Ptr () -> IO CInt) -> IO RWidgetEventCallback
+
+-- | `count` as Rwidget_get_search_count: -1 when the field was emptied.
+type RSearchCallback = FunPtr (Rid -> CString -> CInt -> Ptr () -> IO ())
+
+-- | Makes a 'RSearchCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRSearchCallback :: (Rid -> CString -> CInt -> Ptr () -> IO ()) -> IO RSearchCallback
 
 type RTabChangedCallback = FunPtr (Rid -> CInt -> Ptr () -> IO ())
 
@@ -6602,6 +6612,50 @@ foreign import ccall safe "Rwidget_set_font" rwidget_set_font :: Rid -> Rid -> I
 
 -- | Returns: The font given to the widget itself, or R_INVALID_ID.
 foreign import ccall safe "Rwidget_get_font" rwidget_get_font :: Rid -> IO Rid
+
+-- | Shows a search field above the content of the widget, or removes
+-- it (what was searched is forgotten). Default R_FALSE.
+-- The rectangle of the widget (Rwidget_get_rect, the points of its events)
+-- is then the part under the field.
+foreign import ccall safe "Rwidget_set_searchable" rwidget_set_searchable :: Rid -> CInt -> IO ()
+
+-- | Returns: R_TRUE when the widget has a search field above its content.
+foreign import ccall safe "Rwidget_is_searchable" rwidget_is_searchable :: Rid -> IO CInt
+
+-- | Searches as if the text was typed, with or without a field;
+-- NULL or "" shows everything again.
+foreign import ccall safe "Rwidget_set_search_text" rwidget_set_search_text :: Rid -> CString -> IO ()
+
+-- | Returns: What is searched, "" for nothing. Valid until it changes.
+foreign import ccall safe "Rwidget_get_search_text" rwidget_get_search_text :: Rid -> IO CString
+
+-- | Text of the empty field, also its name for a screen reader. NULL: "Search", translated (Raven.Search).
+foreign import ccall safe "Rwidget_set_search_placeholder" rwidget_set_search_placeholder :: Rid -> CString -> IO ()
+
+-- | Returns: The TextInput of the search field (to give it the focus, a class), or R_INVALID_ID.
+foreign import ccall safe "Rwidget_get_search_field" rwidget_get_search_field :: Rid -> IO Rid
+
+-- | Returns: How many items (rows, nodes, tiles, children) match, -1 when
+-- nothing is searched. It grows while Rwidget_is_searching.
+foreign import ccall safe "Rwidget_get_search_count" rwidget_get_search_count :: Rid -> IO CInt
+
+-- | Returns: R_TRUE while rows of the application are still to be looked at.
+foreign import ccall safe "Rwidget_is_searching" rwidget_is_searching :: Rid -> IO CInt
+
+-- | Searches again: the texts a callback gives are not the same any more.
+foreign import ccall safe "Rwidget_refresh_search" rwidget_refresh_search :: Rid -> IO ()
+
+-- | Called when the text searched or the number of matches changes.
+foreign import ccall safe "Rwidget_set_search_callback" rwidget_set_search_callback :: Rid -> RSearchCallback -> Ptr () -> IO ()
+
+-- | SearchBar (XML <SearchBar For="name"/>): the field alone, for a
+-- toolbar, that filters `target`. The search functions above, called with
+-- the SearchBar, act on its target.
+-- target R_INVALID_ID: none.
+foreign import ccall safe "Rsearch_bar_set_target" rsearch_bar_set_target :: Rid -> Rid -> IO ()
+
+-- | Returns: What it filters, looked for by its name when XML gave one; R_INVALID_ID for none.
+foreign import ccall safe "Rsearch_bar_get_target" rsearch_bar_get_target :: Rid -> IO Rid
 
 -- | Gap inserted between neighbouring children.
 foreign import ccall safe "Rpanel_set_spacing" rpanel_set_spacing :: Rid -> CFloat -> IO ()

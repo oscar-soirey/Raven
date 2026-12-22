@@ -1,0 +1,57 @@
+<!-- Searchable="true" on lists, trees, tiles and boxes of widgets, and a SearchBar in a toolbar for a table. main.c only gives the rows: no code searches. -->
+<Window Title="Raven search" Width="1160" Height="720">
+	<VBox Spacing="14" Slot.Padding="18">
+		<HBox Spacing="10">
+			<VBox Spacing="2" Slot.Fill="1">
+				<Label Text="Library" TextSize="24"/>
+				<Label Name="status" Text="" Opacity="0.6"/>
+			</VBox>
+			<SearchBar Name="find" For="books" Placeholder="Title, author, year..." Width="280" Slot.VAlign="Center"/>
+		</HBox>
+
+		<Table Name="books" Striped="true" Height="236">
+			<Column Header="Title" Fill="1"/>
+			<Column Header="Author" Width="230"/>
+			<Column Header="Year" Width="80" Align="Right"/>
+			<Column Header="Read" Kind="Check" Width="70"/>
+		</Table>
+
+		<HBox Spacing="14" Slot.Fill="1">
+			<TreeView Name="places" Searchable="true" SearchPlaceholder="Find a place" Slot.Fill="1">
+				<Item Text="Europe">
+					<Item Text="France"><Item Text="Paris"/><Item Text="Lyon"/><Item Text="Saint-Étienne"/></Item>
+					<Item Text="Portugal"><Item Text="Lisboa"/><Item Text="Santarém"/><Item Text="Porto"/></Item>
+					<Item Text="Switzerland"><Item Text="Zürich"/><Item Text="Genève"/></Item>
+				</Item>
+				<Item Text="South America">
+					<Item Text="Brazil"><Item Text="São Paulo"/><Item Text="Santos"/><Item Text="Belém"/></Item>
+					<Item Text="Chile"><Item Text="Santiago"/><Item Text="Valparaíso"/></Item>
+				</Item>
+				<Item Text="Asia">
+					<Item Text="Japan"><Item Text="Tōkyō"/><Item Text="Ōsaka"/></Item>
+				</Item>
+			</TreeView>
+
+			<TileView Name="icons" Searchable="true" SearchPlaceholder="Find an icon" TileWidth="86" TileHeight="76" IconSize="28" Slot.Fill="1"/>
+
+			<!-- a million rows, given by a callback -->
+			<ListView Name="log" Searchable="true" SearchPlaceholder="Search a million lines" Slot.Fill="1"/>
+
+			<!-- any box of widgets: what does not match is hidden -->
+			<ScrollBox Name="settings" Searchable="true" SearchPlaceholder="Find a setting" Spacing="8" Slot.Fill="1">
+				<Checkbox Text="Dark theme" Style="Switch" Checked="true"/>
+				<Checkbox Text="Reduce motion" Style="Switch"/>
+				<Checkbox Text="Sound of the notifications" Style="Switch" Checked="true"/>
+				<Checkbox Text="Sound of the keys" Style="Switch"/>
+				<HBox Spacing="8"><Label Text="Volume of the sound" Slot.Fill="1" Slot.VAlign="Center"/><Slider Value="0.6" Width="90"/></HBox>
+				<HBox Spacing="8"><Label Text="Text size" Slot.Fill="1" Slot.VAlign="Center"/><SpinBox Min="8" Max="32" Value="14" Width="90"/></HBox>
+				<HBox Spacing="8"><Label Text="Language" Slot.Fill="1" Slot.VAlign="Center"/><ComboBox Items="English|Français|Português" Selected="0" Width="120"/></HBox>
+				<Checkbox Text="Automatic updates" Style="Switch" Checked="true"/>
+				<Button Text="Clear the cache"/>
+				<Button Text="Restore the settings"/>
+			</ScrollBox>
+		</HBox>
+
+		<Label Text="Ctrl/Cmd+F: to the search field  -  Down: to the list  -  Escape: empties the field, then leaves it" Opacity="0.5"/>
+	</VBox>
+</Window>

@@ -13,6 +13,7 @@
 #include "../xml/xml.h"
 #include "../xml/xml_watch.h"
 #include "../render/renderer.h"
+#include "../widgets/search.h"
 
 #define RVN_COLOR_INDEX(role) ((int)(role) - (int)R_COLOR_WINDOW)
 #define RVN_METRIC_INDEX(metric) ((int)(metric) - (int)R_METRIC_FONT_SIZE)
@@ -466,6 +467,7 @@ static void rvn_theme_spread(rvn_widget_t* widget, const rvn_theme_t* theme) {
 	widget->theme = theme;
 	widget->style_generation = 0;
 	widget->flags |= RVN_WF_LAYOUT_DIRTY;
+	if (widget->search && rvn_search_field(widget)) rvn_theme_spread(rvn_search_field(widget), theme);
 	for (i = 0; i < widget->child_count; i++) {
 		if (!widget->children[i]->theme_own) rvn_theme_spread(widget->children[i], theme);
 	}

@@ -29,13 +29,14 @@
 #   mermaid          a Markdown document with Mermaid diagrams, and a live editor of a diagram
 #   date_range       a booking form: a range of nights in a two-month calendar, presets, the nights counted
 #   tree_table       a file explorer: a TreeTable of folders and files, icons, sizes, sorting, a share loaded when opened
+#   search           Searchable="true": a table, a tree, tiles, a million rows and a page of settings that one filters by typing
 #   rich_text        a notes application: a RichTextEditor with its toolbar, and the live Markdown beside it
 #   media_player     a video with its controls, a playlist, and the sounds of an interface (media/)
 #   browser          web pages in the interface, with the optional library raven_web
 #   music            a music player (no sound): an interface in several XML files,
 #                    tags made by the application, themes, the accent of the cover, an island
 #   ui_test          a test of an interface: widgets driven by name, a golden image
-#   headless         scripts that drive hello and music from outside (RAVEN_HEADLESS, RAVEN_SCRIPT)
+#   headless         scripts that drive hello, music and search from outside (RAVEN_HEADLESS, RAVEN_SCRIPT)
 #   viewport_vulkan  a Vulkan scene shown in the UI (offscreen image + in-pass draw)
 #   viewport_opengl  an OpenGL scene shown in a native child window
 #   mobile           the iOS / Android showcase in a desktop window, with its Device tab
@@ -101,6 +102,7 @@ raven_add_example(diff_view diff_view/main.c diff_view/diff_view.xml)
 raven_add_example(mermaid mermaid/main.c mermaid/mermaid.xml mermaid/document.md)
 raven_add_example(date_range date_range/main.c date_range/date_range.xml)
 raven_add_example(tree_table tree_table/main.c tree_table/tree_table.xml)
+raven_add_example(search search/main.c search/search.xml)
 raven_add_example(rich_text rich_text/main.c rich_text/rich_text.xml)
 raven_add_example(media_player media_player/main.c media_player/media_player.xml)
 raven_add_example(music music/main.c music/library.c music/tags.c music/music.h
@@ -136,7 +138,10 @@ if(NOT EMSCRIPTEN)
 	file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/headless_output")
 	add_test(NAME example_headless_hello COMMAND "${CMAKE_COMMAND}" -E env RAVEN_HEADLESS=1
 		"RAVEN_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/headless/hello.script" "$<TARGET_FILE:raven_hello>")
-	set_tests_properties(example_headless_hello PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/headless_output")
+	add_test(NAME example_headless_search COMMAND "${CMAKE_COMMAND}" -E env RAVEN_HEADLESS=1
+		"RAVEN_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/headless/search.script" "$<TARGET_FILE:raven_search>")
+	set_tests_properties(example_headless_hello example_headless_search PROPERTIES
+		WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/headless_output")
 endif()
 
 # Web pages in the interface: needs the optional library (RAVEN_BUILD_WEB).

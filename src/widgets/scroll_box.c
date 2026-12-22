@@ -8,6 +8,7 @@
  */
 
 #include "common.h"
+#include "search.h"
 
 #define RVN_SCROLL_WHEEL_STEP 48.0f
 
@@ -233,7 +234,8 @@ const rvn_widget_class_t rvn_class_scroll_box = {
 	.event = rvn_scroll_box_event,
 	.set_attribute = rvn_scroll_box_set_attribute,
 	.pan = rvn_scroll_box_pan,
-	.touch_drags = rvn_scroll_box_touch_drags
+	.touch_drags = rvn_scroll_box_touch_drags,
+	.search = &rvn_search_children
 };
 
 /* ---------------------------------------------------------------------------
@@ -312,6 +314,8 @@ void rvn_widget_reveal(rvn_widget_t* widget, float margin) {
 		rvn_vec2_t inner, outer;
 		int vertical;
 		if (ancestor->cls->type != R_WIDGET_SCROLL_BOX) continue;
+		/* (its search field is above what scrolls) */
+		if (ancestor->search && rvn_search_field(ancestor) == target) continue;
 		box = (rvn_scroll_box_t*)ancestor;
 		vertical = rvn_scroll_box_vertical(ancestor);
 		inner = rvn_widget_origin(target);

@@ -12,6 +12,7 @@
 
 #include "widget.h"
 #include "../widgets/common.h"
+#include "../widgets/search.h"
 
 /** A widget forks when its subtree holds at least this many widgets. */
 #define RVN_PAINT_FORK_MIN 512
@@ -221,7 +222,7 @@ static void rvn_widget_paint_scoped(rvn_widget_t* widget, const RPainter* parent
 	rvn_transition_state_t transition = {0};
 	uint32_t first_instance, first_command;
 
-	if (widget->visibility != R_VISIBLE || widget->opacity <= 0.0f) return;
+	if (widget->visibility != R_VISIBLE || (widget->flags & RVN_WF_FILTERED) || widget->opacity <= 0.0f) return;
 
 	painter = *parent;
 	painter.ox += widget->rect.x;
@@ -283,6 +284,10 @@ static void rvn_widget_paint_scoped(rvn_widget_t* widget, const RPainter* parent
 		painter.clip_depth = 0;
 		widget->cls->paint_overlay(widget, &painter);
 	}
+	if (widget->search) {
+		painter.clip_depth = 0;
+		rvn_search_paint(widget, &painter);
+	}
 
 	/* squash, stretch, fly: applied to everything the subtree has just drawn */
 	if (transition.active || widget->xform.grow_x != 0.0f || widget->xform.grow_y != 0.0f ||
@@ -327,9 +332,14 @@ rvn_widget_t* rvn_widget_hit_test(rvn_widget_t* widget, float x, float y) {
 	int inside;
 	uint32_t i;
 
-	if (widget->visibility != R_VISIBLE) return NULL;
+	if (widget->visibility != R_VISIBLE || (widget->flags & RVN_WF_FILTERED)) return NULL;
 	local_x = x - widget->rect.x;
 	local_y = y - widget->rect.y;
+	/* (the search field is above the rectangle of the widget: rvn_widget_arrange) */
+	if (widget->search && local_y < 0.0f) {
+		rvn_widget_t* field = rvn_search_field(widget);
+		return field ? rvn_widget_hit_test(field, local_x, local_y) : NULL;
+	}
 	inside = local_x >= 0.0f && local_y >= 0.0f && local_x < widget->rect.w && local_y < widget->rect.h;
 	/* children are inside the bounds unless the class says they may overflow */
 	if (!inside && ((widget->flags & RVN_WF_CLIP) || !(widget->cls->flags & RVN_CF_OVERFLOW))) return NULL;

@@ -502,6 +502,7 @@ typedef enum RWidgetType {
 	R_WIDGET_TREE_TABLE = 570,
 	R_WIDGET_RICH_TEXT_EDITOR = 571,
 	R_WIDGET_VIDEO_VIEW = 572,
+	R_WIDGET_SEARCH_BAR = 573,
 } RWidgetType;
 typedef enum RHAlign {
 	R_HALIGN_FILL = 576,
@@ -1083,6 +1084,7 @@ typedef int (*RPenCallback)(Rid widget, const RPenEvent* event, void* user_data)
 typedef int (*RGestureCallback)(Rid widget, const RGestureEvent* event, void* user_data);
 typedef void (*RWidgetDestroyCallback)(Rid widget, void* user_data);
 typedef int (*RWidgetEventCallback)(Rid widget, const REvent* event, void* user_data);
+typedef void (*RSearchCallback)(Rid widget, const char* text, int count, void* user_data);
 typedef void (*RTabChangedCallback)(Rid tab_view, int index, void* user_data);
 typedef int (*RTabCloseCallback)(Rid tab_view, int index, Rid content, void* user_data);
 typedef void (*RExpanderChangedCallback)(Rid expander, int expanded, void* user_data);
@@ -1903,6 +1905,18 @@ int Rwidget_set_theme(Rid widget, const char* name);
 const char* Rwidget_get_theme(Rid widget);
 void Rwidget_set_font(Rid widget, Rid font);
 Rid Rwidget_get_font(Rid widget);
+void Rwidget_set_searchable(Rid widget, int searchable);
+int Rwidget_is_searchable(Rid widget);
+void Rwidget_set_search_text(Rid widget, const char* text);
+const char* Rwidget_get_search_text(Rid widget);
+void Rwidget_set_search_placeholder(Rid widget, const char* text);
+Rid Rwidget_get_search_field(Rid widget);
+int Rwidget_get_search_count(Rid widget);
+int Rwidget_is_searching(Rid widget);
+void Rwidget_refresh_search(Rid widget);
+void Rwidget_set_search_callback(Rid widget, RSearchCallback callback, void* user_data);
+void Rsearch_bar_set_target(Rid bar, Rid target);
+Rid Rsearch_bar_get_target(Rid bar);
 void Rpanel_set_spacing(Rid panel, float spacing);
 float Rpanel_get_spacing(Rid panel);
 void Rgrid_set_column_fill(Rid grid, int column, float coefficient);

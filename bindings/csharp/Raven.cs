@@ -1171,6 +1171,10 @@ namespace Raven
         /// The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
         /// </summary>
         R_WIDGET_VIDEO_VIEW = 0x023C,
+        /// <summary>
+        /// A search field that filters a list or a container elsewhere in the window (Rsearch_bar_set_target).
+        /// </summary>
+        R_WIDGET_SEARCH_BAR = 0x023D,
     }
 
     public enum RHAlign : int
@@ -4062,6 +4066,12 @@ namespace Raven
     /// </summary>
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate int RWidgetEventCallback(uint widget, ref REvent @event, IntPtr user_data);
+
+    /// <summary>
+    /// `count` as Rwidget_get_search_count: -1 when the field was emptied.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RSearchCallback(uint widget, IntPtr text, int count, IntPtr user_data);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void RTabChangedCallback(uint tab_view, int index, IntPtr user_data);
@@ -7199,6 +7209,87 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern uint Rwidget_get_font(uint widget);
+
+        /// <summary>
+        /// Shows a search field above the content of the widget, or removes
+        /// it (what was searched is forgotten). Default R_FALSE.
+        /// The rectangle of the widget (Rwidget_get_rect, the points of its events)
+        /// is then the part under the field.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rwidget_set_searchable(uint widget, int searchable);
+
+        /// <summary>
+        /// Returns: R_TRUE when the widget has a search field above its content.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rwidget_is_searchable(uint widget);
+
+        /// <summary>
+        /// Searches as if the text was typed, with or without a field;
+        /// NULL or "" shows everything again.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rwidget_set_search_text(uint widget, [MarshalAs(Utf8.Str)] string text);
+
+        /// <summary>
+        /// Returns: What is searched, "" for nothing. Valid until it changes.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rwidget_get_search_text", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rwidget_get_search_text_(uint widget);
+        public static string Rwidget_get_search_text(uint widget) { return Text(Rwidget_get_search_text_(widget)); }
+
+        /// <summary>
+        /// Text of the empty field, also its name for a screen reader. NULL: "Search", translated (Raven.Search).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rwidget_set_search_placeholder(uint widget, [MarshalAs(Utf8.Str)] string text);
+
+        /// <summary>
+        /// Returns: The TextInput of the search field (to give it the focus, a class), or R_INVALID_ID.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rwidget_get_search_field(uint widget);
+
+        /// <summary>
+        /// Returns: How many items (rows, nodes, tiles, children) match, -1 when
+        /// nothing is searched. It grows while Rwidget_is_searching.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rwidget_get_search_count(uint widget);
+
+        /// <summary>
+        /// Returns: R_TRUE while rows of the application are still to be looked at.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rwidget_is_searching(uint widget);
+
+        /// <summary>
+        /// Searches again: the texts a callback gives are not the same any more.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rwidget_refresh_search(uint widget);
+
+        /// <summary>
+        /// Called when the text searched or the number of matches changes.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rwidget_set_search_callback(uint widget, RSearchCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// SearchBar (XML &lt;SearchBar For="name"/&gt;): the field alone, for a
+        /// toolbar, that filters `target`. The search functions above, called with
+        /// the SearchBar, act on its target.
+        /// target R_INVALID_ID: none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rsearch_bar_set_target(uint bar, uint target);
+
+        /// <summary>
+        /// Returns: What it filters, looked for by its name when XML gave one; R_INVALID_ID for none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint Rsearch_bar_get_target(uint bar);
 
         /// <summary>
         /// Gap inserted between neighbouring children.

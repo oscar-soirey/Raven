@@ -14,6 +14,7 @@
  */
 
 #include "widget.h"
+#include "../widgets/search.h"
 
 void rvn_widget_invalidate_layout(rvn_widget_t* widget) {
 	rvn_widget_t* walk;
@@ -52,7 +53,7 @@ rvn_vec2_t rvn_widget_measure(rvn_widget_t* widget) {
 	rvn_vec2_t desired;
 
 	/* A collapsed widget is skipped and keeps its dirty state for later. */
-	if (widget->visibility == R_COLLAPSED) return rvn_vec2(0.0f, 0.0f);
+	if (rvn_widget_collapsed(widget)) return rvn_vec2(0.0f, 0.0f);
 	if (!(widget->flags & RVN_WF_MEASURE_DIRTY)) return widget->desired;
 
 	/* cleared first: an invalidation raised while measuring must survive */
@@ -61,6 +62,8 @@ rvn_vec2_t rvn_widget_measure(rvn_widget_t* widget) {
 		/* (its texts are measured in the font of its part of the tree) */
 		Rid previous = rvn_font_scope_enter(widget->font_scope);
 		desired = widget->cls->measure ? widget->cls->measure(widget) : rvn_widget_measure_default(widget);
+		/* (the room of the search field above the content) */
+		if (widget->search) desired.y += rvn_search_measure(widget, desired.y);
 		rvn_font_scope_leave(previous);
 	}
 
@@ -77,7 +80,7 @@ rvn_vec2_t rvn_widget_measure(rvn_widget_t* widget) {
 
 rvn_vec2_t rvn_widget_measure_slot(rvn_widget_t* child) {
 	rvn_vec2_t desired;
-	if (child->visibility == R_COLLAPSED) return rvn_vec2(0.0f, 0.0f);
+	if (rvn_widget_collapsed(child)) return rvn_vec2(0.0f, 0.0f);
 	desired = rvn_widget_measure(child);
 	desired.x += child->slot.padding.l + child->slot.padding.r;
 	desired.y += child->slot.padding.t + child->slot.padding.b;
@@ -98,8 +101,16 @@ static void rvn_widget_arrange_default(rvn_widget_t* widget) {
 
 void rvn_widget_arrange(rvn_widget_t* widget, float x, float y, float width, float height) {
 	int resized;
+	float field = 0.0f;
 	if (width < 0.0f) width = 0.0f;
 	if (height < 0.0f) height = 0.0f;
+	if (widget->search) {
+		/* The search field takes the top; the rectangle of the widget is what is under it, so that
+		 * nothing the class computes (rows, scrolling, clicks) knows of the field. */
+		field = rvn_minf(rvn_search_field_height(widget), height);
+		y += field;
+		height -= field;
+	}
 	resized = widget->rect.w != width || widget->rect.h != height;
 	/* right to left: the parent places its children as in a mirror */
 	if (widget->parent && !(widget->flags & (RVN_WF_POPUP | RVN_WF_INTERNAL)) &&
@@ -112,6 +123,7 @@ void rvn_widget_arrange(rvn_widget_t* widget, float x, float y, float width, flo
 		Rid previous;
 		widget->flags &= ~RVN_WF_ARRANGE_DIRTY;
 		previous = rvn_font_scope_enter(widget->font_scope);
+		if (widget->search) rvn_search_arrange(widget, field);
 		if (widget->cls->arrange) widget->cls->arrange(widget);
 		else rvn_widget_arrange_default(widget);
 		rvn_font_scope_leave(previous);

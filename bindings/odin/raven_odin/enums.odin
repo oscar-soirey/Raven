@@ -766,6 +766,8 @@ Widget_Type :: enum i32 {
 	Rich_Text_Editor = 0x023B,
 	// The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
 	Video_View = 0x023C,
+	// A search field that filters a list or a container elsewhere in the window (Rsearch_bar_set_target).
+	Search_Bar = 0x023D,
 }
 
 H_Align :: enum i32 {

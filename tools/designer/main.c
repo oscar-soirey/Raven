@@ -329,6 +329,7 @@ static const struct { const char* tag; const char* xml; } TEMPLATES[] = {
 	{ "TextInput", "<TextInput Placeholder=\"Type here\"/>" },
 	{ "SpinBox", "<SpinBox Min=\"0\" Max=\"100\" Value=\"10\"/>" },
 	{ "ComboBox", "<ComboBox Items=\"One|Two|Three\" Selected=\"0\"/>" },
+	{ "SearchBar", "<SearchBar Placeholder=\"Search\"/>" },
 	{ "ListView", "<ListView Items=\"One|Two|Three\" Height=\"100\"/>" },
 	{ "TreeView", "<TreeView Height=\"110\"><Item Text=\"Root\"><Item Text=\"Child\"/><Item Text=\"Other child\"/></Item></TreeView>" },
 	{ "MenuBar", "<MenuBar><Menu Text=\"File\"><MenuItem Text=\"Open\"/><Separator/><MenuItem Text=\"Quit\"/></Menu></MenuBar>" },

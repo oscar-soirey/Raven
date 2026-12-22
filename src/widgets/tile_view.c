@@ -13,11 +13,16 @@
  * header row with a chevron, a title and a count; a click on the header
  * folds the section (its tiles are neither drawn nor hit) or unfolds it.
  *
+ * A search (widgets/search.c) leaves tiles out: the blocks below are laid out
+ * by position among the tiles shown, everything else goes by index. While
+ * it lasts every section is open, and one with nothing found has no header.
+ *
  * The callbacks of the application run while painting: the class paints on
  * the UI thread (RVN_CF_UI_PAINT).
  */
 
 #include "common.h"
+#include "search.h"
 #include "../render/font.h"
 #include "../render/renderer.h"
 
@@ -132,10 +137,26 @@ static float rvn_tile_pitch_y(const rvn_tile_view_t* tiles) {
 	return tiles->tile_h + tiles->spacing;
 }
 
+/* The section is folded; not during a search, which shows what it finds. */
+static int rvn_tile_folded(const rvn_tile_view_t* tiles, int section) {
+	return tiles->section_folded[section] != 0 && !rvn_search_active(&tiles->base);
+}
+
+/* The position among the tiles shown of the first tile of a section (of the end, past the last one). */
+static int rvn_tile_section_start(const rvn_tile_view_t* tiles, int section) {
+	int first = section < tiles->section_count ? rvn_mini(tiles->section_first[section], tiles->count) : tiles->count;
+	return rvn_search_position(&tiles->base, first);
+}
+
+/* A section where a search found nothing: no header. */
+static int rvn_tile_section_gone(const rvn_tile_view_t* tiles, int section) {
+	return rvn_search_active(&tiles->base) && rvn_tile_section_start(tiles, section + 1) <= rvn_tile_section_start(tiles, section);
+}
+
 /* A run of tiles laid out together: the tiles before the first section (block 0),
  * then one per section (block k + 1 = section k). */
 typedef struct rvn_tile_block_t {
-	int start, end;   /* tiles [start, end) */
+	int start, end;   /* positions [start, end) of its tiles; without a search, their indexes */
 	int section;      /* -1: the tiles before the first section */
 	float base;       /* content y of the first row of tiles */
 	int folded;
@@ -145,14 +166,14 @@ typedef struct rvn_tile_block_t {
 static float rvn_tile_layout(rvn_widget_t* widget) {
 	rvn_tile_view_t* tiles = (rvn_tile_view_t*)widget;
 	int columns = rvn_tile_columns(widget), k;
-	int lead = tiles->section_count > 0 ? rvn_mini(tiles->section_first[0], tiles->count) : tiles->count;
+	int lead = rvn_tile_section_start(tiles, 0);
 	float y = tiles->spacing + rvn_tile_pitch_y(tiles) * (float)((lead + columns - 1) / columns);
 	for (k = 0; k < tiles->section_count; k++) {
-		int first = rvn_mini(tiles->section_first[k], tiles->count);
-		int end = k + 1 < tiles->section_count ? rvn_mini(tiles->section_first[k + 1], tiles->count) : tiles->count;
+		int first = rvn_tile_section_start(tiles, k), end = rvn_tile_section_start(tiles, k + 1);
 		tiles->section_y[k] = y;
+		if (rvn_tile_section_gone(tiles, k)) continue;
 		y += tiles->header_h + tiles->spacing;
-		if (!tiles->section_folded[k] && end > first) y += rvn_tile_pitch_y(tiles) * (float)((end - first + columns - 1) / columns);
+		if (!rvn_tile_folded(tiles, k) && end > first) y += rvn_tile_pitch_y(tiles) * (float)((end - first + columns - 1) / columns);
 	}
 	return y;
 }
@@ -162,17 +183,17 @@ static void rvn_tile_block(const rvn_widget_t* widget, int b, rvn_tile_block_t* 
 	const rvn_tile_view_t* tiles = (const rvn_tile_view_t*)widget;
 	if (b == 0) {
 		out->start = 0;
-		out->end = tiles->section_count > 0 ? rvn_mini(tiles->section_first[0], tiles->count) : tiles->count;
+		out->end = rvn_tile_section_start(tiles, 0);
 		out->section = -1;
 		out->base = tiles->spacing;
 		out->folded = R_FALSE;
 		return;
 	}
 	out->section = b - 1;
-	out->start = rvn_mini(tiles->section_first[b - 1], tiles->count);
-	out->end = b < tiles->section_count ? rvn_mini(tiles->section_first[b], tiles->count) : tiles->count;
+	out->start = rvn_tile_section_start(tiles, b - 1);
+	out->end = rvn_tile_section_start(tiles, b);
 	out->base = tiles->section_y[b - 1] + tiles->header_h + tiles->spacing;
-	out->folded = tiles->section_folded[b - 1] != 0;
+	out->folded = rvn_tile_folded(tiles, b - 1);
 }
 
 /* The section a tile belongs to, or -1. */
@@ -190,10 +211,11 @@ static int rvn_tile_section_of(const rvn_tile_view_t* tiles, int index) {
 	return found;
 }
 
-/* A tile of a folded section: not drawn, not hit, skipped by the keys and the ranges. */
+/* A tile of a folded section, or that a search leaves out: not drawn, not hit, skipped by the keys and the ranges. */
 static int rvn_tile_hidden(const rvn_tile_view_t* tiles, int index) {
 	int section = rvn_tile_section_of(tiles, index);
-	return section >= 0 && tiles->section_folded[section];
+	if (!rvn_search_is_shown(&tiles->base, index)) return R_TRUE;
+	return section >= 0 && rvn_tile_folded(tiles, section);
 }
 
 static rvn_vec2_t rvn_tile_view_measure(rvn_widget_t* widget) {
@@ -213,11 +235,11 @@ static rvn_rect_t rvn_tile_track(const rvn_widget_t* widget) {
 	return rvn_rect(widget->rect.w - bar - 1.0f, 1.0f, bar, rvn_maxf(0.0f, widget->rect.h - 2.0f));
 }
 
-/* Rectangle of a tile of a block in widget coordinates, for a scroll offset. */
-static rvn_rect_t rvn_tile_rect_in(const rvn_widget_t* widget, const rvn_tile_block_t* block, int index, float offset) {
+/* Rectangle of the tile at a position of a block in widget coordinates, for a scroll offset. */
+static rvn_rect_t rvn_tile_rect_in(const rvn_widget_t* widget, const rvn_tile_block_t* block, int position, float offset) {
 	const rvn_tile_view_t* tiles = (const rvn_tile_view_t*)widget;
 	int columns = rvn_tile_columns(widget);
-	int local = index - block->start, column = local % columns, row = local / columns;
+	int local = position - block->start, column = local % columns, row = local / columns;
 	float tile_w = rvn_tile_width(widget);
 	return rvn_rect(tiles->spacing + (tile_w + tiles->spacing) * (float)column,
 		block->base + rvn_tile_pitch_y(tiles) * (float)row - offset, tile_w, tiles->tile_h);
@@ -229,7 +251,7 @@ static rvn_rect_t rvn_tile_rect(rvn_widget_t* widget, int index, float offset) {
 	rvn_tile_block_t block;
 	rvn_tile_layout(widget);
 	rvn_tile_block(widget, rvn_tile_section_of(tiles, index) + 1, &block);
-	return rvn_tile_rect_in(widget, &block, index, offset);
+	return rvn_tile_rect_in(widget, &block, rvn_search_position(widget, index), offset);
 }
 
 /* Rectangle of a section header in widget coordinates, for a scroll offset; after rvn_tile_layout. */
@@ -254,7 +276,7 @@ static int rvn_tile_block_at(rvn_widget_t* widget, float cy, int* on_header) {
 			hi = mid - 1;
 		}
 	}
-	*on_header = found >= 0 && cy < tiles->section_y[found] + tiles->header_h;
+	*on_header = found >= 0 && !rvn_tile_section_gone(tiles, found) && cy < tiles->section_y[found] + tiles->header_h;
 	return found + 1;
 }
 
@@ -287,7 +309,7 @@ static int rvn_tile_at(rvn_widget_t* widget, float x, float y) {
 	if (cx - (float)column * (rvn_tile_width(widget) + tiles->spacing) > rvn_tile_width(widget)) return -1;
 	if (rel - (float)row * rvn_tile_pitch_y(tiles) > tiles->tile_h) return -1;
 	index = block.start + row * columns + column;
-	return index < block.end ? index : -1;
+	return index < block.end ? rvn_search_row(widget, index) : -1;
 }
 
 static void rvn_tile_reveal(rvn_widget_t* widget, int index) {
@@ -300,7 +322,7 @@ static void rvn_tile_reveal(rvn_widget_t* widget, int index) {
 		/* a tile of the first row of a section brings its header along */
 		int section = rvn_tile_section_of(tiles, index);
 		float top = rect.y - tiles->spacing;
-		if (section >= 0 && index - tiles->section_first[section] < rvn_tile_columns(widget)) top = tiles->section_y[section] - tiles->spacing;
+		if (section >= 0 && rvn_search_position(widget, index) - rvn_tile_section_start(tiles, section) < rvn_tile_columns(widget)) top = tiles->section_y[section] - tiles->spacing;
 		if (top < tiles->bar.offset) {
 			rvn_scrollbar_set(&tiles->bar, top);
 			rvn_widget_invalidate_paint(widget);
@@ -334,7 +356,8 @@ static void rvn_tile_select_only(rvn_widget_t* widget, int index, int notify) {
 
 static void rvn_tile_activate(rvn_widget_t* widget) {
 	rvn_tile_view_t* tiles = (rvn_tile_view_t*)widget;
-	if (tiles->current < 0) return;
+	/* (nor a tile that a search hides) */
+	if (!rvn_search_is_shown(widget, tiles->current)) return;
 	if (tiles->activated_callback) tiles->activated_callback(widget->id, tiles->current, tiles->activated_user);
 	if (rvn_widget_alive(widget)) rvn_widget_fire_action(widget);
 }
@@ -344,7 +367,7 @@ static void rvn_tile_view_paint(rvn_widget_t* widget, RPainter* painter) {
 	float offset = rvn_scrollbar_shown(&tiles->bar, painter);
 	int columns = rvn_tile_columns(widget);
 	float pitch = rvn_tile_pitch_y(tiles);
-	int i, b;
+	int i, at, b;
 	int focused = (widget->flags & RVN_WF_FOCUSED) != 0;
 	float radius = rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS);
 	float font_size = rvn_widget_font_size(widget, 0.0f);
@@ -356,7 +379,7 @@ static void rvn_tile_view_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_tile_reserve(tiles);
 	rvn_paint_push_clip(painter, rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h));
 
-	if (tiles->count == 0 && tiles->empty_text && tiles->empty_text[0]) {
+	if (tiles->count == 0 && !rvn_search_active(widget) && tiles->empty_text && tiles->empty_text[0]) {
 		rvn_paint_text_in(painter, R_INVALID_ID, font_size, rvn_rect(0.0f, 0.0f, widget->rect.w, font_size * 3.0f), 0.5f,
 			tiles->empty_text, -1, rvn_widget_color(widget, R_COLOR_TEXT_DISABLED));
 	}
@@ -366,7 +389,7 @@ static void rvn_tile_view_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_tile_block_t block;
 	int first_row, last_row, first, last;
 	rvn_tile_block(widget, b, &block);
-	if (block.section >= 0) {
+	if (block.section >= 0 && !rvn_tile_section_gone(tiles, block.section)) {
 		rvn_rect_t head = rvn_tile_header_rect(widget, block.section, offset);
 		if (head.y + head.h >= 0.0f && head.y <= widget->rect.h) {
 			RTileSection section;
@@ -374,7 +397,7 @@ static void rvn_tile_view_paint(rvn_widget_t* widget, RPainter* painter) {
 			float title_w = 0.0f;
 			rvn_font_t* font = rvn_font_resolve(R_INVALID_ID);
 			memset(&section, 0, sizeof(section));
-			section.first = block.start;
+			section.first = rvn_mini(tiles->section_first[block.section], tiles->count);
 			if (tiles->section_callback) tiles->section_callback(widget->id, block.section, &section, tiles->section_user);
 			if (!rvn_widget_alive(widget)) break;
 			rvn_paint_box(painter, head, 2.0f, rvn_widget_color(widget, hot ? R_COLOR_HEADER_HOVERED : R_COLOR_HEADER), 0.0f, 0);
@@ -398,12 +421,14 @@ static void rvn_tile_view_paint(rvn_widget_t* widget, RPainter* painter) {
 	if (last_row < 0) continue;
 	first = rvn_maxi(block.start, block.start + first_row * columns);
 	last = rvn_mini(block.end, block.start + (last_row + 1) * columns);
-	for (i = first; i < last; i++) {
+	for (at = first; at < last; at++) {
 		RTileItem item;
-		rvn_rect_t rect = rvn_tile_rect_in(widget, &block, i, offset);
-		int is_selected = tiles->selected[i] != 0;
+		rvn_rect_t rect = rvn_tile_rect_in(widget, &block, at, offset);
+		int is_selected;
 		float icon, label_y;
 		rvn_color_t icon_tint;
+		i = rvn_search_row(widget, at);
+		is_selected = tiles->selected[i] != 0;
 		memset(&item, 0, sizeof(item));
 		item.icon = R_INVALID_ID;
 		item.tint[0] = item.tint[1] = item.tint[2] = item.tint[3] = 1.0f;
@@ -440,20 +465,26 @@ static void rvn_tile_view_paint(rvn_widget_t* widget, RPainter* painter) {
 			text_h = font_size + 4.0f + (has_detail ? font_size * 0.85f + 6.0f : 0.0f) + (has_note ? font_size * 0.85f + 6.0f : 0.0f);
 			label_y = floorf(rect.y + (rect.h - text_h) * 0.5f);
 			rvn_paint_push_clip(painter, rvn_rect(text_x, rect.y, rect.x + rect.w - text_x - 4.0f, rect.h));
+			rvn_search_paint_found(widget, painter, R_INVALID_ID, font_size, rvn_rect(text_x, label_y, rect.x + rect.w - text_x - 8.0f, font_size + 4.0f), 0.0f, label);
 			rvn_paint_text_in(painter, R_INVALID_ID, font_size, rvn_rect(text_x, label_y, rect.x + rect.w - text_x - 8.0f, font_size + 4.0f),
 				0.0f, label, -1, item.text_color[3] > 0.0f ?
 					rvn_rgba(item.text_color[0], item.text_color[1], item.text_color[2], item.text_color[3]) : text);
 			line_y = label_y + font_size + 6.0f;
 			if (has_detail) {
+				rvn_search_paint_found(widget, painter, R_INVALID_ID, font_size * 0.85f,
+					rvn_rect(text_x, line_y, rect.x + rect.w - text_x - 8.0f, font_size + 2.0f), 0.0f, item.detail);
 				rvn_paint_text_in(painter, R_INVALID_ID, font_size * 0.85f,
 					rvn_rect(text_x, line_y, rect.x + rect.w - text_x - 8.0f, font_size + 2.0f), 0.0f,
 					item.detail, -1, item.detail_color[3] > 0.0f ?
 						rvn_rgba(item.detail_color[0], item.detail_color[1], item.detail_color[2], item.detail_color[3]) : dim);
 				line_y += font_size * 0.85f + 6.0f;
 			}
-			if (has_note)
+			if (has_note) {
+				rvn_search_paint_found(widget, painter, R_INVALID_ID, font_size * 0.85f,
+					rvn_rect(text_x, line_y, rect.x + rect.w - text_x - 8.0f, font_size + 2.0f), 0.0f, item.note);
 				rvn_paint_text_in(painter, R_INVALID_ID, font_size * 0.85f,
 					rvn_rect(text_x, line_y, rect.x + rect.w - text_x - 8.0f, font_size + 2.0f), 0.0f, item.note, -1, dim);
+			}
 			if (item.badge && item.badge[0])
 				rvn_paint_text_in(painter, R_INVALID_ID, font_size * 0.85f,
 					rvn_rect(rect.x, label_y, rect.w - 8.0f, font_size + 4.0f), 1.0f, item.badge, -1, rvn_color_fade(text, 0.7f));
@@ -482,10 +513,13 @@ static void rvn_tile_view_paint(rvn_widget_t* widget, RPainter* painter) {
 			float width = font ? rvn_text_width(font, font_size, label, -1) : 0.0f;
 			/* a name too long starts at the left (its beginning is what tells the files apart) */
 			float align = width > rect.w - 8.0f ? 0.0f : 0.5f;
+			rvn_search_paint_found(widget, painter, R_INVALID_ID, font_size, rvn_rect(rect.x + 4.0f, label_y, rect.w - 8.0f, font_size + 6.0f), align, label);
 			rvn_paint_text_in(painter, R_INVALID_ID, font_size, rvn_rect(rect.x + 4.0f, label_y, rect.w - 8.0f, font_size + 6.0f),
 				align, label, -1, item.text_color[3] > 0.0f ?
 					rvn_rgba(item.text_color[0], item.text_color[1], item.text_color[2], item.text_color[3]) : text);
 			if (item.detail && item.detail[0]) {
+				rvn_search_paint_found(widget, painter, R_INVALID_ID, font_size * 0.85f,
+					rvn_rect(rect.x + 4.0f, label_y + font_size + 4.0f, rect.w - 8.0f, font_size + 4.0f), 0.5f, item.detail);
 				rvn_paint_text_in(painter, R_INVALID_ID, font_size * 0.85f,
 					rvn_rect(rect.x + 4.0f, label_y + font_size + 4.0f, rect.w - 8.0f, font_size + 4.0f), 0.5f,
 					item.detail, -1, rvn_widget_color(widget, R_COLOR_TEXT_DISABLED));
@@ -527,6 +561,8 @@ static void rvn_tile_band_update(rvn_widget_t* widget) {
 static void rvn_tile_toggle_section(rvn_widget_t* widget, int section, int folded, int notify) {
 	rvn_tile_view_t* tiles = (rvn_tile_view_t*)widget;
 	if (section < 0 || section >= tiles->section_count) return;
+	/* (during a search the sections are open: a click on a header would do nothing one can see) */
+	if (notify && rvn_search_active(widget)) return;
 	if ((tiles->section_folded[section] != 0) == (folded != 0)) return;
 	tiles->section_folded[section] = (uint8_t)(folded != 0);
 	rvn_widget_invalidate_layout(widget);
@@ -739,39 +775,47 @@ static int rvn_tile_view_event(rvn_widget_t* widget, const REvent* event) {
 			rvn_widget_invalidate_paint(widget);
 			return R_FALSE;
 		case R_EVENT_KEY_DOWN: {
-			int columns = rvn_tile_columns(widget), next = tiles->current;
-			if (tiles->count == 0) return R_FALSE;
+			/* (in positions among the tiles shown, which are the indexes when there is no search) */
+			int columns = rvn_tile_columns(widget), count = rvn_search_shown(widget, tiles->count);
+			int next = tiles->current < 0 ? -1 : rvn_search_position(widget, tiles->current), from = next;
+			if (count == 0) return R_FALSE;
+			/* a current tile that is hidden is just before the one at its position */
+			if (next >= 0 && !rvn_search_is_shown(widget, tiles->current) && (event->key == R_KEY_RIGHT || event->key == R_KEY_DOWN)) {
+				next--;
+				if (event->key == R_KEY_DOWN) columns = 1;
+			}
 			switch (event->key) {
 				case R_KEY_LEFT: next = next < 0 ? 0 : next - 1; break;
 				case R_KEY_RIGHT: next = next + 1; break;
 				case R_KEY_UP: next = next < 0 ? 0 : next - columns; break;
 				case R_KEY_DOWN: next = next < 0 ? 0 : next + columns; break;
 				case R_KEY_HOME: next = 0; break;
-				case R_KEY_END: next = tiles->count - 1; break;
+				case R_KEY_END: next = count - 1; break;
 				case R_KEY_ENTER:
 				case R_KEY_KP_ENTER:
 					rvn_tile_activate(widget);
 					return R_TRUE;
 				case R_KEY_A:
 					if (!(event->modifiers & R_MOD_CTRL)) return R_FALSE;
-					memset(tiles->selected, 1, (size_t)tiles->count);
-					if (tiles->current < 0) tiles->current = 0;
+					/* (every tile shown: what a search hides is not selected without being seen) */
+					for (index = 0; index < tiles->count; index++) tiles->selected[index] = (uint8_t)rvn_search_is_shown(widget, index);
+					if (!rvn_search_is_shown(widget, tiles->current)) tiles->current = rvn_search_row(widget, 0);
 					rvn_tile_notify(widget);
 					return R_TRUE;
 				default:
 					return R_FALSE;
 			}
-			next = rvn_clampi(next, 0, tiles->count - 1);
+			next = rvn_clampi(next, 0, count - 1);
 			{
 				/* a tile of a folded section: the next shown one in the direction of the key */
-				int step = next < tiles->current || event->key == R_KEY_END ? -1 : 1, probe = next;
-				while (probe >= 0 && probe < tiles->count && rvn_tile_hidden(tiles, probe)) probe += step;
-				if (probe < 0 || probe >= tiles->count) {
+				int step = next < from || event->key == R_KEY_END ? -1 : 1, probe = next;
+				while (probe >= 0 && probe < count && rvn_tile_hidden(tiles, rvn_search_row(widget, probe))) probe += step;
+				if (probe < 0 || probe >= count) {
 					probe = next;
-					while (probe >= 0 && probe < tiles->count && rvn_tile_hidden(tiles, probe)) probe -= step;
+					while (probe >= 0 && probe < count && rvn_tile_hidden(tiles, rvn_search_row(widget, probe))) probe -= step;
 				}
-				if (probe < 0 || probe >= tiles->count) return R_TRUE;
-				next = probe;
+				if (probe < 0 || probe >= count) return R_TRUE;
+				next = rvn_search_row(widget, probe);
 			}
 			rvn_tile_select_only(widget, next, R_TRUE);
 			return R_TRUE;
@@ -819,6 +863,56 @@ static int rvn_tile_view_set_attribute(rvn_widget_t* widget, const char* name, c
 	return R_TRUE;
 }
 
+/* ---- what a search reads and moves (widgets/search.c) ---- */
+
+static int rvn_tile_search_count(rvn_widget_t* widget) {
+	return ((rvn_tile_view_t*)widget)->count;
+}
+
+static void rvn_tile_search_read(rvn_widget_t* widget, int index) {
+	rvn_tile_view_t* tiles = (rvn_tile_view_t*)widget;
+	RTileItem item;
+	memset(&item, 0, sizeof(item));
+	item.icon = R_INVALID_ID;
+	if (!tiles->item_callback) return;
+	tiles->item_callback(widget->id, index, &item, tiles->item_user);
+	if (!rvn_widget_alive(widget)) return;
+	rvn_search_text(widget, item.text);
+	rvn_search_text(widget, item.detail);
+	/* (only the rows show it) */
+	if (tiles->rows) rvn_search_text(widget, item.note);
+	rvn_search_text(widget, item.badge);
+}
+
+static void rvn_tile_search_changed(rvn_widget_t* widget, int restart) {
+	rvn_tile_view_t* tiles = (rvn_tile_view_t*)widget;
+	tiles->hot = tiles->hot_section = -1;
+	if (restart) {
+		rvn_scrollbar_set(&tiles->bar, 0.0f);
+		rvn_tile_reveal(widget, tiles->current);
+	}
+	rvn_widget_invalidate_layout(widget);
+}
+
+static void rvn_tile_search_enter(rvn_widget_t* widget) {
+	rvn_tile_view_t* tiles = (rvn_tile_view_t*)widget;
+	int at, count = rvn_search_shown(widget, tiles->count);
+	if (tiles->current >= 0 && !rvn_tile_hidden(tiles, tiles->current)) return;
+	for (at = 0; at < count; at++) {
+		int index = rvn_search_row(widget, at);
+		if (rvn_tile_hidden(tiles, index)) continue;
+		rvn_tile_select_only(widget, index, R_TRUE);
+		return;
+	}
+}
+
+static const rvn_search_ops_t rvn_tile_search = {
+	.count = rvn_tile_search_count,
+	.read = rvn_tile_search_read,
+	.changed = rvn_tile_search_changed,
+	.enter = rvn_tile_search_enter
+};
+
 static int rvn_touch_tile_view_pan(rvn_widget_t* widget, float dx, float dy, int coasting) {
 	RVN_UNUSED(dx);
 	return rvn_scrollbar_pan(&((rvn_tile_view_t*)widget)->bar, -dy, coasting);
@@ -836,7 +930,8 @@ const rvn_widget_class_t rvn_class_tile_view = {
 	.paint = rvn_tile_view_paint,
 	.event = rvn_tile_view_event,
 	.pan = rvn_touch_tile_view_pan,
-	.set_attribute = rvn_tile_view_set_attribute
+	.set_attribute = rvn_tile_view_set_attribute,
+	.search = &rvn_tile_search
 };
 
 /* ---------------------------------------------------------------------------
@@ -861,11 +956,13 @@ void Rtile_view_set_items(Rid id, int count, RTileItemCallback callback, void* u
 	tiles->band_active = R_FALSE;
 	rvn_free(tiles->band_base);
 	tiles->band_base = NULL;
+	rvn_search_refresh(widget);
 	rvn_widget_invalidate_layout(widget);
 }
 
 void Rtile_view_refresh(Rid id) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_TILE_VIEW);
+	rvn_search_refresh(widget);
 	rvn_widget_invalidate_paint(widget);
 }
 

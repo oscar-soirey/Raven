@@ -719,6 +719,7 @@ The build trees are in `build\dist\`.
 | `examples/diff_view` | two versions of a C file compared by a `DiffView`: side by side or in one column, spaces that count or not, the context, previous / next change, a note on a line |
 | `examples/date_range` | a booking form: a `DatePicker` that chooses the nights of a stay in two months side by side, presets (a weekend, a week), at least one night and at most four weeks, the nights counted; a report period with the presets of Raven |
 | `examples/tree_table` | a file explorer made of a `TreeTable`: generated folders and files with sizes, kinds, dates and icons, the share of its folder as a progress bar, sorting inside every folder, several rows selected, a network share read when it is opened |
+| `examples/search` | a search field in every list: a table filtered by a `SearchBar` of the toolbar, a tree, tiles, a million rows given by a callback and a page of settings (`Searchable="true"`), without a line of code for it |
 | `examples/media_player` | a `VideoView` with its controls (play / pause, the time, a bar to go anywhere, the sound, full screen), a playlist that goes on at the end of each item, and the sounds of an interface played with `Rsound_play`; the clips are made by `media/generate.sh` |
 | `examples/pdf` | a PDF viewer: open, save, print, pages, zoom and fit around a `PdfView`, and an invoice of three pages that it writes itself with `Rpdf_document_*`. Needs PDFium (`RAVEN_PDFIUM`) to show the pages |
 | `examples/map` | a `MapView` that works offline: its tiles are drawn by the example on worker threads (a coarse world, a graticule, the z/x/y of each tile), markers for sixteen cities that fly there when clicked. `RAVEN_MAP_TILE_DIR` reads real tiles from files instead |
@@ -732,7 +733,7 @@ The build trees are in `build\dist\`.
 | `examples/bevy_editor` | **a 3D scene editor in Rust, its whole interface in one `editor.xml`**: hierarchy, inspector, gizmos to move, rotate and scale, undo, scene files. Bevy draws the scene into the viewport; without Bevy, a software renderer does. See its [README](examples/bevy_editor/README.md) |
 | `examples/languages` | the same program in C, C++, Rust, Python, Go, C#, Zig, LuaJIT and Lua 5.1–5.5: one `main.xml` loaded by the program of each language, built by the tools of each language |
 | `examples/ui_test` | a test of an interface: the window of `login.xml` driven by the names of its widgets, its texts checked, and a golden image compared (`RAVEN_UPDATE_GOLDENS=1` writes it) |
-| `examples/headless` | scripts that drive `hello` (by what its widgets read) and `music` (by their names) from outside, without a change of their code: `RAVEN_HEADLESS=1 RAVEN_SCRIPT=... ./raven_music` (see [Driving any application headlessly](#driving-any-application-headlessly)) |
+| `examples/headless` | scripts that drive `hello` (by what its widgets read), `music` (by their names) and `search` (something typed in every field) from outside, without a change of their code: `RAVEN_HEADLESS=1 RAVEN_SCRIPT=... ./raven_music` (see [Driving any application headlessly](#driving-any-application-headlessly)) |
 | `examples/mobile` | one showcase in C for iOS and Android (experimental): a tab bar, a list of 1,000 rows with a detail page, controls, glass, a form with keyboard types. See its [README](examples/mobile/README.md) |
 
 ![The notepad example](docs/images/notepad.png)
@@ -1262,6 +1263,55 @@ and Enter to choose, a "No matches" row when nothing does.
 `Rcombo_box_set_editable` (`Editable="true"`) accepts any text, read with
 `Rcombo_box_get_text` and followed with `Rcombo_box_set_text_changed_callback`.
 The `workspace` example has a Tasks panel with both.
+
+### A search bar in any list
+
+```xml
+<ListView Name="cities" Searchable="true" SearchPlaceholder="Find a city"/>
+
+<ScrollBox Searchable="true">          <!-- any box of widgets: a page of settings -->
+    <Checkbox Text="Dark theme"/>
+    <Checkbox Text="Sound of the notifications"/>
+</ScrollBox>
+
+<HBox><SearchBar For="books"/></HBox>  <!-- the field elsewhere: a toolbar, a header bar -->
+<Table Name="books">...</Table>
+```
+
+![A table filtered by the search bar of the toolbar, a tree, tiles, a list of a million rows and a page of settings, each with a search typed in its field](docs/images/search.png)
+
+`Searchable="true"` puts a search field above a `ListView`, a `TreeView`, a
+`Table`, a `TreeTable`, a `TileView`, or a box of widgets (`VBox`, `HBox`,
+`WrapBox`, `ScrollBox`), and what it holds is filtered as the user types. No
+code is needed. The field stays where it is while the content scrolls.
+Case and accents do not count ("sao" finds "São Paulo"); several words must
+all be there, in any order and in any column. What was found is marked in the
+rows, and "No matches" is shown when nothing was.
+
+The search only changes what is seen. The items keep their index or their id:
+the callbacks, the selection, sorting, editing and the screen readers speak
+of the items of the application. An item that is selected and hidden stays
+selected; Shift and Ctrl+A take the rows one sees. A tree shows the branches
+that lead to a match, open for the time of the search, and is as it was
+afterwards. Rows given by a callback are read a few milliseconds per frame, so
+a list of a million rows fills in while the window goes on. In a box, a child
+is shown when the words are in its texts (a label, a button, what a field
+holds).
+
+Ctrl/Cmd+F in the list goes to the field, Down goes from the field to the
+list, Escape empties the field, then leaves it. A screen reader reads the
+name of the field and the number of results. The texts are translated with
+`Raven.Search`, `Raven.NoMatches`, `Raven.Searching` and the plural
+`Raven.SearchResults`.
+
+```c
+Rwidget_set_searchable(list, R_TRUE);              /* the same from C, for all of them */
+Rwidget_set_search_text(list, "sao paulo");        /* with or without a field */
+Rwidget_set_search_callback(list, on_search, NULL);/* the text, and how many match */
+Rwidget_refresh_search(list);                      /* the texts of a virtual list changed */
+```
+
+The `search` example has one of each.
 
 ### Drag and drop
 

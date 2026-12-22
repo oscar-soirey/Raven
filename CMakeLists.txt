@@ -280,6 +280,7 @@ set(RAVEN_WIDGETS_SOURCES
 	src/widgets/block_editor.c
 	src/widgets/tile_view.c
 	src/widgets/combo_box.c
+	src/widgets/search.c
 	src/widgets/image.c
 	src/widgets/label.c
 	src/widgets/markdown.c

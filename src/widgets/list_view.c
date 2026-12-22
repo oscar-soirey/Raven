@@ -9,6 +9,7 @@
  */
 
 #include "common.h"
+#include "search.h"
 #include "../xml/xml.h"
 
 typedef struct rvn_list_view_t {
@@ -53,6 +54,11 @@ static int rvn_list_count(const rvn_list_view_t* list) {
 	return list->is_virtual ? list->virtual_count : (int)list->count;
 }
 
+/* The rows shown: all of them, or what a search left (widgets/search.c). */
+static int rvn_list_shown(const rvn_widget_t* widget) {
+	return rvn_search_shown(widget, rvn_list_count((const rvn_list_view_t*)widget));
+}
+
 static const char* rvn_list_text(rvn_list_view_t* list, int index) {
 	const char* text;
 	if (index < 0 || index >= rvn_list_count(list)) return "";
@@ -73,14 +79,13 @@ static float rvn_list_row_height(const rvn_widget_t* widget) {
 }
 
 static rvn_vec2_t rvn_list_view_measure(rvn_widget_t* widget) {
-	rvn_list_view_t* list = (rvn_list_view_t*)widget;
 	/* a list is usually given its size by a fill slot; this is only a sensible default */
-	return rvn_vec2(160.0f, rvn_list_row_height(widget) * (float)rvn_clampi(rvn_list_count(list), 3, 8) + 2.0f);
+	return rvn_vec2(160.0f, rvn_list_row_height(widget) * (float)rvn_clampi(rvn_list_shown(widget), 3, 8) + 2.0f);
 }
 
 static void rvn_list_view_arrange(rvn_widget_t* widget) {
 	rvn_list_view_t* list = (rvn_list_view_t*)widget;
-	list->bar.content = rvn_list_row_height(widget) * (float)rvn_list_count(list);
+	list->bar.content = rvn_list_row_height(widget) * (float)rvn_list_shown(widget);
 	list->bar.viewport = rvn_maxf(0.0f, widget->rect.h - 2.0f);
 	rvn_scrollbar_clamp(&list->bar);
 }
@@ -95,13 +100,13 @@ static int rvn_list_row_at(const rvn_widget_t* widget, float y) {
 	int row;
 	if (y < 1.0f || y >= widget->rect.h - 1.0f) return -1;
 	row = (int)floorf((y - 1.0f + list->bar.offset) / rvn_list_row_height(widget));
-	return (row >= 0 && row < rvn_list_count(list)) ? row : -1;
+	return (row >= 0 && row < rvn_list_shown(widget)) ? rvn_search_row(widget, row) : -1;
 }
 
 static void rvn_list_reveal(rvn_widget_t* widget, int row) {
 	rvn_list_view_t* list = (rvn_list_view_t*)widget;
-	float height = rvn_list_row_height(widget), top = height * (float)row;
-	if (row < 0) return;
+	float height = rvn_list_row_height(widget), top = height * (float)rvn_search_position(widget, row);
+	if (!rvn_search_is_shown(widget, row)) return;
 	/* the content length may have changed since the last arrange */
 	rvn_list_view_arrange(widget);
 	if (top < list->bar.offset) rvn_scrollbar_set(&list->bar, top);
@@ -121,7 +126,8 @@ static void rvn_list_select(rvn_widget_t* widget, int index, int notify) {
 
 static void rvn_list_activate(rvn_widget_t* widget) {
 	rvn_list_view_t* list = (rvn_list_view_t*)widget;
-	if (list->selected < 0) return;
+	/* (nor a row that a search hides) */
+	if (!rvn_search_is_shown(widget, list->selected)) return;
 	if (list->activated_callback) list->activated_callback(widget->id, list->selected, list->activated_user);
 	if (rvn_widget_alive(widget)) rvn_widget_fire_action(widget);
 }
@@ -131,9 +137,10 @@ static void rvn_list_view_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_rect_t rect = rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h);
 	float row = rvn_list_row_height(widget), padding = rvn_widget_metric(widget, R_METRIC_PADDING_X) * 0.8f;
 	int focused = (widget->flags & RVN_WF_FOCUSED) != 0;
-	int count = rvn_list_count(list);
+	int count = rvn_list_shown(widget);
+	int selected = rvn_search_is_shown(widget, list->selected) ? rvn_search_position(widget, list->selected) : -1;
 	float offset = rvn_scrollbar_shown(&list->bar, painter);
-	int first = (int)floorf(offset / row), last, i;
+	int first = (int)floorf(offset / row), last, at, i;
 	float content_width = rect.w - 2.0f - (rvn_scrollbar_needed(&list->bar) ? rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE) : 0.0f);
 	rvn_color_t text = rvn_widget_text_color(widget, painter);
 	rvn_color_t selection = rvn_widget_color(widget, R_COLOR_SELECTION);
@@ -148,22 +155,27 @@ static void rvn_list_view_paint(rvn_widget_t* widget, RPainter* painter) {
 		rvn_platform_paint_list_frame(painter, widget, rect, rvn_widget_states(widget, painter, R_FALSE, R_FALSE));
 		rvn_paint_push_clip(painter, rvn_rect(1.0f, 1.0f, rect.w - 2.0f, rect.h - 2.0f));
 		last = rvn_mini(count, first + (int)(list->bar.viewport / row) + 3);
-		if (list->selected >= 0) {
-			float y = rvn_paint_spring(painter, &list->select_y, row * (float)list->selected, R_MOTION_SNAPPY);
+		if (selected >= 0) {
+			float y = rvn_paint_spring(painter, &list->select_y, row * (float)selected, R_MOTION_SNAPPY);
 			rvn_platform_paint_item(painter, widget, rvn_platform_row(widget, rvn_rect(1.0f, 1.0f + y - offset, content_width, row)),
 				rvn_widget_states(widget, painter, list->hot == list->selected && (widget->flags & RVN_WF_HOVERED), R_FALSE) | RVN_STATE_SELECTED,
 				RVN_ITEM_LIST, 1.0f);
 		} else {
 			list->select_y.started = R_FALSE;
 		}
-		for (i = rvn_maxi(first, 0); i < last; i++) {
-			rvn_rect_t line = rvn_platform_row(widget, rvn_rect(1.0f, 1.0f + row * (float)i - offset, content_width, row));
-			uint32_t states = rvn_widget_states(widget, painter, i == list->hot && (widget->flags & RVN_WF_HOVERED), R_FALSE);
+		for (at = rvn_maxi(first, 0); at < last; at++) {
+			rvn_rect_t line = rvn_platform_row(widget, rvn_rect(1.0f, 1.0f + row * (float)at - offset, content_width, row));
+			uint32_t states;
+			rvn_rect_t inner = rvn_rect(line.x + 11.0f, line.y, rvn_maxf(0.0f, line.w - 22.0f), line.h);
 			rvn_color_t color;
+			const char* item;
+			i = rvn_search_row(widget, at);
+			states = rvn_widget_states(widget, painter, i == list->hot && (widget->flags & RVN_WF_HOVERED), R_FALSE);
 			if (i != list->selected && (states & RVN_STATE_HOVERED)) rvn_platform_paint_item(painter, widget, line, states, RVN_ITEM_LIST, 0.0f);
 			color = rvn_platform_item_foreground(widget, states | (i == list->selected ? RVN_STATE_SELECTED : 0), RVN_ITEM_LIST);
-			rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
-				rvn_rect(line.x + 11.0f, line.y, rvn_maxf(0.0f, line.w - 22.0f), line.h), 0.0f, rvn_list_text(list, i), -1,
+			item = rvn_list_text(list, i);
+			rvn_search_paint_found(widget, painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f), inner, 0.0f, item);
+			rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f), inner, 0.0f, item, -1,
 				rvn_list_color(list, i, rvn_color_a(color) ? color : text));
 		}
 		rvn_paint_pop_clip(painter);
@@ -176,23 +188,27 @@ static void rvn_list_view_paint(rvn_widget_t* widget, RPainter* painter) {
 
 	rvn_paint_push_clip(painter, rvn_rect(1.0f, 1.0f, rect.w - 2.0f, rect.h - 2.0f));
 	last = rvn_mini(count, first + (int)(list->bar.viewport / row) + 3);
-	if (list->selected >= 0) {
+	if (selected >= 0) {
 		/* the selection slides from the previous row to the new one; a list without the keyboard focus shows it dimmer */
-		float y = rvn_paint_spring(painter, &list->select_y, row * (float)list->selected, R_MOTION_SNAPPY);
+		float y = rvn_paint_spring(painter, &list->select_y, row * (float)selected, R_MOTION_SNAPPY);
 		rvn_paint_row(painter, widget, rvn_rect(1.0f, 1.0f + y - offset, content_width, row),
 			focused ? selection : rvn_color_mix(selection, rvn_widget_color(widget, R_COLOR_INPUT), 0.45f));
 	} else {
 		list->select_y.started = R_FALSE;
 	}
-	for (i = rvn_maxi(first, 0); i < last; i++) {
-		rvn_rect_t line = rvn_rect(1.0f, 1.0f + row * (float)i - offset, content_width, row);
+	for (at = rvn_maxi(first, 0); at < last; at++) {
+		rvn_rect_t line = rvn_rect(1.0f, 1.0f + row * (float)at - offset, content_width, row);
+		rvn_rect_t inner = rvn_rect(line.x + padding, line.y, rvn_maxf(0.0f, line.w - padding * 2.0f), row);
+		const char* item;
+		i = rvn_search_row(widget, at);
 		if (i == list->selected) {
 			/* (drawn above) */
 		} else if (i == list->hot && (widget->flags & RVN_WF_HOVERED) && painter->enabled) {
 			rvn_paint_row(painter, widget, line, rvn_widget_color(widget, R_COLOR_ROW_HOVERED));
 		}
-		rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
-			rvn_rect(line.x + padding, line.y, rvn_maxf(0.0f, line.w - padding * 2.0f), row), 0.0f, rvn_list_text(list, i), -1, rvn_list_color(list, i, text));
+		item = rvn_list_text(list, i);
+		rvn_search_paint_found(widget, painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f), inner, 0.0f, item);
+		rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f), inner, 0.0f, item, -1, rvn_list_color(list, i, text));
 	}
 	rvn_paint_pop_clip(painter);
 	rvn_scrollbar_paint(&list->bar, widget, painter, rvn_list_track(widget), R_TRUE,
@@ -201,7 +217,7 @@ static void rvn_list_view_paint(rvn_widget_t* widget, RPainter* painter) {
 
 static int rvn_list_view_event(rvn_widget_t* widget, const REvent* event) {
 	rvn_list_view_t* list = (rvn_list_view_t*)widget;
-	int count = rvn_list_count(list), changed = R_FALSE, row, page;
+	int count = rvn_list_shown(widget), changed = R_FALSE, row, page;
 
 	if (event->type == R_EVENT_MOUSE_DOWN || event->type == R_EVENT_MOUSE_MOVE || event->type == R_EVENT_MOUSE_UP) {
 		if (rvn_scrollbar_event(&list->bar, widget, event, rvn_list_track(widget), R_TRUE, &changed)) {
@@ -246,22 +262,22 @@ static int rvn_list_view_event(rvn_widget_t* widget, const REvent* event) {
 			page = rvn_maxi(1, (int)(list->bar.viewport / rvn_list_row_height(widget)) - 1);
 			switch (event->key) {
 				case R_KEY_UP:
-					row = list->selected < 0 ? count - 1 : list->selected - 1;
+					row = list->selected < 0 ? rvn_search_row(widget, count - 1) : rvn_search_move(widget, list->selected, -1, count);
 					break;
 				case R_KEY_DOWN:
-					row = list->selected + 1;
+					row = rvn_search_move(widget, list->selected, 1, count);
 					break;
 				case R_KEY_PAGE_UP:
-					row = list->selected - page;
+					row = rvn_search_move(widget, list->selected, -page, count);
 					break;
 				case R_KEY_PAGE_DOWN:
-					row = list->selected + page;
+					row = rvn_search_move(widget, list->selected, page, count);
 					break;
 				case R_KEY_HOME:
-					row = 0;
+					row = rvn_search_row(widget, 0);
 					break;
 				case R_KEY_END:
-					row = count - 1;
+					row = rvn_search_row(widget, count - 1);
 					break;
 				case R_KEY_ENTER:
 				case R_KEY_KP_ENTER:
@@ -270,7 +286,7 @@ static int rvn_list_view_event(rvn_widget_t* widget, const REvent* event) {
 				default:
 					return R_FALSE;
 			}
-			rvn_list_select(widget, rvn_clampi(row, 0, count - 1), R_TRUE);
+			rvn_list_select(widget, row, R_TRUE);
 			return R_TRUE;
 		default:
 			return R_FALSE;
@@ -281,6 +297,7 @@ static int rvn_list_add(rvn_widget_t* widget, const char* text) {
 	rvn_list_view_t* list = (rvn_list_view_t*)widget;
 	RVN_ARRAY_RESERVE(list->items, list->cap, list->count + 1);
 	list->items[list->count++] = rvn_strdup(text ? text : "");
+	rvn_search_grew(widget);
 	rvn_widget_invalidate_layout(widget);
 	return (int)list->count - 1;
 }
@@ -296,10 +313,45 @@ static void rvn_list_clear(rvn_widget_t* widget) {
 	rvn_widget_invalidate_layout(widget);
 }
 
+/* ---- what a search reads and moves (widgets/search.c) ---- */
+
+static int rvn_list_search_count(rvn_widget_t* widget) {
+	return rvn_list_count((rvn_list_view_t*)widget);
+}
+
+static void rvn_list_search_read(rvn_widget_t* widget, int item) {
+	rvn_search_text(widget, rvn_list_text((rvn_list_view_t*)widget, item));
+}
+
+static void rvn_list_search_changed(rvn_widget_t* widget, int restart) {
+	rvn_list_view_t* list = (rvn_list_view_t*)widget;
+	list->hot = -1;
+	/* (the selection is where its row is now: it did not slide there) */
+	list->select_y.started = R_FALSE;
+	if (restart) {
+		rvn_scrollbar_set(&list->bar, 0.0f);
+		rvn_list_reveal(widget, list->selected);
+	}
+	rvn_widget_invalidate_layout(widget);
+}
+
+static void rvn_list_search_enter(rvn_widget_t* widget) {
+	if (rvn_list_shown(widget) > 0 && !rvn_search_is_shown(widget, ((rvn_list_view_t*)widget)->selected))
+		rvn_list_select(widget, rvn_search_row(widget, 0), R_TRUE);
+}
+
+static const rvn_search_ops_t rvn_list_search = {
+	.count = rvn_list_search_count,
+	.read = rvn_list_search_read,
+	.changed = rvn_list_search_changed,
+	.enter = rvn_list_search_enter
+};
+
 static int rvn_list_view_set_attribute(rvn_widget_t* widget, const char* name, const char* value) {
 	int index;
 	if (RVN_ATTR("Items")) {
 		rvn_list_clear(widget);
+		rvn_search_refresh(widget);
 		while (*value) {
 			size_t length = strcspn(value, "|");
 			char* item = rvn_strndup(value, length);
@@ -345,7 +397,8 @@ const rvn_widget_class_t rvn_class_list_view = {
 	.event = rvn_list_view_event,
 	.pan = rvn_touch_list_view_pan,
 	.set_attribute = rvn_list_view_set_attribute,
-	.xml_child = rvn_list_view_xml_child
+	.xml_child = rvn_list_view_xml_child,
+	.search = &rvn_list_search
 };
 
 /* ---------------------------------------------------------------------------
@@ -368,7 +421,9 @@ void Rlist_view_set_item_text(Rid id, int index, const char* text) {
 		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rlist_view_set_item_text: invalid index %d", index);
 		return;
 	}
-	if (rvn_str_set(&list->items[index], text ? text : "")) rvn_widget_invalidate_paint(widget);
+	if (!rvn_str_set(&list->items[index], text ? text : "")) return;
+	rvn_search_item_changed(widget, index);
+	rvn_widget_invalidate_paint(widget);
 }
 
 const char* Rlist_view_get_item_text(Rid id, int index) {
@@ -390,6 +445,7 @@ void Rlist_view_remove_item(Rid id, int index) {
 	if (list->selected == index) list->selected = -1;
 	else if (list->selected > index) list->selected--;
 	list->hot = -1;
+	rvn_search_item_removed(widget, index);
 	rvn_widget_invalidate_layout(widget);
 }
 
@@ -397,6 +453,7 @@ void Rlist_view_clear_items(Rid id) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_LIST_VIEW);
 	rvn_list_clear(widget);
 	((rvn_list_view_t*)widget)->virtual_count = 0;
+	rvn_search_refresh(widget);
 }
 
 int Rlist_view_get_item_count(Rid id) {
@@ -409,6 +466,8 @@ void Rlist_view_set_virtual_items(Rid id, int count, RListItemTextCallback callb
 	rvn_list_view_t* list = (rvn_list_view_t*)widget;
 	int selected = list->selected;
 	float offset = list->bar.offset;
+	/* (a log that grows: what was searched already is not searched again) */
+	int grew = list->is_virtual && callback == list->text_callback && user_data == list->text_user && count > list->virtual_count;
 	rvn_list_clear(widget);
 	list->is_virtual = callback != NULL;
 	list->virtual_count = callback && count > 0 ? count : 0;
@@ -417,6 +476,8 @@ void Rlist_view_set_virtual_items(Rid id, int count, RListItemTextCallback callb
 	/* refreshing the count of a live list keeps its selection and scroll position */
 	if (selected < list->virtual_count) list->selected = selected;
 	list->bar.offset = offset;
+	if (grew) rvn_search_grew(widget);
+	else rvn_search_refresh(widget);
 	rvn_widget_invalidate_layout(widget);
 }
 

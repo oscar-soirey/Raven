@@ -13,6 +13,7 @@
 #define RVN_WIDGETS_TABLE_H
 
 #include "common.h"
+#include "search.h"
 #include "../xml/xml.h"
 
 typedef struct rvn_table_column_t {
@@ -144,7 +145,17 @@ void rvn_table_sort_key(const rvn_table_t* table, int column, const char* text, 
 /** Sorts keys (stable: equal keys keep the order of their `row`). */
 void rvn_table_sort_keys(rvn_table_sort_key_t* keys, uint32_t count, int descending);
 
+/** For the search of the tree: the scroll and the selection after the rows changed; where the first row is. */
+void rvn_table_search_changed(rvn_widget_t* widget, int restart);
+float rvn_table_search_top(const rvn_widget_t* widget);
+
 /* ---- widgets/tree_table.c ---- */
+
+extern const rvn_search_ops_t rvn_tree_table_search;
+/** The selected nodes that a search hides are forgotten: another selection was made. */
+void rvn_tree_forget_held(rvn_table_t* table);
+/** Cells of the tree changed: a search looks at them again. */
+void rvn_tree_cells_changed(rvn_table_t* table);
 
 /** What the tree column shows of a row. */
 typedef struct rvn_tree_row_t {

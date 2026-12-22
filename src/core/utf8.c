@@ -144,9 +144,12 @@ static uint32_t rvn_utf8_next_folded(const char** text, const char* end) {
 	return 0;
 }
 
-int rvn_utf8_contains_folded(const char* text, const char* part) {
+int rvn_utf8_find_folded(const char* text, const char* part, int* from, int* to) {
+	const char* start = text;
 	const char* text_end;
 	const char* part_end;
+	if (from) *from = 0;
+	if (to) *to = 0;
 	if (!part || !part[0]) return 1;
 	if (!text) return 0;
 	text_end = text + strlen(text);
@@ -158,7 +161,14 @@ int rvn_utf8_contains_folded(const char* text, const char* part) {
 		/* compare from here */
 		for (;;) {
 			y = rvn_utf8_next_folded(&b, part_end);
-			if (!y) return 1;
+			if (!y) {
+				/* (the marks of the last letter are part of what was found) */
+				const char* after = a;
+				while (after < text_end && rvn_utf8_fold(rvn_utf8_decode(&after, text_end)) == 0) a = after;
+				if (from) *from = (int)(text - start);
+				if (to) *to = (int)(a - start);
+				return 1;
+			}
 			x = rvn_utf8_next_folded(&a, text_end);
 			if (x != y) break;
 		}
@@ -166,4 +176,8 @@ int rvn_utf8_contains_folded(const char* text, const char* part) {
 		rvn_utf8_decode(&text, text_end);
 	}
 	return 0;
+}
+
+int rvn_utf8_contains_folded(const char* text, const char* part) {
+	return rvn_utf8_find_folded(text, part, NULL, NULL);
 }

@@ -10,6 +10,7 @@
  */
 
 #include "common.h"
+#include "search.h"
 #include "../xml/xml.h"
 #include "../render/renderer.h"
 
@@ -34,6 +35,11 @@ typedef struct rvn_tree_item_t {
 	rvn_color_t color;
 	/** Part of the selection (several selected items). */
 	int selected;
+	/* ---- while the tree is searched (rvn_tree_mark) ---- */
+	/** The text matches; something under the item does; the branch is shown open, which `expanded` does not know. */
+	uint8_t found, leads, open;
+	/** The search `open` is of. */
+	uint32_t search;
 } rvn_tree_item_t;
 
 struct rvn_tree_view_t {
@@ -70,6 +76,9 @@ struct rvn_tree_view_t {
 	/** Drop target highlighted by the application (Rtree_view_set_drop_highlight), or NULL. */
 	rvn_tree_item_t* drop_item;
 	int drop_root;
+	/** Number of the search going on, and how many items it found. */
+	uint32_t search;
+	int found;
 };
 
 static void rvn_tree_clear_multi(rvn_tree_item_t* item) {
@@ -108,6 +117,7 @@ static rvn_tree_item_t* rvn_tree_item_check(Rid id, const char* function) {
 
 static void rvn_tree_changed(rvn_tree_view_t* tree) {
 	tree->rows_dirty = R_TRUE;
+	rvn_search_grew(&tree->base);
 	rvn_widget_invalidate_layout(&tree->base);
 }
 
@@ -184,10 +194,58 @@ static void rvn_tree_flatten(rvn_tree_view_t* tree, rvn_tree_item_t* item, int d
 	}
 }
 
+/* The items that match and those that lead to them. R_TRUE when there is one here or below. */
+static int rvn_tree_mark(rvn_tree_view_t* tree, rvn_tree_item_t* item) {
+	uint32_t i;
+	item->leads = R_FALSE;
+	for (i = 0; i < item->child_count; i++) {
+		if (rvn_tree_mark(tree, item->children[i])) item->leads = R_TRUE;
+	}
+	if (item == &tree->root) return item->leads;
+	item->found = rvn_search_matches(&tree->base, item->text) ? R_TRUE : R_FALSE;
+	if (item->found) tree->found++;
+	if (item->search != tree->search) {
+		/* a branch that leads to a match is open; one that matches itself is as it was */
+		item->search = tree->search;
+		item->open = item->leads || item->expanded;
+	}
+	return item->found || item->leads;
+}
+
+/* `inside`: under an item that matches, whose whole content can be looked at. */
+static void rvn_tree_flatten_found(rvn_tree_view_t* tree, rvn_tree_item_t* item, int depth, int inside) {
+	uint32_t i;
+	for (i = 0; i < item->child_count; i++) {
+		rvn_tree_item_t* child = item->children[i];
+		if (!inside && !child->found && !child->leads) continue;
+		if (item == &tree->root) rvn_search_put(&tree->base, (int)i);
+		child->depth = depth;
+		RVN_ARRAY_RESERVE(tree->rows, tree->row_cap, tree->row_count + 1);
+		tree->rows[tree->row_count++] = child;
+		if (child->open) rvn_tree_flatten_found(tree, child, depth + 1, inside || child->found);
+	}
+}
+
+static int rvn_tree_searched(const rvn_tree_view_t* tree) {
+	return rvn_search_active(&tree->base);
+}
+
+/* Is the branch of an item shown open? */
+static int rvn_tree_is_open(const rvn_tree_item_t* item) {
+	return rvn_tree_searched(item->tree) ? item->open : item->expanded;
+}
+
 static void rvn_tree_update_rows(rvn_tree_view_t* tree) {
 	if (!tree->rows_dirty) return;
 	tree->rows_dirty = R_FALSE;
 	tree->row_count = 0;
+	if (rvn_tree_searched(tree)) {
+		tree->found = 0;
+		rvn_tree_mark(tree, &tree->root);
+		rvn_search_begin(&tree->base);
+		rvn_tree_flatten_found(tree, &tree->root, 0, R_FALSE);
+		return;
+	}
 	rvn_tree_flatten(tree, &tree->root, 0);
 }
 
@@ -324,8 +382,9 @@ static void rvn_tree_select_range(rvn_widget_t* widget, rvn_tree_item_t* item, i
 static void rvn_tree_set_expanded(rvn_tree_item_t* item, int expanded, int notify) {
 	rvn_tree_view_t* tree = item->tree;
 	expanded = expanded != 0;
-	if (item->expanded == expanded) return;
+	if (item->expanded == expanded && (!rvn_tree_searched(tree) || item->open == expanded)) return;
 	item->expanded = expanded;
+	item->open = expanded ? R_TRUE : R_FALSE;
 	rvn_tree_changed(tree);
 	/* the selection never stays inside a branch that is being closed: it moves to the branch */
 	if (!expanded && tree->selected && tree->selected != item && rvn_tree_item_is_inside(tree->selected, item)) {
@@ -337,9 +396,19 @@ static void rvn_tree_set_expanded(rvn_tree_item_t* item, int expanded, int notif
 	}
 }
 
+/* What the arrow, a double click and the Left and Right keys do. During a search, for the time of the search. */
+static void rvn_tree_set_open(rvn_tree_item_t* item, int open) {
+	if (!rvn_tree_searched(item->tree)) {
+		rvn_tree_set_expanded(item, open, R_TRUE);
+		return;
+	}
+	item->open = open ? R_TRUE : R_FALSE;
+	rvn_tree_changed(item->tree);
+}
+
 static void rvn_tree_activate(rvn_widget_t* widget) {
 	rvn_tree_view_t* tree = (rvn_tree_view_t*)widget;
-	if (!tree->selected) return;
+	if (!tree->selected || (rvn_tree_searched(tree) && rvn_tree_row_of(tree, tree->selected) < 0)) return;
 	if (tree->activated_callback) tree->activated_callback(widget->id, tree->selected->id, tree->activated_user);
 	if (rvn_widget_alive(widget)) rvn_widget_fire_action(widget);
 }
@@ -418,11 +487,11 @@ static void rvn_tree_view_paint(rvn_widget_t* widget, RPainter* painter) {
 			/* (on the selection of macOS, white) */
 			if (item == tree->selected && rvn_widget_family(widget) == RVN_FAMILY_MACOS)
 				arrow.foreground = rvn_platform_item_foreground(widget, rvn_widget_states(widget, painter, R_FALSE, R_FALSE) | RVN_STATE_SELECTED, RVN_ITEM_LIST);
-			rvn_part_apply_styles(widget, RVN_PART_ARROW, item->expanded ? RVN_STATE_OPEN : 0, &arrow);
+			rvn_part_apply_styles(widget, RVN_PART_ARROW, rvn_tree_is_open(item) ? RVN_STATE_OPEN : 0, &arrow);
 			rvn_platform_paint_chevron(painter, widget, x + indent * 0.5f, line.y + row * 0.5f, 10.0f,
-				item->expanded ? 1.5707964f : 0.0f, arrow.foreground);
+				rvn_tree_is_open(item) ? 1.5707964f : 0.0f, arrow.foreground);
 		} else if (item->child_count > 0) {
-			rvn_paint_icon(painter, item->expanded ? RVN_ICON_CHEVRON_DOWN : RVN_ICON_CHEVRON_RIGHT,
+			rvn_paint_icon(painter, rvn_tree_is_open(item) ? RVN_ICON_CHEVRON_DOWN : RVN_ICON_CHEVRON_RIGHT,
 				x + indent * 0.5f, line.y + row * 0.5f, 7.0f, rvn_color_fade(text, 0.75f));
 		}
 		foreground = rvn_color_a(item->color) ? item->color : (fluent && (item == tree->selected || (tree->multi && item->selected))) ?
@@ -434,6 +503,8 @@ static void rvn_tree_view_paint(rvn_widget_t* widget, RPainter* painter) {
 				rvn_icon_tint(item->icon, R_FALSE, foreground, rvn_rgba(1.0f, 1.0f, 1.0f, 1.0f)), 0.0f);
 			text_x += size + 5.0f;
 		}
+		rvn_search_paint_found(widget, painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
+			rvn_rect(text_x, line.y, rvn_maxf(0.0f, line.w - text_x), row), 0.0f, item->text);
 		rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
 			rvn_rect(text_x, line.y, rvn_maxf(0.0f, line.w - text_x), row), 0.0f, item->text, -1, foreground);
 	}
@@ -537,7 +608,7 @@ static int rvn_tree_view_event(rvn_widget_t* widget, const REvent* event) {
 			arrow_x = 5.0f + indent * (float)item->depth + (rvn_widget_family(widget) != RVN_FAMILY_RAVEN ? 8.0f : 0.0f);
 			if (item->child_count > 0 && event->local_x >= arrow_x && event->local_x < arrow_x + indent) {
 				/* the arrow only opens and closes the branch */
-				rvn_tree_set_expanded(item, !item->expanded, R_TRUE);
+				rvn_tree_set_open(item, !rvn_tree_is_open(item));
 				return R_TRUE;
 			}
 			tree->press_pending = R_TRUE;
@@ -575,7 +646,7 @@ static int rvn_tree_view_event(rvn_widget_t* widget, const REvent* event) {
 			}
 			rvn_tree_select(widget, item, R_TRUE);
 			if (event->clicks == 2 && rvn_widget_alive(widget) && tree->selected == item) {
-				if (item->child_count > 0) rvn_tree_set_expanded(item, !item->expanded, R_TRUE);
+				if (item->child_count > 0) rvn_tree_set_open(item, !rvn_tree_is_open(item));
 				rvn_tree_activate(widget);
 			}
 			return R_TRUE;
@@ -620,14 +691,17 @@ static int rvn_tree_view_event(rvn_widget_t* widget, const REvent* event) {
 				case R_KEY_LEFT:
 					/* close the branch, or go up to the parent */
 					if (!item) return R_FALSE;
-					if (item->expanded && item->child_count > 0) rvn_tree_set_expanded(item, R_FALSE, R_TRUE);
+					if (rvn_tree_is_open(item) && item->child_count > 0) rvn_tree_set_open(item, R_FALSE);
 					else if (item->parent && item->parent != &tree->root) rvn_tree_select(widget, item->parent, R_TRUE);
 					return R_TRUE;
 				case R_KEY_RIGHT:
 					/* open the branch, or go down to its first item */
 					if (!item || item->child_count == 0) return R_FALSE;
-					if (!item->expanded) rvn_tree_set_expanded(item, R_TRUE, R_TRUE);
-					else rvn_tree_select(widget, item->children[0], R_TRUE);
+					if (!rvn_tree_is_open(item)) rvn_tree_set_open(item, R_TRUE);
+					/* (during a search its first children may be left out: the next row is the first that is not) */
+					else if (rvn_tree_searched(tree)) {
+						if (row >= 0 && row + 1 < (int)tree->row_count && tree->rows[row + 1]->parent == item) rvn_tree_select(widget, tree->rows[row + 1], R_TRUE);
+					} else rvn_tree_select(widget, item->children[0], R_TRUE);
 					return R_TRUE;
 				case R_KEY_ENTER:
 				case R_KEY_KP_ENTER:
@@ -680,6 +754,44 @@ static int rvn_touch_tree_view_pan(rvn_widget_t* widget, float dx, float dy, int
 	return rvn_scrollbar_pan(&((rvn_tree_view_t*)widget)->bar, -dy, coasting);
 }
 
+/* ---- what a search filters (widgets/search.c) ---- */
+
+static int rvn_tree_search_filter(rvn_widget_t* widget, int restart, int* found) {
+	rvn_tree_view_t* tree = (rvn_tree_view_t*)widget;
+	if (restart) tree->search++;
+	tree->rows_dirty = R_TRUE;
+	rvn_tree_update_rows(tree);
+	*found = tree->found;
+	return R_TRUE;
+}
+
+static void rvn_tree_search_changed(rvn_widget_t* widget, int restart) {
+	rvn_tree_view_t* tree = (rvn_tree_view_t*)widget;
+	tree->hot = -1;
+	tree->select_y.started = R_FALSE;
+	if (restart) {
+		rvn_scrollbar_set(&tree->bar, 0.0f);
+		if (tree->selected) rvn_tree_reveal(widget, rvn_tree_row_of(tree, tree->selected));
+	}
+	rvn_widget_invalidate_layout(widget);
+}
+
+/* The first item that matches is selected, not the branches that lead to it. */
+static void rvn_tree_search_enter(rvn_widget_t* widget) {
+	rvn_tree_view_t* tree = (rvn_tree_view_t*)widget;
+	uint32_t i;
+	rvn_tree_update_rows(tree);
+	if (tree->row_count == 0 || (tree->selected && rvn_tree_row_of(tree, tree->selected) >= 0)) return;
+	for (i = 0; rvn_tree_searched(tree) && i + 1 < tree->row_count && !tree->rows[i]->found; i++) {}
+	rvn_tree_select(widget, tree->rows[i], R_TRUE);
+}
+
+static const rvn_search_ops_t rvn_tree_search = {
+	.filter = rvn_tree_search_filter,
+	.changed = rvn_tree_search_changed,
+	.enter = rvn_tree_search_enter
+};
+
 const rvn_widget_class_t rvn_class_tree_view = {
 	.type = R_WIDGET_TREE_VIEW,
 	.name = "TreeView",
@@ -692,7 +804,8 @@ const rvn_widget_class_t rvn_class_tree_view = {
 	.paint = rvn_tree_view_paint,
 	.event = rvn_tree_view_event,
 	.pan = rvn_touch_tree_view_pan,
-	.xml_child = rvn_tree_view_xml_child
+	.xml_child = rvn_tree_view_xml_child,
+	.search = &rvn_tree_search
 };
 
 /* ---------------------------------------------------------------------------
@@ -742,7 +855,9 @@ int Rtree_item_is_valid(Rid item) {
 
 void Rtree_item_set_text(Rid id, const char* text) {
 	rvn_tree_item_t* item = rvn_tree_item_check(id, __func__);
-	if (item && rvn_str_set(&item->text, text ? text : "")) rvn_widget_invalidate_paint(&item->tree->base);
+	if (!item || !rvn_str_set(&item->text, text ? text : "")) return;
+	if (rvn_tree_searched(item->tree)) rvn_tree_changed(item->tree);
+	rvn_widget_invalidate_paint(&item->tree->base);
 }
 
 const char* Rtree_item_get_text(Rid id) {

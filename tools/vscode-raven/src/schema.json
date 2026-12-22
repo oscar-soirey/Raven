@@ -1959,6 +1959,29 @@
 			"accepted": []
 		},
 		{
+			"name": "SearchBar",
+			"description": "A search field, in a toolbar or anywhere, that filters a list or a container of the window named by For.",
+			"children": "none",
+			"attributes": [
+				{
+					"name": "For",
+					"kind": "text",
+					"description": "Name of the list, or of the container, that it filters, anywhere in the window."
+				},
+				{
+					"name": "Placeholder",
+					"kind": "text",
+					"description": "Text shown while it is empty (\"Search\" by default)."
+				},
+				{
+					"name": "Text",
+					"kind": "text",
+					"description": "What is searched."
+				}
+			],
+			"accepted": []
+		},
+		{
 			"name": "Custom",
 			"description": "A widget painted and measured by the application.",
 			"children": "many",
@@ -3743,6 +3766,7 @@
 		"Mermaid": "MermaidView",
 		"TreeGrid": "TreeTable",
 		"TreeListView": "TreeTable",
+		"SearchBox": "SearchBar",
 		"RichText": "RichTextEditor",
 		"RichTextBox": "RichTextEditor"
 	}

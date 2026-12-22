@@ -21,6 +21,12 @@
  * and the node at an index is asked of the application: opening a folder
  * of 100 000 files makes one record. Opening and closing move the
  * selection of the table as rows inserted and removed.
+ *
+ * Searched (widgets/search.c), a stored tree makes its rows of the nodes
+ * that match and those that lead to them, shown open without `expanded`
+ * being touched; the selected nodes left out are held by number until they
+ * are back. A virtual tree cannot be walked whole (it may be a disk): the
+ * rows that are open are searched, some at a time.
  */
 
 #include "table.h"
@@ -53,6 +59,10 @@ typedef struct rvn_tree_node_t {
 	uint32_t stamp;
 	/** Selected, while the rows are made again. */
 	int mark;
+	/* while the tree is searched: it matches; something under it does; it is shown open; it or a parent matches (all under it can be looked at) */
+	uint8_t found, leads, open, whole;
+	/** The search `open` is of. */
+	uint32_t search;
 } rvn_tree_node_t;
 
 /* A node of a virtual tree that was opened (and may be closed again: it keeps the state of what is under it). */
@@ -95,6 +105,24 @@ struct rvn_tree_t {
 	uint32_t marked_count;
 	uint32_t marked_cap;
 	int selected_id, anchor_id, focus_id, edit_id;
+
+	/* ---- searched ---- */
+	/** The rows are those a search found (stored). */
+	int searched;
+	uint32_t search_number;
+	int found;
+	/** Selected nodes that the search hides, and the one that was the selected row (0: none). */
+	int* held;
+	uint32_t held_count;
+	uint32_t held_cap;
+	int held_selected;
+	/* virtual: the next row to look at, the rows above it that are not shown yet by level, the level of the match it is under (-1: none), the first match */
+	int scan;
+	int* above;
+	uint32_t above_cap;
+	int above_shown;
+	int inside;
+	int first_found;
 
 	/* ---- virtual ---- */
 	int is_virtual;
@@ -185,6 +213,8 @@ static void rvn_tree_reset(rvn_tree_t* tree) {
 	tree->row_count = 0;
 	tree->marked_count = 0;
 	tree->rows_dirty = tree->detached = R_FALSE;
+	tree->held_count = 0;
+	tree->held_selected = 0;
 	rvn_vnode_free(&tree->vroot, R_FALSE);
 	tree->vroot.below = tree->vroot.count = 0;
 }
@@ -196,6 +226,8 @@ void rvn_tree_free(rvn_table_t* table) {
 	rvn_free(tree->nodes);
 	rvn_free(tree->rows);
 	rvn_free(tree->marked);
+	rvn_free(tree->held);
+	rvn_free(tree->above);
 	rvn_free(tree);
 	table->tree = NULL;
 }
@@ -204,23 +236,67 @@ int rvn_tree_is_virtual(const rvn_table_t* table) {
 	return table->tree && table->tree->is_virtual;
 }
 
+/* The nodes that match and those that lead to them. */
+static void rvn_tree_find(rvn_table_t* table) {
+	rvn_tree_t* tree = table->tree;
+	uint32_t i;
+	tree->found = 0;
+	for (i = 1; i < tree->node_cap; i++) if (tree->nodes[i]) tree->nodes[i]->leads = R_FALSE;
+	for (i = 1; i < tree->node_cap; i++) {
+		rvn_tree_node_t* node = tree->nodes[i];
+		rvn_tree_node_t* parent;
+		uint32_t c;
+		if (!node) continue;
+		rvn_search_item_begin(&table->base);
+		for (c = 0; c < tree->columns && c < table->column_count; c++) {
+			/* (a check box and a progress bar have no text to look for) */
+			if (table->columns[c].kind == 0 && rvn_search_text(&table->base, node->cells[c])) break;
+		}
+		node->found = rvn_search_item_found(&table->base) ? R_TRUE : R_FALSE;
+		if (!node->found) continue;
+		tree->found++;
+		for (parent = node->parent; parent != &tree->root && !parent->leads; parent = parent->parent) parent->leads = R_TRUE;
+	}
+	for (i = 1; i < tree->node_cap; i++) {
+		rvn_tree_node_t* node = tree->nodes[i];
+		if (!node || node->search == tree->search_number) continue;
+		/* a branch that leads to a match is open; the others are as they were */
+		node->search = tree->search_number;
+		node->open = node->leads || node->expanded;
+	}
+}
+
+/* Is the branch of a node shown open? */
+static int rvn_tree_node_open(const rvn_tree_t* tree, const rvn_tree_node_t* node) {
+	return tree->searched ? node->open : node->expanded;
+}
+
 /* Makes the rows shown: the nodes whose parents are all open, from the top (no recursion). */
-static void rvn_tree_flatten(rvn_tree_t* tree) {
+static void rvn_tree_flatten(rvn_table_t* table) {
+	rvn_tree_t* tree = table->tree;
 	rvn_tree_node_t* parent = &tree->root;
 	uint32_t i = 0;
 	int depth = 0;
+	if (tree->searched) rvn_tree_find(table);
 	tree->stamp++;
 	tree->row_count = 0;
 	for (;;) {
 		if (i < parent->child_count) {
 			rvn_tree_node_t* child = parent->children[i];
 			child->index = (int)i;
+			if (tree->searched) {
+				if (!parent->whole && !child->found && !child->leads) {
+					i++;
+					continue;
+				}
+				child->whole = parent->whole || child->found;
+			}
 			child->depth = depth;
 			child->row = (int)tree->row_count;
 			child->stamp = tree->stamp;
 			RVN_ARRAY_RESERVE(tree->rows, tree->row_cap, tree->row_count + 1);
 			tree->rows[tree->row_count++] = child;
-			if (child->expanded && child->child_count > 0) {
+			if (rvn_tree_node_open(tree, child) && child->child_count > 0) {
 				parent = child;
 				i = 0;
 				depth++;
@@ -262,7 +338,7 @@ static void rvn_tree_detach(rvn_table_t* table) {
 	uint32_t i;
 	int row;
 	if (tree->detached || tree->is_virtual) return;
-	if (tree->rows_dirty) rvn_tree_flatten(tree);
+	if (tree->rows_dirty) rvn_tree_flatten(table);
 	tree->marked_count = 0;
 	if (table->multi) {
 		for (i = 0; i < table->range_count; i++) {
@@ -272,7 +348,12 @@ static void rvn_tree_detach(rvn_table_t* table) {
 	} else if (table->selected >= 0 && (uint32_t)table->selected < tree->row_count) {
 		rvn_tree_mark(tree, tree->rows[table->selected]);
 	}
-	tree->selected_id = rvn_tree_row_id(tree, table->selected);
+	/* and those that a search hides */
+	for (i = 0; i < tree->held_count; i++) {
+		rvn_tree_node_t* node = rvn_tree_node(tree, tree->held[i]);
+		if (node) rvn_tree_mark(tree, node);
+	}
+	tree->selected_id = table->selected < 0 && tree->held_selected ? tree->held_selected : rvn_tree_row_id(tree, table->selected);
 	tree->anchor_id = rvn_tree_row_id(tree, table->anchor);
 	tree->focus_id = rvn_tree_row_id(tree, table->focus);
 	tree->edit_id = table->editing ? rvn_tree_row_id(tree, table->edit_row) : 0;
@@ -295,14 +376,23 @@ static void rvn_tree_attach(rvn_table_t* table) {
 	rvn_tree_t* tree = table->tree;
 	uint32_t i;
 	int first = -1;
-	rvn_tree_flatten(tree);
+	rvn_tree_flatten(table);
 	tree->detached = R_FALSE;
+	tree->held_count = 0;
+	tree->held_selected = 0;
 	table->range_count = 0;
 	for (i = 0; i < tree->marked_count; i++) {
 		rvn_tree_node_t* node = rvn_tree_node(tree, tree->marked[i]);
 		int row;
 		if (!node || !node->mark) continue;
 		node->mark = R_FALSE;
+		/* a node that a search hides stays selected, out of the rows */
+		if (tree->searched && rvn_tree_node_row(tree, node) < 0) {
+			RVN_ARRAY_RESERVE(tree->held, tree->held_cap, tree->held_count + 1);
+			tree->held[tree->held_count++] = node->id;
+			if (node->id == tree->selected_id) tree->held_selected = node->id;
+			continue;
+		}
 		/* a node hidden in a closed branch: the branch is selected */
 		row = rvn_tree_kept_row(tree, node->id);
 		if (row < 0) continue;
@@ -311,7 +401,7 @@ static void rvn_tree_attach(rvn_table_t* table) {
 	}
 	tree->marked_count = 0;
 	(void)first;
-	table->selected = table->mode == R_TABLE_SELECTION_NONE ? -1 : rvn_tree_kept_row(tree, tree->selected_id);
+	table->selected = table->mode == R_TABLE_SELECTION_NONE || tree->held_selected ? -1 : rvn_tree_kept_row(tree, tree->selected_id);
 	/* (multiple selection: the selected row is one of the selection, the first one when its own node went away) */
 	if (table->multi && table->selected < 0) table->selected = table->range_count > 0 ? table->ranges[0].first : -1;
 	table->anchor = rvn_tree_kept_row(tree, tree->anchor_id);
@@ -337,13 +427,27 @@ static void rvn_tree_sync(rvn_table_t* table) {
 	rvn_tree_t* tree = table->tree;
 	if (tree->is_virtual) return;
 	if (tree->detached) rvn_tree_attach(table);
-	else if (tree->rows_dirty) rvn_tree_flatten(tree);
+	else if (tree->rows_dirty) rvn_tree_flatten(table);
 }
 
 /* The tree changed: the table lays out and paints again, the screen readers are told. */
 static void rvn_tree_changed(rvn_table_t* table) {
 	rvn_a11y_structure_changed();
+	/* (the rows of a virtual tree have other numbers; a stored one makes its rows when asked) */
+	if (table->tree->is_virtual) rvn_search_refresh(&table->base);
+	else rvn_search_grew(&table->base);
 	rvn_widget_invalidate_layout(&table->base);
+}
+
+void rvn_tree_forget_held(rvn_table_t* table) {
+	table->tree->held_count = 0;
+	table->tree->held_selected = 0;
+}
+
+void rvn_tree_cells_changed(rvn_table_t* table) {
+	if (!table->tree->searched) return;
+	rvn_tree_detach(table);
+	rvn_tree_changed(table);
 }
 
 /* Splits "a|b|c" into the cells of a node. */
@@ -744,7 +848,7 @@ int rvn_tree_row(rvn_table_t* table, int row, rvn_tree_row_t* out) {
 		out->node = node->id;
 		out->depth = node->depth;
 		out->expandable = node->child_count > 0 || node->lazy;
-		out->expanded = node->expanded && out->expandable;
+		out->expanded = rvn_tree_node_open(tree, node) && out->expandable;
 		out->index = node->index;
 		out->siblings = (int)node->parent->child_count;
 		out->icon = node->icon;
@@ -853,7 +957,7 @@ static int rvn_tree_node_set_expanded(rvn_table_t* table, rvn_tree_node_t* node,
 	Rid id = table->base.id;
 	int number = node->id;
 	expanded = expanded != 0;
-	if (node == &tree->root || node->expanded == expanded) return R_TRUE;
+	if (node == &tree->root || (node->expanded == expanded && (!tree->searched || node->open == expanded))) return R_TRUE;
 	if (!expanded) {
 		/* (the editor of the node itself stays) */
 		rvn_tree_close_editor_in(table, node, R_FALSE);
@@ -861,6 +965,7 @@ static int rvn_tree_node_set_expanded(rvn_table_t* table, rvn_tree_node_t* node,
 	}
 	rvn_tree_detach(table);
 	node->expanded = expanded;
+	node->open = expanded ? R_TRUE : R_FALSE;
 	rvn_tree_changed(table);
 	if (tree->expand_callback) {
 		tree->expand_callback(id, number, expanded, tree->expand_user);
@@ -880,6 +985,15 @@ static void rvn_tree_set_row_expanded(rvn_widget_t* widget, int row, int expande
 		return;
 	} else {
 		rvn_tree_node_t* node = rvn_tree_row_node(table, row);
+		if (node && table->tree->searched && node->child_count > 0) {
+			/* during a search, for the time of the search */
+			if (!expanded) rvn_tree_close_editor_in(table, node, R_FALSE);
+			if (!rvn_widget_get(id)) return;
+			rvn_tree_detach(table);
+			node->open = expanded ? R_TRUE : R_FALSE;
+			rvn_tree_changed(table);
+			return;
+		}
 		if (!node || !rvn_tree_node_set_expanded(table, node, expanded)) return;
 	}
 	if (notify && rvn_widget_get(id) && rvn_tree_selection_print(table) != before) rvn_tree_notify_selection(table);
@@ -1022,8 +1136,8 @@ int rvn_tree_key(rvn_widget_t* widget, const REvent* event) {
 	/* with cells to edit, the keys act on the tree in its own column only */
 	if (rvn_table_has_editable(table) && rvn_table_current_column(table) > 0) return R_FALSE;
 	if (count == 0 || table->mode == R_TABLE_SELECTION_NONE) return R_FALSE;
-	if (row < 0) {
-		rvn_table_select_input(widget, 0, 0);
+	if (!rvn_search_is_shown(widget, row)) {
+		if (rvn_search_shown(widget, count) > 0) rvn_table_select_input(widget, rvn_search_row(widget, 0), 0);
 		return R_TRUE;
 	}
 	if (!rvn_tree_row(table, row, &info)) return R_FALSE;
@@ -1044,8 +1158,9 @@ int rvn_tree_key(rvn_widget_t* widget, const REvent* event) {
 	}
 	if (info.expanded && row + 1 < count) {
 		rvn_tree_row_t next;
-		if (rvn_tree_row(table, row + 1, &next) && next.depth > info.depth) {
-			rvn_table_select_input(widget, row + 1, 0);
+		int below = rvn_search_move(widget, row, 1, count);
+		if (below > row && rvn_tree_row(table, below, &next) && next.depth > info.depth) {
+			rvn_table_select_input(widget, below, 0);
 			return R_TRUE;
 		}
 	}
@@ -1059,7 +1174,9 @@ static int rvn_tree_search(rvn_table_t* table, int start) {
 	int count = rvn_table_count(table), i;
 	for (i = 0; i < count; i++) {
 		int row = (start + i) % count;
-		const char* text = rvn_tree_cell(table, row, 0);
+		const char* text;
+		if (!rvn_search_is_shown(&table->base, row)) continue;
+		text = rvn_tree_cell(table, row, 0);
 		while (*text == ' ') text++;
 		if (rvn_strnicmp(text, table->tree->search, length) == 0) return row;
 	}
@@ -1098,6 +1215,91 @@ int rvn_tree_text(rvn_widget_t* widget, const REvent* event) {
 	}
 	return R_TRUE;
 }
+
+/* ---------------------------------------------------------------------------
+ *  The search (widgets/search.c)
+ * ------------------------------------------------------------------------- */
+
+/* The rows of a virtual tree that are open, as many as there is time for. */
+static int rvn_vtree_filter(rvn_table_t* table, int restart, int* found) {
+	rvn_tree_t* tree = table->tree;
+	rvn_widget_t* widget = &table->base;
+	int step = 0;
+	if (restart) {
+		tree->scan = tree->above_shown = tree->found = 0;
+		tree->inside = tree->first_found = -1;
+		rvn_search_begin(widget);
+	}
+	for (; tree->scan < tree->vroot.below; tree->scan++) {
+		rvn_vrow_t where;
+		int row = tree->scan, key, matches;
+		uint32_t c;
+		if (step > 0 && step % 64 == 0 && rvn_search_late()) break;
+		step++;
+		if (!rvn_vtree_resolve(tree, row, &where)) break;
+		key = rvn_vtree_key(table, &where);
+		rvn_search_item_begin(widget);
+		for (c = 0; c < table->column_count && tree->text_callback; c++) {
+			if (table->columns[c].kind != 0) continue;
+			if (rvn_search_text(widget, tree->text_callback(widget->id, key, (int)c, tree->user))) break;
+		}
+		/* (the application changed the tree, or the search, from its callback: it starts again) */
+		if (!rvn_widget_alive(widget) || table->tree != tree || !tree->is_virtual || tree->scan != row) return R_FALSE;
+		matches = rvn_search_item_found(widget);
+		/* the rows it is under, by level */
+		RVN_ARRAY_RESERVE(tree->above, tree->above_cap, (uint32_t)where.depth + 1);
+		tree->above[where.depth] = row;
+		if (tree->above_shown > where.depth) tree->above_shown = where.depth;
+		if (tree->inside >= where.depth) tree->inside = -1;
+		if (!matches && tree->inside < 0) continue;
+		if (matches) {
+			if (tree->found++ == 0) tree->first_found = row;
+			if (tree->inside < 0) tree->inside = where.depth;
+		}
+		/* those that lead to it first */
+		for (; tree->above_shown <= where.depth; tree->above_shown++) rvn_search_put(widget, tree->above[tree->above_shown]);
+	}
+	*found = tree->found;
+	return tree->scan >= tree->vroot.below;
+}
+
+static int rvn_tree_table_filter(rvn_widget_t* widget, int restart, int* found) {
+	rvn_table_t* table = (rvn_table_t*)widget;
+	rvn_tree_t* tree = table->tree;
+	int active = rvn_search_active(widget);
+	if (tree->is_virtual) {
+		tree->searched = R_FALSE;
+		return !active || rvn_vtree_filter(table, restart, found);
+	}
+	if (restart) {
+		/* (the selection is held by the nodes before the rows are others) */
+		rvn_tree_detach(table);
+		tree->searched = active;
+		tree->search_number++;
+	}
+	rvn_tree_sync(table);
+	*found = active ? tree->found : 0;
+	return R_TRUE;
+}
+
+/* The first node that matches is selected, not the branches that lead to it. */
+static void rvn_tree_table_search_enter(rvn_widget_t* widget) {
+	rvn_table_t* table = (rvn_table_t*)widget;
+	rvn_tree_t* tree = table->tree;
+	int count = rvn_search_shown(widget, rvn_table_count(table)), row;
+	if (count == 0 || rvn_search_is_shown(widget, rvn_tree_cursor(table))) return;
+	row = rvn_search_row(widget, 0);
+	if (tree->is_virtual && rvn_search_active(widget) && tree->first_found >= 0) row = tree->first_found;
+	else if (tree->searched) while (row + 1 < count && !tree->rows[row]->found) row++;
+	rvn_table_select_input(widget, row, 0);
+}
+
+const rvn_search_ops_t rvn_tree_table_search = {
+	.filter = rvn_tree_table_filter,
+	.changed = rvn_table_search_changed,
+	.enter = rvn_tree_table_search_enter,
+	.top = rvn_table_search_top
+};
 
 /* ---------------------------------------------------------------------------
  *  XML and the screen readers
@@ -1303,7 +1505,10 @@ void Rtree_table_set_node_cell(Rid id, int node, int column, const char* text) {
 		return;
 	}
 	if (table->tree->columns < table->column_count) rvn_tree_columns_changed(table);
-	if (rvn_str_set(&found->cells[column], text && text[0] ? text : NULL)) rvn_widget_invalidate_paint(&table->base);
+	if (rvn_str_set(&found->cells[column], text && text[0] ? text : NULL)) {
+		rvn_tree_cells_changed(table);
+		rvn_widget_invalidate_paint(&table->base);
+	}
 }
 
 const char* Rtree_table_get_node_cell(Rid id, int node, int column) {
@@ -1449,11 +1654,20 @@ void Rtree_table_select_node(Rid id, int node) {
 	if (!rvn_widget_get(id)) return;
 	if (table->base.window && table->base.window->needs_layout) rvn_window_layout(table->base.window);
 	rvn_table_select(&table->base, row, R_FALSE);
+	/* (a node that a search hides is selected all the same, and seen when the search ends) */
+	if (row < 0 && node > 0 && table->tree->searched && table->mode != R_TABLE_SELECTION_NONE && rvn_tree_node(table->tree, node)) {
+		rvn_tree_t* tree = table->tree;
+		RVN_ARRAY_RESERVE(tree->held, tree->held_cap, 1);
+		tree->held[0] = tree->held_selected = node;
+		tree->held_count = 1;
+	}
 }
 
 int Rtree_table_get_selected_node(Rid id) {
 	RVN_TREE_TABLE(table, id, 0);
-	return Rtree_table_get_row_node(id, rvn_table_count(table) > 0 ? table->selected : -1);
+	int count = rvn_table_count(table);
+	if (table->selected < 0 && table->tree->held_selected) return table->tree->held_selected;
+	return Rtree_table_get_row_node(id, count > 0 ? table->selected : -1);
 }
 
 void Rtree_table_set_expanded_callback(Rid id, RTreeTableExpandCallback callback, void* user_data) {

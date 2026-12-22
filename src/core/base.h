@@ -261,6 +261,8 @@ int rvn_utf8_count(const char* text, int length);
 uint32_t rvn_utf8_fold(uint32_t codepoint);
 /** R_TRUE when `text` contains `part`, compared folded (rvn_utf8_fold); an empty part is in every text. */
 int rvn_utf8_contains_folded(const char* text, const char* part);
+/** As rvn_utf8_contains_folded; `from` and `to` (each may be NULL) receive the bytes of the first place it is found at. */
+int rvn_utf8_find_folded(const char* text, const char* part, int* from, int* to);
 
 /* ---------------------------------------------------------------------------
  *  Errors (core/error.c)
