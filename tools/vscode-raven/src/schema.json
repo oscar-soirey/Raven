@@ -3559,7 +3559,7 @@
 		},
 		{
 			"name": "NodeGraph",
-			"description": "Nodes linked by wires: Node elements (Input, Output, any widget), Link and Type elements.",
+			"description": "Nodes linked by wires: Node elements (Input, Output, any widget), Link, Type and Group elements.",
 			"children": "none",
 			"attributes": [
 				{

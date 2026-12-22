@@ -16577,6 +16577,108 @@ def Rnode_graph_get_input_link(graph, input_pin):
     return _lib.Rnode_graph_get_input_link(graph, input_pin)
 
 
+_lib.Rnode_graph_add_group.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float]
+_lib.Rnode_graph_add_group.restype = ctypes.c_int
+
+
+def Rnode_graph_add_group(graph, title, x, y, width, height):
+    """Adds a group: a titled frame behind the nodes, to say what a part
+    of the graph is for. Dragged by its title, it takes along the nodes and
+    the groups that are whole inside it; its corner resizes it. x, y: its
+    top-left corner on the canvas. Returns its number (never that of a
+    node), or 0."""
+    return _lib.Rnode_graph_add_group(graph, _s(title), x, y, width, height)
+
+
+_lib.Rnode_graph_remove_group.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rnode_graph_remove_group.restype = None
+
+
+def Rnode_graph_remove_group(graph, group):
+    """Removes a group; what it holds stays."""
+    _lib.Rnode_graph_remove_group(graph, group)
+
+
+_lib.Rnode_graph_get_group_count.argtypes = [ctypes.c_uint32]
+_lib.Rnode_graph_get_group_count.restype = ctypes.c_int
+
+
+def Rnode_graph_get_group_count(graph):
+    return _lib.Rnode_graph_get_group_count(graph)
+
+
+_lib.Rnode_graph_get_group.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rnode_graph_get_group.restype = ctypes.c_int
+
+
+def Rnode_graph_get_group(graph, index):
+    return _lib.Rnode_graph_get_group(graph, index)
+
+
+_lib.Rnode_graph_set_group_title.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_char_p]
+_lib.Rnode_graph_set_group_title.restype = None
+
+
+def Rnode_graph_set_group_title(graph, group, title):
+    _lib.Rnode_graph_set_group_title(graph, group, _s(title))
+
+
+_lib.Rnode_graph_get_group_title.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rnode_graph_get_group_title.restype = ctypes.c_char_p
+
+
+def Rnode_graph_get_group_title(graph, group):
+    return _r(_lib.Rnode_graph_get_group_title(graph, group))
+
+
+_lib.Rnode_graph_set_group_rect.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float]
+_lib.Rnode_graph_set_group_rect.restype = None
+
+
+def Rnode_graph_set_group_rect(graph, group, x, y, width, height):
+    """Moves or resizes a group alone: the nodes stay where they are."""
+    _lib.Rnode_graph_set_group_rect(graph, group, x, y, width, height)
+
+
+_lib.Rnode_graph_get_group_rect.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]
+_lib.Rnode_graph_get_group_rect.restype = None
+
+
+def Rnode_graph_get_group_rect(graph, group):
+    x_ = ctypes.c_float()
+    y_ = ctypes.c_float()
+    width_ = ctypes.c_float()
+    height_ = ctypes.c_float()
+    _lib.Rnode_graph_get_group_rect(graph, group, ctypes.byref(x_), ctypes.byref(y_), ctypes.byref(width_), ctypes.byref(height_))
+    return (x_.value, y_.value, width_.value, height_.value)
+
+
+_lib.Rnode_graph_set_group_color.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float]
+_lib.Rnode_graph_set_group_color.restype = None
+
+
+def Rnode_graph_set_group_color(graph, group, r, g, b):
+    """Color of the frame and of its title; a negative component restores the color of the look."""
+    _lib.Rnode_graph_set_group_color(graph, group, r, g, b)
+
+
+_lib.Rnode_graph_is_group_selected.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rnode_graph_is_group_selected.restype = ctypes.c_int
+
+
+def Rnode_graph_is_group_selected(graph, group):
+    return _lib.Rnode_graph_is_group_selected(graph, group)
+
+
+_lib.Rnode_graph_get_group_at.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_float]
+_lib.Rnode_graph_get_group_at.restype = ctypes.c_int
+
+
+def Rnode_graph_get_group_at(graph, x, y):
+    """The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group)."""
+    return _lib.Rnode_graph_get_group_at(graph, x, y)
+
+
 _lib.Rnode_graph_set_view.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float]
 _lib.Rnode_graph_set_view.restype = None
 
@@ -16789,6 +16891,26 @@ def Rnode_graph_set_removed_callback(graph, callback, user_data=None):
     it is removed. Without this callback the Delete key only removes
     links: the application decides whether nodes can be deleted."""
     _lib.Rnode_graph_set_removed_callback(graph, _callback(RNodeGraphItemCallback, _adapt_RNodeGraphItemCallback, callback), user_data)
+
+
+_lib.Rnode_graph_set_group_changed_callback.argtypes = [ctypes.c_uint32, RNodeGraphItemCallback, ctypes.c_void_p]
+_lib.Rnode_graph_set_group_changed_callback.restype = None
+
+
+def Rnode_graph_set_group_changed_callback(graph, callback, user_data=None):
+    """Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual."""
+    _lib.Rnode_graph_set_group_changed_callback(graph, _callback(RNodeGraphItemCallback, _adapt_RNodeGraphItemCallback, callback), user_data)
+
+
+_lib.Rnode_graph_set_group_removed_callback.argtypes = [ctypes.c_uint32, RNodeGraphItemCallback, ctypes.c_void_p]
+_lib.Rnode_graph_set_group_removed_callback.restype = None
+
+
+def Rnode_graph_set_group_removed_callback(graph, callback, user_data=None):
+    """Called when the user deletes a selected group (the Delete key),
+    before it is removed. Without this callback the Delete key leaves the
+    groups."""
+    _lib.Rnode_graph_set_group_removed_callback(graph, _callback(RNodeGraphItemCallback, _adapt_RNodeGraphItemCallback, callback), user_data)
 
 
 _lib.Rnode_graph_set_activated_callback.argtypes = [ctypes.c_uint32, RNodeGraphItemCallback, ctypes.c_void_p]

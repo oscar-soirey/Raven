@@ -1481,6 +1481,140 @@ static void test_node_graph_minimap(void) {
 	Rshutdown();
 }
 
+static int g_group_changed, g_group_removed, g_group_last, g_group_moved;
+static void on_group_changed(Rid graph, int item, void* user_data) {
+	(void)graph;
+	(void)user_data;
+	g_group_changed++;
+	g_group_last = item;
+}
+static void on_group_removed(Rid graph, int item, void* user_data) {
+	(void)user_data;
+	/* (it can still be read) */
+	CHECK_STR(Rnode_graph_get_group_title(graph, item), "Noise");
+	g_group_removed++;
+}
+static void on_group_moved(Rid graph, int item, void* user_data) {
+	(void)graph;
+	(void)item;
+	(void)user_data;
+	g_group_moved++;
+}
+
+/* Groups: moved by their title with what is whole inside, resized by their corner, deleted alone. */
+static void test_node_graph_groups(void) {
+	Rid window, graph;
+	int in, half, group, inner, other;
+	float x, y, w, h;
+
+	CHECK(test_init(0));
+	window = make_window("<Window Width=\"900\" Height=\"600\"><NodeGraph Name=\"g\">"
+		"<Group Title=\"Noise\" X=\"40\" Y=\"40\" Width=\"400\" Height=\"300\" Color=\"#FF9F0A\"/>"
+		"<Group Title=\"Inner\" X=\"60\" Y=\"200\" Width=\"100\" Height=\"80\"/>"
+		"<Node Name=\"in\" Title=\"In\" X=\"100\" Y=\"100\"/><Node Name=\"half\" Title=\"Half\" X=\"400\" Y=\"100\"/>"
+		"</NodeGraph></Window>");
+	graph = Rwidget_find(window, "g");
+	in = Rnode_graph_find_node(graph, "in");
+	half = Rnode_graph_find_node(graph, "half");
+	CHECK(Rnode_graph_get_group_count(graph) == 2);
+	group = Rnode_graph_get_group(graph, 0);
+	inner = Rnode_graph_get_group(graph, 1);
+	CHECK(group && inner && group != inner && group != in && Rnode_graph_get_group(graph, 2) == 0);
+	CHECK_STR(Rnode_graph_get_group_title(graph, group), "Noise");
+	CHECK(Rnode_graph_get_group_at(graph, 300.0f, 300.0f) == group);
+	CHECK(Rnode_graph_get_group_at(graph, 100.0f, 250.0f) == inner);
+	CHECK(Rnode_graph_get_group_at(graph, 800.0f, 500.0f) == 0);
+	Rnode_graph_set_group_changed_callback(graph, on_group_changed, NULL);
+	Rnode_graph_set_moved_callback(graph, on_group_moved, NULL);
+
+	/* by the title: the node inside and the group inside follow, the node half outside stays */
+	g_group_changed = g_group_moved = 0;
+	drag(window, 200.0f, 52.0f, 250.0f, 82.0f);
+	Rnode_graph_get_group_rect(graph, group, &x, &y, &w, &h);
+	CHECK(x == 90.0f && y == 70.0f && w == 400.0f && h == 300.0f);
+	Rnode_graph_get_group_rect(graph, inner, &x, &y, NULL, NULL);
+	CHECK(x == 110.0f && y == 230.0f);
+	Rnode_graph_get_node_position(graph, in, &x, &y);
+	CHECK(x == 150.0f && y == 130.0f);
+	Rnode_graph_get_node_position(graph, half, &x, &y);
+	CHECK(x == 400.0f && y == 100.0f);
+	CHECK(g_group_changed == 2 && g_group_moved == 1);
+	CHECK(Rnode_graph_is_group_selected(graph, group) && !Rnode_graph_is_group_selected(graph, inner));
+	CHECK(Rnode_graph_get_selection_count(graph) == 0);
+
+	/* a click does not move it, and tells nothing */
+	g_group_changed = 0;
+	click_at(window, 250.0f, 82.0f);
+	CHECK(g_group_changed == 0);
+
+	/* the corner: its size alone, not under a minimum */
+	drag(window, 485.0f, 365.0f, 535.0f, 385.0f);
+	Rnode_graph_get_group_rect(graph, group, &x, &y, &w, &h);
+	CHECK(x == 90.0f && y == 70.0f && w == 450.0f && h == 320.0f);
+	CHECK(g_group_changed == 1 && g_group_last == group);
+	drag(window, 535.0f, 385.0f, 0.0f, 0.0f);
+	Rnode_graph_get_group_rect(graph, group, NULL, NULL, &w, &h);
+	CHECK(w >= 40.0f && h >= 40.0f && w < 200.0f);
+	Rnode_graph_get_node_position(graph, in, &x, &y);
+	CHECK(x == 150.0f && y == 130.0f);
+	Rnode_graph_set_group_rect(graph, group, 90.0f, 70.0f, 400.0f, 300.0f);
+
+	/* Escape puts everything back */
+	Rwindow_inject_mouse_move(window, 250.0f, 82.0f);
+	Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_TRUE);
+	Rwindow_inject_mouse_move(window, 350.0f, 182.0f);
+	Rnode_graph_get_node_position(graph, in, &x, &y);
+	CHECK(x == 250.0f && y == 230.0f);
+	Rwidget_focus(graph);
+	test_key(window, R_KEY_ESCAPE, 0);
+	Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_FALSE);
+	Rnode_graph_get_node_position(graph, in, &x, &y);
+	CHECK(x == 150.0f && y == 130.0f);
+	Rnode_graph_get_group_rect(graph, group, &x, &y, NULL, NULL);
+	CHECK(x == 90.0f && y == 70.0f);
+
+	/* removed by the application in the middle of a drag */
+	other = Rnode_graph_add_group(graph, "Other", 600.0f, 400.0f, 10.0f, 10.0f);
+	Rnode_graph_get_group_rect(graph, other, NULL, NULL, &w, &h);
+	CHECK(w > 10.0f && h > 10.0f);
+	Rwindow_inject_mouse_move(window, 610.0f, 410.0f);
+	Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_TRUE);
+	Rwindow_inject_mouse_move(window, 630.0f, 430.0f);
+	Rnode_graph_remove_group(graph, other);
+	Rwindow_inject_mouse_move(window, 650.0f, 450.0f);
+	Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_FALSE);
+	CHECK(Rnode_graph_get_group_count(graph) == 2);
+
+	/* the Delete key: only when the application listens, and the nodes stay */
+	click_at(window, 250.0f, 82.0f);
+	Rwidget_focus(graph);
+	test_key(window, R_KEY_DELETE, 0);
+	CHECK(Rnode_graph_get_group_count(graph) == 2);
+	Rnode_graph_set_group_removed_callback(graph, on_group_removed, NULL);
+	g_group_removed = 0;
+	test_key(window, R_KEY_DELETE, 0);
+	CHECK(g_group_removed == 1 && Rnode_graph_get_group_count(graph) == 1 && Rnode_graph_get_node_count(graph) == 2);
+
+	/* read only: chosen, not moved */
+	Rnode_graph_set_read_only(graph, R_TRUE);
+	drag(window, 130.0f, 240.0f, 230.0f, 340.0f);
+	Rnode_graph_get_group_rect(graph, inner, &x, &y, NULL, NULL);
+	CHECK(x == 110.0f && y == 230.0f && Rnode_graph_is_group_selected(graph, inner));
+	EXPECT_ERRORS_BEGIN();
+	Rnode_graph_set_group_title(graph, 9999, "x");
+	CHECK_STR(Rnode_graph_get_group_title(graph, 9999), "");
+	Rnode_graph_remove_group(graph, in);
+	EXPECT_ERRORS_END(3);
+	Rnode_graph_clear(graph);
+	CHECK(Rnode_graph_get_group_count(graph) == 0);
+	Rwindow_destroy(window);
+	EXPECT_ERRORS_BEGIN();
+	window = make_window("<Window><NodeGraph><Group Title=\"t\" Width=\"wide\" Bogus=\"1\"/></NodeGraph></Window>");
+	EXPECT_ERRORS_END(2);
+	Rwindow_destroy(window);
+	Rshutdown();
+}
+
 static void test_node_graph_own_strings(void) {
 	Rid graph;
 	int node;
@@ -1635,6 +1769,7 @@ int main(void) {
 	RUN(test_node_graph_editor_hooks);
 	RUN(test_node_graph_own_strings);
 	RUN(test_node_graph_minimap);
+	RUN(test_node_graph_groups);
 	RUN(test_zoomed_content);
 	RUN(test_blur_and_transparency);
 	RUN(test_hooks);

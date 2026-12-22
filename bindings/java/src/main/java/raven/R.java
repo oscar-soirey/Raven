@@ -29654,6 +29654,173 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rnode_graph_add_group$;
+
+    /**
+     * Adds a group: a titled frame behind the nodes, to say what a part
+     * of the graph is for. Dragged by its title, it takes along the nodes and
+     * the groups that are whole inside it; its corner resizes it. x, y: its
+     * top-left corner on the canvas. Returns its number (never that of a
+     * node), or 0.
+     */
+    public static int Rnode_graph_add_group(int graph, String title, float x, float y, float width, float height) {
+        MethodHandle $h = Rnode_graph_add_group$;
+        if ($h == null) Rnode_graph_add_group$ = $h = find("Rnode_graph_add_group", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment title$ = title == null ? MemorySegment.NULL : utf8($a, title);
+            int $r = (int) $h.invokeExact(graph, title$, x, y, width, height);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_remove_group$;
+
+    /**
+     * Removes a group; what it holds stays.
+     */
+    public static void Rnode_graph_remove_group(int graph, int group) {
+        MethodHandle $h = Rnode_graph_remove_group$;
+        if ($h == null) Rnode_graph_remove_group$ = $h = find("Rnode_graph_remove_group", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(graph, group);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_get_group_count$;
+
+    public static int Rnode_graph_get_group_count(int graph) {
+        MethodHandle $h = Rnode_graph_get_group_count$;
+        if ($h == null) Rnode_graph_get_group_count$ = $h = find("Rnode_graph_get_group_count", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(graph);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_get_group$;
+
+    public static int Rnode_graph_get_group(int graph, int index) {
+        MethodHandle $h = Rnode_graph_get_group$;
+        if ($h == null) Rnode_graph_get_group$ = $h = find("Rnode_graph_get_group", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(graph, index);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_group_title$;
+
+    public static void Rnode_graph_set_group_title(int graph, int group, String title) {
+        MethodHandle $h = Rnode_graph_set_group_title$;
+        if ($h == null) Rnode_graph_set_group_title$ = $h = find("Rnode_graph_set_group_title", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment title$ = title == null ? MemorySegment.NULL : utf8($a, title);
+            $h.invokeExact(graph, group, title$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_get_group_title$;
+
+    public static String Rnode_graph_get_group_title(int graph, int group) {
+        MethodHandle $h = Rnode_graph_get_group_title$;
+        if ($h == null) Rnode_graph_get_group_title$ = $h = find("Rnode_graph_get_group_title", FunctionDescriptor.of(ADDRESS, JAVA_INT, JAVA_INT));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact(graph, group);
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_group_rect$;
+
+    /**
+     * Moves or resizes a group alone: the nodes stay where they are.
+     */
+    public static void Rnode_graph_set_group_rect(int graph, int group, float x, float y, float width, float height) {
+        MethodHandle $h = Rnode_graph_set_group_rect$;
+        if ($h == null) Rnode_graph_set_group_rect$ = $h = find("Rnode_graph_set_group_rect", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(graph, group, x, y, width, height);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_get_group_rect$;
+
+    public static void Rnode_graph_get_group_rect(int graph, int group, float[] x, float[] y, float[] width, float[] height) {
+        MethodHandle $h = Rnode_graph_get_group_rect$;
+        if ($h == null) Rnode_graph_get_group_rect$ = $h = find("Rnode_graph_get_group_rect", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment x$ = x == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment y$ = y == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment width$ = width == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment height$ = height == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            $h.invokeExact(graph, group, x$, y$, width$, height$);
+            if (x != null && x.length > 0) x[0] = x$.get(JAVA_FLOAT, 0);
+            if (y != null && y.length > 0) y[0] = y$.get(JAVA_FLOAT, 0);
+            if (width != null && width.length > 0) width[0] = width$.get(JAVA_FLOAT, 0);
+            if (height != null && height.length > 0) height[0] = height$.get(JAVA_FLOAT, 0);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_group_color$;
+
+    /**
+     * Color of the frame and of its title; a negative component restores the color of the look.
+     */
+    public static void Rnode_graph_set_group_color(int graph, int group, float r, float g, float b) {
+        MethodHandle $h = Rnode_graph_set_group_color$;
+        if ($h == null) Rnode_graph_set_group_color$ = $h = find("Rnode_graph_set_group_color", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(graph, group, r, g, b);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_is_group_selected$;
+
+    public static int Rnode_graph_is_group_selected(int graph, int group) {
+        MethodHandle $h = Rnode_graph_is_group_selected$;
+        if ($h == null) Rnode_graph_is_group_selected$ = $h = find("Rnode_graph_is_group_selected", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(graph, group);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_get_group_at$;
+
+    /**
+     * The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group).
+     */
+    public static int Rnode_graph_get_group_at(int graph, float x, float y) {
+        MethodHandle $h = Rnode_graph_get_group_at$;
+        if ($h == null) Rnode_graph_get_group_at$ = $h = find("Rnode_graph_get_group_at", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            int $r = (int) $h.invokeExact(graph, x, y);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rnode_graph_set_view$;
 
     /**
@@ -30029,6 +30196,54 @@ public final class R {
      */
     public static void Rnode_graph_set_removed_callback(int graph, RNodeGraphItemCallback callback) {
         Rnode_graph_set_removed_callback(graph, callback, (MemorySegment) null);
+    }
+
+    private static MethodHandle Rnode_graph_set_group_changed_callback$;
+
+    /**
+     * Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual.
+     */
+    public static void Rnode_graph_set_group_changed_callback(int graph, RNodeGraphItemCallback callback, MemorySegment user_data) {
+        MethodHandle $h = Rnode_graph_set_group_changed_callback$;
+        if ($h == null) Rnode_graph_set_group_changed_callback$ = $h = find("Rnode_graph_set_group_changed_callback", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, ADDRESS));
+        try {
+            $h.invokeExact(graph, upcall(callback), (MemorySegment) (user_data == null ? MemorySegment.NULL : user_data));
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    /**
+     * Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual.
+     */
+    public static void Rnode_graph_set_group_changed_callback(int graph, RNodeGraphItemCallback callback) {
+        Rnode_graph_set_group_changed_callback(graph, callback, (MemorySegment) null);
+    }
+
+    private static MethodHandle Rnode_graph_set_group_removed_callback$;
+
+    /**
+     * Called when the user deletes a selected group (the Delete key),
+     * before it is removed. Without this callback the Delete key leaves the
+     * groups.
+     */
+    public static void Rnode_graph_set_group_removed_callback(int graph, RNodeGraphItemCallback callback, MemorySegment user_data) {
+        MethodHandle $h = Rnode_graph_set_group_removed_callback$;
+        if ($h == null) Rnode_graph_set_group_removed_callback$ = $h = find("Rnode_graph_set_group_removed_callback", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, ADDRESS));
+        try {
+            $h.invokeExact(graph, upcall(callback), (MemorySegment) (user_data == null ? MemorySegment.NULL : user_data));
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    /**
+     * Called when the user deletes a selected group (the Delete key),
+     * before it is removed. Without this callback the Delete key leaves the
+     * groups.
+     */
+    public static void Rnode_graph_set_group_removed_callback(int graph, RNodeGraphItemCallback callback) {
+        Rnode_graph_set_group_removed_callback(graph, callback, (MemorySegment) null);
     }
 
     private static MethodHandle Rnode_graph_set_activated_callback$;

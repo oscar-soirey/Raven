@@ -14,8 +14,8 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1286 of the 1792 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 474 are raw only: call them through the package `raven`, imported as `raw`.
+// 1297 of the 1805 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 476 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
 //   a handle that is not known (229):
@@ -78,7 +78,7 @@
 //     Rmermaid_view_save_svg Rmermaid_view_to_svg Rtest_click_at Rtest_hover_at Rtest_drag_to Rtest_key
 //     Rtest_type_text Rtest_expect_golden Rtest_dump_tree Rtest_save_tree Rtest_save_png
 //
-//   a callback (121):
+//   a callback (123):
 //     Rset_app_event_callback Rtask_post Rtask_run_async Rparallel_for Raction_set_default_handler
 //     Raction_bind_with_parameters Rset_device_reset_callback Rwindow_set_keyboard_callback
 //     Rwindow_set_back_callback Rwindow_set_close_callback Rwindow_set_resize_callback
@@ -110,6 +110,7 @@
 //     Rtimeline_set_selection_callback Rtimeline_set_activated_callback Rtimeline_set_removed_callback
 //     Rnode_graph_set_connect_callback Rnode_graph_set_linked_callback Rnode_graph_set_unlinked_callback
 //     Rnode_graph_set_moved_callback Rnode_graph_set_selection_callback Rnode_graph_set_removed_callback
+//     Rnode_graph_set_group_changed_callback Rnode_graph_set_group_removed_callback
 //     Rnode_graph_set_activated_callback Rnode_graph_set_context_callback
 //     Rnode_graph_set_canvas_activated_callback Rnode_graph_set_wire_dropped_callback
 //     Rnode_graph_set_pin_clicked_callback Rblock_editor_set_changed_callback
@@ -5985,6 +5986,62 @@ node_graph_get_link_input :: proc(graph: Widget, link: i32) -> i32 {
 // Returns: The link that arrives at an input pin, or 0.
 node_graph_get_input_link :: proc(graph: Widget, input_pin: i32) -> i32 {
 	return raw.Rnode_graph_get_input_link(raw.Rid(graph), input_pin)
+}
+
+// Adds a group: a titled frame behind the nodes, to say what a part
+// of the graph is for. Dragged by its title, it takes along the nodes and
+// the groups that are whole inside it; its corner resizes it. x, y: its
+// top-left corner on the canvas. Returns its number (never that of a
+// node), or 0.
+node_graph_add_group :: proc(graph: Widget, title: string, x: f32, y: f32, width: f32, height: f32) -> i32 {
+	buffer_title: [cstring_buffer_size]u8
+	return raw.Rnode_graph_add_group(raw.Rid(graph), to_cstring(title, &buffer_title), x, y, width, height)
+}
+
+// Removes a group; what it holds stays.
+node_graph_remove_group :: proc(graph: Widget, group: i32) {
+	raw.Rnode_graph_remove_group(raw.Rid(graph), group)
+}
+
+node_graph_get_group_count :: proc(graph: Widget) -> i32 {
+	return raw.Rnode_graph_get_group_count(raw.Rid(graph))
+}
+
+node_graph_get_group :: proc(graph: Widget, index: i32) -> i32 {
+	return raw.Rnode_graph_get_group(raw.Rid(graph), index)
+}
+
+node_graph_set_group_title :: proc(graph: Widget, group: i32, title: string) {
+	buffer_title: [cstring_buffer_size]u8
+	raw.Rnode_graph_set_group_title(raw.Rid(graph), group, to_cstring(title, &buffer_title))
+}
+
+node_graph_get_group_title :: proc(graph: Widget, group: i32) -> string {
+	return string(raw.Rnode_graph_get_group_title(raw.Rid(graph), group))
+}
+
+// Moves or resizes a group alone: the nodes stay where they are.
+node_graph_set_group_rect :: proc(graph: Widget, group: i32, x: f32, y: f32, width: f32, height: f32) {
+	raw.Rnode_graph_set_group_rect(raw.Rid(graph), group, x, y, width, height)
+}
+
+node_graph_get_group_rect :: proc(graph: Widget, group: i32) -> (x: f32, y: f32, width: f32, height: f32) {
+	raw.Rnode_graph_get_group_rect(raw.Rid(graph), group, &x, &y, &width, &height)
+	return
+}
+
+// Color of the frame and of its title; a negative component restores the color of the look.
+node_graph_set_group_color :: proc(graph: Widget, group: i32, r: f32, g: f32, b: f32) {
+	raw.Rnode_graph_set_group_color(raw.Rid(graph), group, r, g, b)
+}
+
+node_graph_is_group_selected :: proc(graph: Widget, group: i32) -> bool {
+	return raw.Rnode_graph_is_group_selected(raw.Rid(graph), group) != 0
+}
+
+// The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group).
+node_graph_get_group_at :: proc(graph: Widget, x: f32, y: f32) -> i32 {
+	return raw.Rnode_graph_get_group_at(raw.Rid(graph), x, y)
 }
 
 // What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit).

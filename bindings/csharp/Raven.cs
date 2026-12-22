@@ -12598,6 +12598,59 @@ namespace Raven
         public static extern int Rnode_graph_get_input_link(uint graph, int input_pin);
 
         /// <summary>
+        /// Adds a group: a titled frame behind the nodes, to say what a part
+        /// of the graph is for. Dragged by its title, it takes along the nodes and
+        /// the groups that are whole inside it; its corner resizes it. x, y: its
+        /// top-left corner on the canvas. Returns its number (never that of a
+        /// node), or 0.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnode_graph_add_group(uint graph, [MarshalAs(Utf8.Str)] string title, float x, float y, float width, float height);
+
+        /// <summary>
+        /// Removes a group; what it holds stays.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_remove_group(uint graph, int group);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnode_graph_get_group_count(uint graph);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnode_graph_get_group(uint graph, int index);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_group_title(uint graph, int group, [MarshalAs(Utf8.Str)] string title);
+
+        [DllImport(Lib, EntryPoint = "Rnode_graph_get_group_title", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rnode_graph_get_group_title_(uint graph, int group);
+        public static string Rnode_graph_get_group_title(uint graph, int group) { return Text(Rnode_graph_get_group_title_(graph, group)); }
+
+        /// <summary>
+        /// Moves or resizes a group alone: the nodes stay where they are.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_group_rect(uint graph, int group, float x, float y, float width, float height);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_get_group_rect(uint graph, int group, out float x, out float y, out float width, out float height);
+
+        /// <summary>
+        /// Color of the frame and of its title; a negative component restores the color of the look.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_group_color(uint graph, int group, float r, float g, float b);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnode_graph_is_group_selected(uint graph, int group);
+
+        /// <summary>
+        /// The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rnode_graph_get_group_at(uint graph, float x, float y);
+
+        /// <summary>
         /// What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit).
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
@@ -12709,6 +12762,20 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rnode_graph_set_removed_callback(uint graph, RNodeGraphItemCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_group_changed_callback(uint graph, RNodeGraphItemCallback callback, IntPtr user_data);
+
+        /// <summary>
+        /// Called when the user deletes a selected group (the Delete key),
+        /// before it is removed. Without this callback the Delete key leaves the
+        /// groups.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_group_removed_callback(uint graph, RNodeGraphItemCallback callback, IntPtr user_data);
 
         /// <summary>
         /// Called when the user double-clicks a node (to open what it stands for).

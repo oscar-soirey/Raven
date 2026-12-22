@@ -393,6 +393,7 @@ static const struct { const char* tag; const char* attributes; const char* about
 	{ "Key", "Time|Label|Color", "A moment, on a track of a Timeline." },
 	{ "Marker", "Time|Latitude|Longitude|Label|Color", "A flag on the ruler of a Timeline (Time), or a pin on a MapView (Latitude, Longitude)." },
 	{ "Node", "Name|Title|X|Y|Color|Selected", "A node of a NodeGraph: Input and Output elements, and a widget for its inside." },
+	{ "Group", "Title|X|Y|Width|Height|Color", "A titled frame behind the nodes of a NodeGraph: it takes along what is inside when it is dragged." },
 	{ "Input", "Name|Label|Type", "A pin on the left of a Node." },
 	{ "Output", "Name|Label|Type", "A pin on the right of a Node." },
 	{ "Link", "From|To", "A wire of a NodeGraph, from \"node.output\" to \"node.input\"." },

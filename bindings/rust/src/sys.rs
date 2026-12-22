@@ -5835,6 +5835,26 @@ extern "C" {
     pub fn Rnode_graph_get_link_input(graph: Rid, link: c_int) -> c_int;
     /// Returns: The link that arrives at an input pin, or 0.
     pub fn Rnode_graph_get_input_link(graph: Rid, input_pin: c_int) -> c_int;
+    /// Adds a group: a titled frame behind the nodes, to say what a part
+    /// of the graph is for. Dragged by its title, it takes along the nodes and
+    /// the groups that are whole inside it; its corner resizes it. x, y: its
+    /// top-left corner on the canvas. Returns its number (never that of a
+    /// node), or 0.
+    pub fn Rnode_graph_add_group(graph: Rid, title: *const c_char, x: f32, y: f32, width: f32, height: f32) -> c_int;
+    /// Removes a group; what it holds stays.
+    pub fn Rnode_graph_remove_group(graph: Rid, group: c_int);
+    pub fn Rnode_graph_get_group_count(graph: Rid) -> c_int;
+    pub fn Rnode_graph_get_group(graph: Rid, index: c_int) -> c_int;
+    pub fn Rnode_graph_set_group_title(graph: Rid, group: c_int, title: *const c_char);
+    pub fn Rnode_graph_get_group_title(graph: Rid, group: c_int) -> *const c_char;
+    /// Moves or resizes a group alone: the nodes stay where they are.
+    pub fn Rnode_graph_set_group_rect(graph: Rid, group: c_int, x: f32, y: f32, width: f32, height: f32);
+    pub fn Rnode_graph_get_group_rect(graph: Rid, group: c_int, x: *mut f32, y: *mut f32, width: *mut f32, height: *mut f32);
+    /// Color of the frame and of its title; a negative component restores the color of the look.
+    pub fn Rnode_graph_set_group_color(graph: Rid, group: c_int, r: f32, g: f32, b: f32);
+    pub fn Rnode_graph_is_group_selected(graph: Rid, group: c_int) -> c_int;
+    /// The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group).
+    pub fn Rnode_graph_get_group_at(graph: Rid, x: f32, y: f32) -> c_int;
     /// What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit).
     pub fn Rnode_graph_set_view(graph: Rid, center_x: f32, center_y: f32, zoom: f32);
     pub fn Rnode_graph_get_view(graph: Rid, center_x: *mut f32, center_y: *mut f32, zoom: *mut f32);
@@ -5878,6 +5898,12 @@ extern "C" {
     /// it is removed. Without this callback the Delete key only removes
     /// links: the application decides whether nodes can be deleted.
     pub fn Rnode_graph_set_removed_callback(graph: Rid, callback: RNodeGraphItemCallback, user_data: *mut c_void);
+    /// Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual.
+    pub fn Rnode_graph_set_group_changed_callback(graph: Rid, callback: RNodeGraphItemCallback, user_data: *mut c_void);
+    /// Called when the user deletes a selected group (the Delete key),
+    /// before it is removed. Without this callback the Delete key leaves the
+    /// groups.
+    pub fn Rnode_graph_set_group_removed_callback(graph: Rid, callback: RNodeGraphItemCallback, user_data: *mut c_void);
     /// Called when the user double-clicks a node (to open what it stands for).
     pub fn Rnode_graph_set_activated_callback(graph: Rid, callback: RNodeGraphItemCallback, user_data: *mut c_void);
     pub fn Rnode_graph_set_context_callback(graph: Rid, callback: RNodeGraphContextCallback, user_data: *mut c_void);

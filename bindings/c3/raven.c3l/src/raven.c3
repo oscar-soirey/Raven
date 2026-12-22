@@ -5786,6 +5786,39 @@ fn CInt NodeGraph.get_link_input(self, CInt link) @inline => c::r_node_graph_get
 <* Returns The link that arrives at an input pin, or 0. *>
 fn CInt NodeGraph.get_input_link(self, CInt input_pin) @inline => c::r_node_graph_get_input_link((c::Rid)self, input_pin);
 
+<*
+ Adds a group: a titled frame behind the nodes, to say what a part
+ of the graph is for. Dragged by its title, it takes along the nodes and
+ the groups that are whole inside it; its corner resizes it. x, y: its
+ top-left corner on the canvas. Returns its number (never that of a
+ node), or 0.
+*>
+fn CInt NodeGraph.add_group(self, ZString title, float x, float y, float width, float height) @inline => c::r_node_graph_add_group((c::Rid)self, (char*)title, x, y, width, height);
+
+<* Removes a group; what it holds stays. *>
+fn void NodeGraph.remove_group(self, CInt group) @inline => c::r_node_graph_remove_group((c::Rid)self, group);
+
+fn CInt NodeGraph.get_group_count(self) @inline => c::r_node_graph_get_group_count((c::Rid)self);
+
+fn CInt NodeGraph.get_group(self, CInt index) @inline => c::r_node_graph_get_group((c::Rid)self, index);
+
+fn void NodeGraph.set_group_title(self, CInt group, ZString title) @inline => c::r_node_graph_set_group_title((c::Rid)self, group, (char*)title);
+
+fn ZString NodeGraph.get_group_title(self, CInt group) @inline => (ZString)c::r_node_graph_get_group_title((c::Rid)self, group);
+
+<* Moves or resizes a group alone: the nodes stay where they are. *>
+fn void NodeGraph.set_group_rect(self, CInt group, float x, float y, float width, float height) @inline => c::r_node_graph_set_group_rect((c::Rid)self, group, x, y, width, height);
+
+fn void NodeGraph.get_group_rect(self, CInt group, float* x, float* y, float* width, float* height) @inline => c::r_node_graph_get_group_rect((c::Rid)self, group, x, y, width, height);
+
+<* Color of the frame and of its title; a negative component restores the color of the look. *>
+fn void NodeGraph.set_group_color(self, CInt group, float r, float g, float b) @inline => c::r_node_graph_set_group_color((c::Rid)self, group, r, g, b);
+
+fn bool NodeGraph.is_group_selected(self, CInt group) @inline => c::r_node_graph_is_group_selected((c::Rid)self, group) != 0;
+
+<* The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group). *>
+fn CInt NodeGraph.get_group_at(self, float x, float y) @inline => c::r_node_graph_get_group_at((c::Rid)self, x, y);
+
 <* What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit). *>
 fn void NodeGraph.set_view(self, float center_x, float center_y, float zoom) @inline => c::r_node_graph_set_view((c::Rid)self, center_x, center_y, zoom);
 
@@ -5857,6 +5890,16 @@ fn void NodeGraph.set_selection_callback(self, NodeGraphItemCallback callback, v
  links: the application decides whether nodes can be deleted.
 *>
 fn void NodeGraph.set_removed_callback(self, NodeGraphItemCallback callback, void* user_data) @inline => c::r_node_graph_set_removed_callback((c::Rid)self, (c::RNodeGraphItemCallback)callback, user_data);
+
+<* Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual. *>
+fn void NodeGraph.set_group_changed_callback(self, NodeGraphItemCallback callback, void* user_data) @inline => c::r_node_graph_set_group_changed_callback((c::Rid)self, (c::RNodeGraphItemCallback)callback, user_data);
+
+<*
+ Called when the user deletes a selected group (the Delete key),
+ before it is removed. Without this callback the Delete key leaves the
+ groups.
+*>
+fn void NodeGraph.set_group_removed_callback(self, NodeGraphItemCallback callback, void* user_data) @inline => c::r_node_graph_set_group_removed_callback((c::Rid)self, (c::RNodeGraphItemCallback)callback, user_data);
 
 <* Called when the user double-clicks a node (to open what it stands for). *>
 fn void NodeGraph.set_activated_callback(self, NodeGraphItemCallback callback, void* user_data) @inline => c::r_node_graph_set_activated_callback((c::Rid)self, (c::RNodeGraphItemCallback)callback, user_data);
