@@ -1273,6 +1273,15 @@ static void test_transparent_window(void) {
 		"    <BackgroundBlur Slot.Position=\"60,60\" Slot.Size=\"120,80\" Style=\"Native\" CornerRadius=\"0\" Tint=\"#00000000\" Shadow=\"0\"/>"
 		"  </Canvas>"
 		"</Window>");
+	{
+		RNativeWindow native;
+		memset(&native, 0, sizeof(native));
+		if (Rwindow_get_native_handle(window, &native) && native.system == R_WINDOW_SYSTEM_X11 && !native.transparent) {
+			printf("  skipped: no compositing manager, the window cannot be seen through\n");
+			Rwindow_destroy(window);
+			return;
+		}
+	}
 	capture(window);
 	/* outside the panel: nothing drawn, transparent */
 	CHECK(pixel_at(4, 4)[3] < 8);
