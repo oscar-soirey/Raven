@@ -5,6 +5,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
+# a new push to a pull request stops the run of the push before: nobody waits
+# for it any more, and the macOS runners are few. The other runs all finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   web:
     runs-on: ubuntu-latest

@@ -58,6 +58,17 @@ static void run_for(Rid player, double seconds) {
 	}
 }
 
+/* Runs the loop for up to `seconds` until the time of the player moves: a machine under load may take long to start the clip. */
+static int wait_start(Rid player, double seconds) {
+	double end = Rget_time() + seconds;
+	while (Rmedia_player_get_position(player) <= 0.0) {
+		if (Rget_time() >= end) return R_FALSE;
+		Rwait_frame(0.01);
+		Rmedia_player_get_texture(player);
+	}
+	return R_TRUE;
+}
+
 static void test_clip(void) {
 	events_t e;
 	Rid player = Rmedia_player_create(), texture;
@@ -83,6 +94,7 @@ static void test_clip(void) {
 	Rmedia_player_set_volume(player, 0.2f);
 	Rmedia_player_play(player);
 	CHECK(Rmedia_player_get_state(player) == R_MEDIA_PLAYING);
+	CHECK(wait_start(player, 10.0));
 	run_for(player, 0.8);
 	frames = Rmedia_player_get_frame_count(player);
 	printf("  %d pictures in 0.8 s, at %.3f s\n", frames, Rmedia_player_get_position(player));
