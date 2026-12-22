@@ -49,6 +49,8 @@ static const char rvn_gl_vert[] =
 "/* effects: the pointer (pixels), how much it is over the primitive and how much it is pressed (0..1) */\n"
 "flat out vec4 v_pointer;\n"
 "\n"
+"out vec2 v_pixel;\n"
+"\n"
 "void main() {\n"
 "\tuint kind = in_flags & PRIM_MASK;\n"
 "\tvec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));\n"
@@ -95,6 +97,7 @@ static const char rvn_gl_vert[] =
 "\tv_pointer = (in_flags & 32u) != 0u ? vec4(-1e6, -1e6, 0.0, 0.0)\n"
 "\t\t: vec4(pc.pointer, float((in_flags >> 16) & 255u) / 255.0, float(in_flags >> 24) / 255.0);\n"
 "\n"
+"\tv_pixel = position;\n"
 "\tgl_Position = vec4(position * pc.scale + pc.translate, 0.0, 1.0);\n"
 "}\n";
 static const char rvn_gl_frag[] =
@@ -120,6 +123,7 @@ static const char rvn_gl_frag[] =
 "\n"
 "uniform sampler2D u_texture;\n"
 "uniform bool u_alpha_only;\n"
+"in vec2 v_pixel;\n"
 "/* the frame behind the glass primitives, as captured by the last backdrop command */\n"
 "uniform sampler2D u_backdrop;\n"
 "uniform sampler2D u_backdrop_blur;\n"
@@ -340,7 +344,7 @@ static const char rvn_gl_frag[] =
 "\t * (before the discard and the branches): they choose the mip level of the\n"
 "\t * textures that have mipmaps; the samplers of the others read level 0 only */\n"
 "\tvec2 uv_dx = dFdx(v_uv), uv_dy = dFdy(v_uv);\n"
-"\tvec2 p = vec2(gl_FragCoord.x, 1.0 / v_inv_size.y - gl_FragCoord.y);\n"
+"\tvec2 p = floor(v_pixel) + 0.5;\n"
 "\tif (p.x < v_clip.x || p.y < v_clip.y || p.x >= v_clip.z || p.y >= v_clip.w) discard;\n"
 "\n"
 "\tuint kind = v_flags & PRIM_MASK;\n"

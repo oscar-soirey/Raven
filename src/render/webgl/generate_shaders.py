@@ -11,6 +11,20 @@ import re
 
 root = Path(__file__).resolve().parents[3]
 
+# The pixel being shaded, from the top left corner. Not gl_FragCoord: OpenGL
+# counts its rows from the bottom, and Mesa has given it from the wrong end in
+# a texture drawn after a window (EGL on X11). The vertex shader hands the
+# position over instead; the middle of the pixel is found again exactly, so
+# the edges of the clip fall where they do in the other backends.
+FRAG_COORD = "vec2 p = gl_FragCoord.xy;"
+PIXEL = "vec2 p = floor(v_pixel) + 0.5;"
+
+
+def replace_once(source, old, new):
+    assert source.count(old) == 1, old
+    return source.replace(old, new)
+
+
 def c_string(name, source):
     return f"static const char {name}[] =\n" + "\n".join(
         json.dumps(line + "\n") for line in source.splitlines()) + ";\n"
@@ -28,18 +42,20 @@ for stage in ("vert", "frag"):
         source = source.replace("gl_VertexIndex", "gl_VertexID")
         source = source.replace("v_inv_size = pc.scale * 0.5;",
                                 "v_inv_size = abs(pc.scale) * 0.5;")
+        source = replace_once(source, "void main() {",
+                              "out vec2 v_pixel;\n\nvoid main() {")
+        source = replace_once(source, "\tgl_Position = ",
+                              "\tv_pixel = position;\n\tgl_Position = ")
     else:
-        source = source.replace(
-            "vec2 p = gl_FragCoord.xy;",
-            "vec2 p = vec2(gl_FragCoord.x, "
-            "1.0 / v_inv_size.y - gl_FragCoord.y);")
+        source = replace_once(source, FRAG_COORD, PIXEL)
         source = source.replace(
             "vec4 texel = textureGrad(u_texture, v_uv, uv_dx, uv_dy);",
             "vec4 texel = textureGrad(u_texture, v_uv, uv_dx, uv_dy);\n"
             "        if (u_alpha_only) texel = vec4(1.0, 1.0, 1.0, texel.r);")
         source = source.replace("uniform sampler2D u_texture;",
                                 "uniform sampler2D u_texture;\n"
-                                "uniform bool u_alpha_only;")
+                                "uniform bool u_alpha_only;\n"
+                                "in vec2 v_pixel;")
         # Every textureLod in the reference fragment shader samples a backdrop.
         source = source.replace("textureLod(", "backdrop_sample(")
         at = source.index("/* Rounded box")
@@ -91,9 +107,9 @@ names = {"rvn_v_uv": "v_uv", "rvn_v_rect": "v_rect",
          "rvn_backdrop_blur": "u_backdrop_blur", "rvn_backdrop": "u_backdrop"}
 for old, new in names.items():
     common = common.replace(old, new)
-common = common.replace("vec2 p = gl_FragCoord.xy;",
-                        "vec2 p = vec2(gl_FragCoord.x, "
-                        "1.0 / v_inv_size.y - gl_FragCoord.y);")
+common = replace_once(common, FRAG_COORD, PIXEL)
+common = replace_once(common, "uniform sampler2D u_texture;",
+                      "uniform sampler2D u_texture;\nin vec2 v_pixel;")
 common = common.replace("screen * v_inv_size",
                         "vec2(screen.x * v_inv_size.x, "
                         "1.0 - screen.y * v_inv_size.y)")
