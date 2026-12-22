@@ -2855,7 +2855,7 @@ What Raven does not do yet, by area. Contributions are welcome.
   joining is done.
 - Spell checking on iOS, Android and the web, and misspelled words reported
   to screen readers.
-- In the text editor: a language server client; folding by the tags of markup (XML and HTML fold by indentation).
+- In the text editor: a language server client.
 
 **Windows and docking**
 - Dragging from a Raven window to another application on X11 and Wayland

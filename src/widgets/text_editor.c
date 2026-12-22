@@ -1427,7 +1427,8 @@ static void rvn_ed_update_match(rvn_text_editor_t* ed) {
  *
  *  A line starts a region when it opens a bracket of code that closes on a
  *  later line: the region ends on the line before the closing one, which
- *  stays visible. Else, when the lines after it are more indented: the
+ *  stays visible. In markup, when it opens an element that closes on a
+ *  later line, the same way. Else, when the lines after it are more indented: the
  *  region ends on the last of them that is not blank. Brackets count with a
  *  language that has code (not markup, not formatted text).
  * ------------------------------------------------------------------------- */
@@ -1493,9 +1494,97 @@ static int rvn_ed_open_brackets(rvn_text_editor_t* ed, int line, int* columns, i
 	return out;
 }
 
+/** An element of markup that is open while its lines are read. */
+typedef struct rvn_ed_element_t {
+	const char* name;
+	int length;
+	/** It opens on the line the region starts at. */
+	int first;
+} rvn_ed_element_t;
+
+/* The elements of HTML that never have an end tag. */
+static int rvn_ed_is_void_element(const char* name, int length) {
+	static const char* const names[] = { "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr" };
+	size_t i;
+	for (i = 0; i < RVN_COUNT_OF(names); i++) {
+		if ((int)strlen(names[i]) == length && rvn_strnicmp(names[i], name, (size_t)length) == 0) return R_TRUE;
+	}
+	return R_FALSE;
+}
+
+/*
+ * The last line of the region of the element that a line of markup opens:
+ * the line before its end tag, which stays visible. Of several, the first
+ * that is not closed on the line. -1 when there is none: nothing opened, or
+ * no end tag before the one of an element around it (HTML leaves some out).
+ */
+static int rvn_ed_element_end(rvn_text_editor_t* ed, int line) {
+	const rvn_language_t* language = rvn_ed_language(ed);
+	const RLanguageDesc* desc = rvn_ed_language_desc(ed);
+	int html = desc && (desc->flags & R_LANGUAGE_IGNORE_CASE) != 0;
+	rvn_ed_element_t open[64];
+	int count = 0, found = -1, found_at = 64, budget = 100000, at, i, k;
+	for (at = line; at < (int)ed->line_count && budget-- > 0; at++) {
+		const rvn_ed_line_t* l = &ed->lines[at];
+		rvn_span_t spans[RVN_ED_MAX_SPANS];
+		int span_count = 0;
+		rvn_ed_lex_until(ed, (uint32_t)at);
+		rvn_syntax_line(language, l->text, l->length, l->lex_in, spans, RVN_ED_MAX_SPANS, &span_count);
+		for (i = 0; i < span_count; i++) {
+			const char* name = l->text + spans[i].start;
+			int length = spans[i].end - spans[i].start;
+			if (spans[i].token == RVN_TOKEN_PUNCTUATION && length == 2 && name[0] == '/' && name[1] == '>') {
+				/* <tag/>: what was just opened has nothing inside */
+				if (count > 0) count--;
+				continue;
+			}
+			if (spans[i].token != RVN_TOKEN_TAG || spans[i].start == 0) continue;
+			if (name[-1] == '<') {
+				if (html && rvn_ed_is_void_element(name, length)) {
+					/* (its "/>", when it has one, closes nothing) */
+					for (k = i + 1; k < span_count && spans[k].token != RVN_TOKEN_TAG; k++) {
+						if (spans[k].token == RVN_TOKEN_PUNCTUATION && l->text[spans[k].start] == '/') spans[k].token = RVN_TOKEN_TEXT;
+						else if (spans[k].token == RVN_TOKEN_PUNCTUATION && l->text[spans[k].start] == '>') break;
+					}
+					continue;
+				}
+				if (count == 64) return found;
+				open[count].name = name;
+				open[count].length = length;
+				open[count].first = at == line;
+				count++;
+			} else if (name[-1] == '/') {
+				for (k = count - 1; k >= 0; k--) {
+					if (open[k].length == length && (html ? rvn_strnicmp(open[k].name, name, (size_t)length) == 0 : memcmp(open[k].name, name, (size_t)length) == 0)) break;
+				}
+				if (k < 0) {
+					/* on the first line, the end of what other lines opened; after it, in HTML, an element around closes
+					 * (in XML every element has its end tag: one more is a mistake, which hides no region) */
+					if (at == line || !html) continue;
+					return found;
+				}
+				if (at > line && open[k].first && k < found_at) {
+					found = at - 1;
+					found_at = k;
+					if (k == 0) return found;
+				}
+				count = k;
+			}
+		}
+		/* nothing of the first line is open any more */
+		if (count == 0 || !open[0].first) return found;
+	}
+	return found;
+}
+
 /* The last line of the region that a line starts, or -1. */
 static int rvn_ed_region_end(rvn_text_editor_t* ed, int line) {
 	int end = -1, base, i;
+	const RLanguageDesc* desc = rvn_ed_language_desc(ed);
+	if (desc && (desc->flags & R_LANGUAGE_MARKUP)) {
+		end = rvn_ed_element_end(ed, line);
+		if (end > line) return end;
+	}
 	if (rvn_ed_folds_brackets(ed)) {
 		int columns[8], count = rvn_ed_open_brackets(ed, line, columns, 8);
 		for (i = 0; i < count; i++) {

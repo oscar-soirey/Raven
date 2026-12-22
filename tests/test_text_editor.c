@@ -2925,6 +2925,70 @@ static int caret_y(int* y) {
 	return Rwindow_get_text_input_rect(g_window, &x, y, &w, &h);
 }
 
+static void test_fold_markup(void) {
+	/* elements, whatever the indentation; one on a line, one closed on it, one without end tag, a comment */
+	open_editor("Language=\"XML\"");
+	Rtext_editor_set_text(g_editor,
+		"<?xml version=\"1.0\"?>\n"            /* 0 */
+		"<root>\n"                              /* 1 */
+		"<a><b x=\"</a>\">\n"                  /* 2 */
+		"text\n"                                /* 3 */
+		"</b>\n"                                /* 4 */
+		"<c/><d>one</d>\n"                      /* 5 */
+		"</a>\n"                                /* 6 */
+		"<a\n"                                  /* 7 */
+		"  y=\"1\"\n"                          /* 8 */
+		"/>\n"                                  /* 9 */
+		"<!-- <a>\n"                            /* 10 */
+		"</root> -->\n"                         /* 11 */
+		"<a>\n"                                 /* 12 */
+		"<a>\n"                                 /* 13 */
+		"</a>\n"                                /* 14 */
+		"</a></root>");                         /* 15 */
+	CHECK(Rtext_editor_get_fold_end(g_editor, 0) == -1);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 1) == 14);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 2) == 5);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 3) == -1);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 5) == -1);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 10) == -1);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 12) == 14);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 13) == -1);
+	/* the end tag stays in sight */
+	CHECK(Rtext_editor_fold(g_editor, 2));
+	Rdraw_frame();
+	CHECK(Rtext_editor_is_folded(g_editor, 2));
+	Rtext_editor_unfold(g_editor, 2);
+	/* the names of XML have a case; an element that is not closed folds by its indentation */
+	Rtext_editor_set_text(g_editor, "<root>\n<a>\n  x\n  y\nz</A>\n</root>");
+	CHECK(Rtext_editor_get_fold_end(g_editor, 0) == 4);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 1) == 3);
+
+	open_editor("Language=\"HTML\"");
+	Rtext_editor_set_text(g_editor,
+		"<!DOCTYPE html>\n"                     /* 0 */
+		"<DIV class=\"a\"><br><img src=\"x\"/>\n" /* 1 */
+		"<p>not closed\n"                       /* 2 */
+		"<ul><li>one\n"                         /* 3 */
+		"<li>two\n"                             /* 4 */
+		"</ul>\n"                               /* 5 */
+		"<script>\n"                            /* 6 */
+		"if (a<b) c = \"<div>\";\n"            /* 7 */
+		"</script>\n"                           /* 8 */
+		"</div>\n"                              /* 9 */
+		"end");                                 /* 10 */
+	CHECK(Rtext_editor_get_fold_end(g_editor, 1) == 8);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 2) == -1);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 3) == 4);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 4) == -1);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 6) == 7);
+	CHECK(Rtext_editor_get_fold_end(g_editor, 9) == -1);
+	/* the regions follow the edits */
+	Rtext_editor_set_cursor(g_editor, 10, 0);
+	Rtext_editor_insert_text(g_editor, "<b>\nx\n</b>");
+	CHECK(Rtext_editor_get_fold_end(g_editor, 10) == 11);
+	Rwindow_destroy(g_window);
+}
+
 static void test_fold_view(void) {
 	float x, y, w, h;
 	int line, column, y_header, y_after, painted;
@@ -3198,6 +3262,7 @@ int main(void) {
 	RUN(test_cursors_large);
 	RUN(test_cursors_composition);
 	RUN(test_fold_regions);
+	RUN(test_fold_markup);
 	RUN(test_fold_view);
 	RUN(test_fold_edits);
 	RUN(test_fold_wrap);

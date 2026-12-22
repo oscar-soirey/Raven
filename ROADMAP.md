@@ -128,7 +128,9 @@ is a plan, not a promise: issues and pull requests can change the order.
 - [x] Text editor: regular expressions in the search and groups in the
   replacement (`R_SEARCH_REGEX`, the `.*` button), with an engine of Raven's
   (`core/regex.c`) whose time only grows with the text; fuzzed.
-- [ ] Text editor: a language server client, folding by the tags of markup.
+- [x] Text editor: XML and HTML fold by their elements (`<div>` to `</div>`),
+  whatever the indentation.
+- [ ] Text editor: a language server client.
 - [ ] Full OpenType shaping (Indic scripts, kerning).
 - [x] **Spell checking** in `TextInput` and `TextEditor` (`SpellCheck="true"`,
   `Rspell_*`): the checker of the system (NSSpellChecker, the spell checker
