@@ -162,7 +162,7 @@ static void test_pause_resume(void) {
 
 static void test_low_memory(void) {
 	Rid button, window = make_window(&button);
-	RMemoryStats before, after;
+	RMemoryStats before = { 0 }, after = { 0 };
 	int i;
 	g_seen.event_count = 0;
 	Rset_app_event_callback(on_app_event, NULL);

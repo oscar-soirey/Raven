@@ -1712,7 +1712,7 @@ static void rvn_wl_text_input_start(void) {
 
 /* The kind of field, for the input method (and an on-screen keyboard). */
 static void rvn_wl_ti_content_type(const rvn_window_t* window, Rid core, uint32_t* hint, uint32_t* purpose) {
-	RTextInputInfo info;
+	RTextInputInfo info = { 0 };
 	*hint = ZWP_TEXT_INPUT_V3_CONTENT_HINT_NONE;
 	*purpose = ZWP_TEXT_INPUT_V3_CONTENT_PURPOSE_NORMAL;
 	if (window && window->focus && (window->focus->cls->type == R_WIDGET_TEXT_EDITOR || window->focus->cls->type == R_WIDGET_RICH_TEXT_EDITOR))
@@ -1776,7 +1776,7 @@ static void rvn_wl_text_input_update(void) {
 	/* the text around the caret: a TextInput that does not hide it */
 	{
 		const char* text = Rwindow_get_text_input_text(core);
-		RTextInputInfo info;
+		RTextInputInfo info = { 0 };
 		int start, end;
 		if (text && Rwindow_get_text_input_info(core, &info) && !info.password && Rwindow_get_text_input_selection(core, &start, &end)) {
 			int offset, length, cursor, anchor;

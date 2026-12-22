@@ -33,7 +33,7 @@ static int run_until_still(Rid window, int limit) {
 	int frames = 0, quiet = 0;
 	while (frames < limit && quiet < 3) {
 		int before = g_paints;
-		RFrameStats a, b;
+		RFrameStats a = { 0 }, b = { 0 };
 		Rwindow_get_frame_stats(window, &a);
 		Rdraw_frame();
 		Rwindow_get_frame_stats(window, &b);
@@ -167,7 +167,7 @@ static void test_transitions(void) {
 		"  <Custom Name=\"c\" Height=\"10\"/>"
 		"</VBox></Window>");
 	Rid a = Rwidget_find(window, "a");
-	RFrameStats stats;
+	RFrameStats stats = { 0 };
 	Ruint all, first;
 	int frames;
 
@@ -228,7 +228,7 @@ static void test_popups(void) {
 		"</VBox></Window>");
 	Rid combo = Rwidget_find(window, "combo");
 	Rid menu;
-	RFrameStats closed, open, stats;
+	RFrameStats closed = { 0 }, open = { 0 }, stats = { 0 };
 	int frames;
 
 	for (frames = 0; frames < 60; frames++) Rdraw_frame();

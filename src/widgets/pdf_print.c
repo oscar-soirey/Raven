@@ -555,8 +555,7 @@ int Rpdf_print(const RPdfPrintDesc* user_desc, const char* data, size_t data_siz
 		rvn_error(R_ERROR_INVALID_FILE_FORMAT, R_SEVERITY_ERROR, "Rpdf_print: the data is not a PDF document");
 		return R_FALSE;
 	}
-	if (user_desc) desc = *user_desc;
-	else memset(&desc, 0, sizeof(desc));
+	RVN_STRUCT_READ(desc, user_desc, password);
 	return rvn_print_system(&desc, data, data_size);
 }
 
@@ -571,8 +570,7 @@ int Rpdf_print_file(const RPdfPrintDesc* user_desc, const char* path) {
 		rvn_error(R_ERROR_FILE_NOT_FOUND, R_SEVERITY_ERROR, "Rpdf_print_file: cannot read '%s'", path ? path : "");
 		return R_FALSE;
 	}
-	if (user_desc) desc = *user_desc;
-	else memset(&desc, 0, sizeof(desc));
+	RVN_STRUCT_READ(desc, user_desc, password);
 	if (!desc.title) {
 		/* the job is named after the file */
 		const char* name = path + strlen(path);

@@ -97,7 +97,7 @@ static struct {
 } app;
 
 static void refresh(Rid timer, void* user_data) {
-	RMemoryStats stats;
+	RMemoryStats stats = { 0 };
 	char text[256];
 	(void)timer;
 	(void)user_data;

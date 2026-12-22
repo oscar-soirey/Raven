@@ -72,6 +72,8 @@ typedef struct RHostServiceRequest {
 } RHostServiceRequest;
 
 typedef struct RHostPlatformDesc {
+	/** sizeof(RHostPlatformDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	Ruint size;
 	/** The pointer over `window` should look like `cursor`. May be NULL. */
 	void (*set_cursor)(Rid window, RCursor cursor, void* user_data);
 	/** Copies UTF-8 text to the clipboard of the application. NULL: the clipboard stays in the process. */

@@ -520,7 +520,7 @@ static void test_dock_animated(void) {
 	float bar = Rtheme_get_metric(R_METRIC_CONTROL_HEIGHT) + 2.0f;
 	float left = floorf((800.0f - gap) * 0.25f);
 	float x, y, w, h, first_w;
-	RFrameStats before, after;
+	RFrameStats before = { 0 }, after = { 0 };
 	int i, moving = 0;
 
 	Rset_animations_enabled(R_TRUE);

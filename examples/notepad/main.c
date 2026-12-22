@@ -84,7 +84,7 @@ static void on_frame(double delta_seconds, void* user_data) {
 
 /* A language of our own: the editor only needs to be told what its words and comments look like. */
 static void register_ini(void) {
-	RLanguageDesc ini;
+	RLanguageDesc ini = { 0 };
 	memset(&ini, 0, sizeof(ini));
 	ini.name = "INI";
 	ini.extensions = "ini;cfg;conf";

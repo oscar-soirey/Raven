@@ -633,7 +633,7 @@ static int rvn_test_golden_done(RGoldenResult* result, RGoldenStatus status, con
 	return status == R_GOLDEN_MATCH || status == R_GOLDEN_UPDATED;
 }
 
-int Rtest_expect_golden(Rid target, const char* golden_path, const RGoldenOptions* options, RGoldenResult* result) {
+static int rvn_test_golden(Rid target, const char* golden_path, const RGoldenOptions* options, RGoldenResult* result) {
 	RGoldenOptions defaults;
 	char actual_path[1024], diff_path[1024];
 	uint8_t* actual;
@@ -641,9 +641,7 @@ int Rtest_expect_golden(Rid target, const char* golden_path, const RGoldenOption
 	uint8_t* file;
 	size_t file_size = 0;
 	int width = 0, height = 0, expected_width = 0, expected_height = 0, differing, largest = 0, allowed, passed;
-	RVN_API_GUARD(R_FALSE);
 
-	if (result) memset(result, 0, sizeof(*result));
 	g_rvn_golden_path[0] = '\0';
 	if (!golden_path || !golden_path[0]) {
 		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rtest_expect_golden: no path");
@@ -658,7 +656,7 @@ int Rtest_expect_golden(Rid target, const char* golden_path, const RGoldenOption
 	rvn_test_output_name(g_rvn_golden_path, options->output_directory, "actual", actual_path, sizeof(actual_path));
 	rvn_test_output_name(g_rvn_golden_path, options->output_directory, "diff", diff_path, sizeof(diff_path));
 
-	actual = rvn_test_capture(target, __func__, &width, &height);
+	actual = rvn_test_capture(target, "Rtest_expect_golden", &width, &height);
 	if (result) {
 		result->width = width;
 		result->height = height;
@@ -727,4 +725,15 @@ int Rtest_expect_golden(Rid target, const char* golden_path, const RGoldenOption
 	}
 	return rvn_test_golden_done(result, R_GOLDEN_MATCH, "%s: matches (%d pixels differ, largest difference %d)",
 		g_rvn_golden_path, differing, largest);
+}
+
+int Rtest_expect_golden(Rid target, const char* golden_path, const RGoldenOptions* options, RGoldenResult* result) {
+	RGoldenOptions read;
+	RGoldenResult found = { 0 };
+	int passed;
+	RVN_API_GUARD(R_FALSE);
+	RVN_STRUCT_READ(read, options, output_directory);
+	passed = rvn_test_golden(target, golden_path, options ? &read : NULL, &found);
+	if (result) RVN_STRUCT_WRITE(result, found, message);
+	return passed;
 }

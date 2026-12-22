@@ -192,6 +192,11 @@ def generate(api):
                 t = "%s * %d" % (t, f.array)
             out.append('        ("%s", %s),' % (f.name, t))
         out.append("    ]")
+        if s.sized:
+            out.append("")
+            out.append("    def __init__(self, **fields):")
+            out.append('        fields.setdefault("size", ctypes.sizeof(self))')
+            out.append("        super().__init__(**fields)")
 
     # ---- callbacks
     out.append("")

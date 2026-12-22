@@ -2379,10 +2379,11 @@ public final class R {
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RInitDesc x = {0};` is in C). */
+        /** A new structure, zeroed (what `RInitDesc x = {0};` is in C), its size set. */
         public RInitDesc() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 8);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -2413,10 +2414,16 @@ public final class R {
         }
 
         /**
+         * sizeof(RInitDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RInitDesc size(int value) { s.set(JAVA_INT, 0, value); return this; }
+
+        /**
          * Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
          */
-        public int backend() { return s.get(JAVA_INT, 0); }
-        public RInitDesc backend(int value) { s.set(JAVA_INT, 0, value); return this; }
+        public int backend() { return s.get(JAVA_INT, 4); }
+        public RInitDesc backend(int value) { s.set(JAVA_INT, 4, value); return this; }
 
         /**
          * Application name reported to the graphics driver. May be NULL.
@@ -2521,14 +2528,15 @@ public final class R {
      */
     public static final class RMemoryStats {
         /** The size of the structure in C, in bytes. */
-        public static final long SIZE = 40;
+        public static final long SIZE = 48;
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RMemoryStats x = {0};` is in C). */
+        /** A new structure, zeroed (what `RMemoryStats x = {0};` is in C), its size set. */
         public RMemoryStats() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 8);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -2559,34 +2567,40 @@ public final class R {
         }
 
         /**
+         * To set before the call: sizeof(RMemoryStats). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RMemoryStats size(int value) { s.set(JAVA_INT, 0, value); return this; }
+
+        /**
          * Bytes in the blocks currently allocated. 0 with the allocator of the application.
          */
-        public long used_bytes() { return s.get(JAVA_LONG, 0); }
-        public RMemoryStats used_bytes(long value) { s.set(JAVA_LONG, 0, value); return this; }
+        public long used_bytes() { return s.get(JAVA_LONG, 8); }
+        public RMemoryStats used_bytes(long value) { s.set(JAVA_LONG, 8, value); return this; }
 
         /**
          * Highest value of used_bytes since the start.
          */
-        public long peak_bytes() { return s.get(JAVA_LONG, 8); }
-        public RMemoryStats peak_bytes(long value) { s.set(JAVA_LONG, 8, value); return this; }
+        public long peak_bytes() { return s.get(JAVA_LONG, 16); }
+        public RMemoryStats peak_bytes(long value) { s.set(JAVA_LONG, 16, value); return this; }
 
         /**
          * Bytes taken from the OS: used_bytes, plus what is free in the heap.
          */
-        public long reserved_bytes() { return s.get(JAVA_LONG, 16); }
-        public RMemoryStats reserved_bytes(long value) { s.set(JAVA_LONG, 16, value); return this; }
+        public long reserved_bytes() { return s.get(JAVA_LONG, 24); }
+        public RMemoryStats reserved_bytes(long value) { s.set(JAVA_LONG, 24, value); return this; }
 
         /**
          * Blocks currently allocated. 0 after Rshutdown: anything else is a leak of the library.
          */
-        public long allocation_count() { return s.get(JAVA_LONG, 24); }
-        public RMemoryStats allocation_count(long value) { s.set(JAVA_LONG, 24, value); return this; }
+        public long allocation_count() { return s.get(JAVA_LONG, 32); }
+        public RMemoryStats allocation_count(long value) { s.set(JAVA_LONG, 32, value); return this; }
 
         /**
          * Allocations made since the start.
          */
-        public long total_allocations() { return s.get(JAVA_LONG, 32); }
-        public RMemoryStats total_allocations(long value) { s.set(JAVA_LONG, 32, value); return this; }
+        public long total_allocations() { return s.get(JAVA_LONG, 40); }
+        public RMemoryStats total_allocations(long value) { s.set(JAVA_LONG, 40, value); return this; }
     }
 
     /**
@@ -2594,14 +2608,15 @@ public final class R {
      */
     public static final class RFrameStats {
         /** The size of the structure in C, in bytes. */
-        public static final long SIZE = 56;
+        public static final long SIZE = 64;
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RFrameStats x = {0};` is in C). */
+        /** A new structure, zeroed (what `RFrameStats x = {0};` is in C), its size set. */
         public RFrameStats() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 8);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -2631,35 +2646,41 @@ public final class R {
             return arena;
         }
 
-        public double layout_ms() { return s.get(JAVA_DOUBLE, 0); }
-        public RFrameStats layout_ms(double value) { s.set(JAVA_DOUBLE, 0, value); return this; }
+        /**
+         * To set before the call: sizeof(RFrameStats). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RFrameStats size(int value) { s.set(JAVA_INT, 0, value); return this; }
 
-        public double paint_ms() { return s.get(JAVA_DOUBLE, 8); }
-        public RFrameStats paint_ms(double value) { s.set(JAVA_DOUBLE, 8, value); return this; }
+        public double layout_ms() { return s.get(JAVA_DOUBLE, 8); }
+        public RFrameStats layout_ms(double value) { s.set(JAVA_DOUBLE, 8, value); return this; }
 
-        public double render_ms() { return s.get(JAVA_DOUBLE, 16); }
-        public RFrameStats render_ms(double value) { s.set(JAVA_DOUBLE, 16, value); return this; }
+        public double paint_ms() { return s.get(JAVA_DOUBLE, 16); }
+        public RFrameStats paint_ms(double value) { s.set(JAVA_DOUBLE, 16, value); return this; }
 
-        public int widget_count() { return s.get(JAVA_INT, 24); }
-        public RFrameStats widget_count(int value) { s.set(JAVA_INT, 24, value); return this; }
+        public double render_ms() { return s.get(JAVA_DOUBLE, 24); }
+        public RFrameStats render_ms(double value) { s.set(JAVA_DOUBLE, 24, value); return this; }
 
-        public int instance_count() { return s.get(JAVA_INT, 28); }
-        public RFrameStats instance_count(int value) { s.set(JAVA_INT, 28, value); return this; }
+        public int widget_count() { return s.get(JAVA_INT, 32); }
+        public RFrameStats widget_count(int value) { s.set(JAVA_INT, 32, value); return this; }
 
-        public int draw_call_count() { return s.get(JAVA_INT, 32); }
-        public RFrameStats draw_call_count(int value) { s.set(JAVA_INT, 32, value); return this; }
+        public int instance_count() { return s.get(JAVA_INT, 36); }
+        public RFrameStats instance_count(int value) { s.set(JAVA_INT, 36, value); return this; }
+
+        public int draw_call_count() { return s.get(JAVA_INT, 40); }
+        public RFrameStats draw_call_count(int value) { s.set(JAVA_INT, 40, value); return this; }
 
         /**
          * Glass: times the frame was copied and blurred to be seen through (0 without glass).
          */
-        public int backdrop_count() { return s.get(JAVA_INT, 36); }
-        public RFrameStats backdrop_count(int value) { s.set(JAVA_INT, 36, value); return this; }
+        public int backdrop_count() { return s.get(JAVA_INT, 44); }
+        public RFrameStats backdrop_count(int value) { s.set(JAVA_INT, 44, value); return this; }
 
-        public int paint_job_count() { return s.get(JAVA_INT, 40); }
-        public RFrameStats paint_job_count(int value) { s.set(JAVA_INT, 40, value); return this; }
+        public int paint_job_count() { return s.get(JAVA_INT, 48); }
+        public RFrameStats paint_job_count(int value) { s.set(JAVA_INT, 48, value); return this; }
 
-        public long frame_index() { return s.get(JAVA_LONG, 48); }
-        public RFrameStats frame_index(long value) { s.set(JAVA_LONG, 48, value); return this; }
+        public long frame_index() { return s.get(JAVA_LONG, 56); }
+        public RFrameStats frame_index(long value) { s.set(JAVA_LONG, 56, value); return this; }
     }
 
     /**
@@ -2800,14 +2821,15 @@ public final class R {
      */
     public static final class RTextInputInfo {
         /** The size of the structure in C, in bytes. */
-        public static final long SIZE = 20;
+        public static final long SIZE = 24;
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RTextInputInfo x = {0};` is in C). */
+        /** A new structure, zeroed (what `RTextInputInfo x = {0};` is in C), its size set. */
         public RTextInputInfo() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 4);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -2837,26 +2859,32 @@ public final class R {
             return arena;
         }
 
-        public int type() { return s.get(JAVA_INT, 0); }
-        public RTextInputInfo type(int value) { s.set(JAVA_INT, 0, value); return this; }
+        /**
+         * To set before the call: sizeof(RTextInputInfo). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RTextInputInfo size(int value) { s.set(JAVA_INT, 0, value); return this; }
 
-        public int return_key() { return s.get(JAVA_INT, 4); }
-        public RTextInputInfo return_key(int value) { s.set(JAVA_INT, 4, value); return this; }
+        public int type() { return s.get(JAVA_INT, 4); }
+        public RTextInputInfo type(int value) { s.set(JAVA_INT, 4, value); return this; }
+
+        public int return_key() { return s.get(JAVA_INT, 8); }
+        public RTextInputInfo return_key(int value) { s.set(JAVA_INT, 8, value); return this; }
 
         /**
          * R_TRUE: the text is hidden (no suggestions, no autocorrection, no learning).
          */
-        public int password() { return s.get(JAVA_INT, 8); }
-        public RTextInputInfo password(int value) { s.set(JAVA_INT, 8, value); return this; }
+        public int password() { return s.get(JAVA_INT, 12); }
+        public RTextInputInfo password(int value) { s.set(JAVA_INT, 12, value); return this; }
 
-        public int read_only() { return s.get(JAVA_INT, 12); }
-        public RTextInputInfo read_only(int value) { s.set(JAVA_INT, 12, value); return this; }
+        public int read_only() { return s.get(JAVA_INT, 16); }
+        public RTextInputInfo read_only(int value) { s.set(JAVA_INT, 16, value); return this; }
 
         /**
          * Most characters accepted; 0 for no limit.
          */
-        public int max_length() { return s.get(JAVA_INT, 16); }
-        public RTextInputInfo max_length(int value) { s.set(JAVA_INT, 16, value); return this; }
+        public int max_length() { return s.get(JAVA_INT, 20); }
+        public RTextInputInfo max_length(int value) { s.set(JAVA_INT, 20, value); return this; }
     }
 
     /**
@@ -3171,14 +3199,15 @@ public final class R {
      */
     public static final class RTouchSettings {
         /** The size of the structure in C, in bytes. */
-        public static final long SIZE = 56;
+        public static final long SIZE = 60;
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RTouchSettings x = {0};` is in C). */
+        /** A new structure, zeroed (what `RTouchSettings x = {0};` is in C), its size set. */
         public RTouchSettings() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 4);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -3209,82 +3238,88 @@ public final class R {
         }
 
         /**
+         * sizeof(RTouchSettings), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RTouchSettings size(int value) { s.set(JAVA_INT, 0, value); return this; }
+
+        /**
          * R_TRUE (default): one finger drives the widgets as the mouse does: a tap clicks, a drag drags.
          */
-        public int mouse_emulation() { return s.get(JAVA_INT, 0); }
-        public RTouchSettings mouse_emulation(int value) { s.set(JAVA_INT, 0, value); return this; }
+        public int mouse_emulation() { return s.get(JAVA_INT, 4); }
+        public RTouchSettings mouse_emulation(int value) { s.set(JAVA_INT, 4, value); return this; }
 
         /**
          * How far a finger moves (logical units) before a press becomes a drag or a scroll. Default 8.
          */
-        public float slop() { return s.get(JAVA_FLOAT, 4); }
-        public RTouchSettings slop(float value) { s.set(JAVA_FLOAT, 4, value); return this; }
+        public float slop() { return s.get(JAVA_FLOAT, 8); }
+        public RTouchSettings slop(float value) { s.set(JAVA_FLOAT, 8, value); return this; }
 
         /**
          * Seconds a finger rests before the press is a right click (the context menu); 0 turns it off. Default 0.5.
          */
-        public float long_press() { return s.get(JAVA_FLOAT, 8); }
-        public RTouchSettings long_press(float value) { s.set(JAVA_FLOAT, 8, value); return this; }
+        public float long_press() { return s.get(JAVA_FLOAT, 12); }
+        public RTouchSettings long_press(float value) { s.set(JAVA_FLOAT, 12, value); return this; }
 
         /**
          * R_TRUE (default): flicked content keeps going and slows down.
          */
-        public int inertia() { return s.get(JAVA_INT, 12); }
-        public RTouchSettings inertia(int value) { s.set(JAVA_INT, 12, value); return this; }
+        public int inertia() { return s.get(JAVA_INT, 16); }
+        public RTouchSettings inertia(int value) { s.set(JAVA_INT, 16, value); return this; }
 
         /**
          * How fast it slows down, in logical units per second per second. Default 2400.
          */
-        public float deceleration() { return s.get(JAVA_FLOAT, 16); }
-        public RTouchSettings deceleration(float value) { s.set(JAVA_FLOAT, 16, value); return this; }
+        public float deceleration() { return s.get(JAVA_FLOAT, 20); }
+        public RTouchSettings deceleration(float value) { s.set(JAVA_FLOAT, 20, value); return this; }
 
         /**
          * R_TRUE (default): two fingers pinch to zoom and pan.
          */
-        public int gestures() { return s.get(JAVA_INT, 20); }
-        public RTouchSettings gestures(int value) { s.set(JAVA_INT, 20, value); return this; }
+        public int gestures() { return s.get(JAVA_INT, 24); }
+        public RTouchSettings gestures(int value) { s.set(JAVA_INT, 24, value); return this; }
 
         /**
          * R_TRUE (default): the pen drives the widgets as the mouse does (its barrel button: the right button).
          */
-        public int pen_mouse_emulation() { return s.get(JAVA_INT, 24); }
-        public RTouchSettings pen_mouse_emulation(int value) { s.set(JAVA_INT, 24, value); return this; }
+        public int pen_mouse_emulation() { return s.get(JAVA_INT, 28); }
+        public RTouchSettings pen_mouse_emulation(int value) { s.set(JAVA_INT, 28, value); return this; }
 
         /**
          * The pressure given to the application is the one of the pen to this power: 1 (default) as it is, below 1 softer, above 1 harder.
          */
-        public float pressure_curve() { return s.get(JAVA_FLOAT, 28); }
-        public RTouchSettings pressure_curve(float value) { s.set(JAVA_FLOAT, 28, value); return this; }
+        public float pressure_curve() { return s.get(JAVA_FLOAT, 32); }
+        public RTouchSettings pressure_curve(float value) { s.set(JAVA_FLOAT, 32, value); return this; }
 
         /**
          * Pressure (0..1, after the curve) the tip needs before it presses. Default 0.
          */
-        public float pressure_threshold() { return s.get(JAVA_FLOAT, 32); }
-        public RTouchSettings pressure_threshold(float value) { s.set(JAVA_FLOAT, 32, value); return this; }
+        public float pressure_threshold() { return s.get(JAVA_FLOAT, 36); }
+        public RTouchSettings pressure_threshold(float value) { s.set(JAVA_FLOAT, 36, value); return this; }
 
         /**
          * R_TRUE (default): fingers are ignored while a pen is near the screen, and half a second after (the palm resting on it).
          */
-        public int palm_rejection() { return s.get(JAVA_INT, 36); }
-        public RTouchSettings palm_rejection(int value) { s.set(JAVA_INT, 36, value); return this; }
+        public int palm_rejection() { return s.get(JAVA_INT, 40); }
+        public RTouchSettings palm_rejection(int value) { s.set(JAVA_INT, 40, value); return this; }
 
         /**
          * R_TRUE (default): the pinch and the rotation of a trackpad zoom what zooms, as two fingers on the screen do.
          */
-        public int trackpad_gestures() { return s.get(JAVA_INT, 40); }
-        public RTouchSettings trackpad_gestures(int value) { s.set(JAVA_INT, 40, value); return this; }
+        public int trackpad_gestures() { return s.get(JAVA_INT, 44); }
+        public RTouchSettings trackpad_gestures(int value) { s.set(JAVA_INT, 44, value); return this; }
 
         /**
          * R_TRUE (default): three or more fingers swiped across a trackpad go back or forward (the side buttons of a mouse).
          */
-        public int swipe_navigation() { return s.get(JAVA_INT, 44); }
-        public RTouchSettings swipe_navigation(int value) { s.set(JAVA_INT, 44, value); return this; }
+        public int swipe_navigation() { return s.get(JAVA_INT, 48); }
+        public RTouchSettings swipe_navigation(int value) { s.set(JAVA_INT, 48, value); return this; }
 
         /**
          * How far (logical units) the fingers of a swipe go across before it navigates. Default 120.
          */
-        public float swipe_distance() { return s.get(JAVA_FLOAT, 48); }
-        public RTouchSettings swipe_distance(float value) { s.set(JAVA_FLOAT, 48, value); return this; }
+        public float swipe_distance() { return s.get(JAVA_FLOAT, 52); }
+        public RTouchSettings swipe_distance(float value) { s.set(JAVA_FLOAT, 52, value); return this; }
 
         /**
          * Smallest height (logical units) of what a finger presses: buttons,
@@ -3295,8 +3330,8 @@ public final class R {
          * Default 44 on iOS (Apple: 44 points), 48 on Android (Material: 48 dp),
          * 0 elsewhere.
          */
-        public float min_touch_size() { return s.get(JAVA_FLOAT, 52); }
-        public RTouchSettings min_touch_size(float value) { s.set(JAVA_FLOAT, 52, value); return this; }
+        public float min_touch_size() { return s.get(JAVA_FLOAT, 56); }
+        public RTouchSettings min_touch_size(float value) { s.set(JAVA_FLOAT, 56, value); return this; }
     }
 
     public static final class RTouchEvent {
@@ -3665,10 +3700,11 @@ public final class R {
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RPdfPrintDesc x = {0};` is in C). */
+        /** A new structure, zeroed (what `RPdfPrintDesc x = {0};` is in C), its size set. */
         public RPdfPrintDesc() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 8);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -3699,10 +3735,16 @@ public final class R {
         }
 
         /**
+         * sizeof(RPdfPrintDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RPdfPrintDesc size(int value) { s.set(JAVA_INT, 0, value); return this; }
+
+        /**
          * Window the print dialog belongs to (0 or R_INVALID_ID: none).
          */
-        public int window() { return s.get(JAVA_INT, 0); }
-        public RPdfPrintDesc window(int value) { s.set(JAVA_INT, 0, value); return this; }
+        public int window() { return s.get(JAVA_INT, 4); }
+        public RPdfPrintDesc window(int value) { s.set(JAVA_INT, 4, value); return this; }
 
         /**
          * Name of the print job, shown in the queue of the printer. NULL: the title of the document or the name of the file.
@@ -3904,14 +3946,15 @@ public final class R {
      */
     public static final class RLanguageDesc {
         /** The size of the structure in C, in bytes. */
-        public static final long SIZE = 112;
+        public static final long SIZE = 120;
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RLanguageDesc x = {0};` is in C). */
+        /** A new structure, zeroed (what `RLanguageDesc x = {0};` is in C), its size set. */
         public RLanguageDesc() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 8);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -3942,89 +3985,95 @@ public final class R {
         }
 
         /**
+         * sizeof(RLanguageDesc), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RLanguageDesc size(int value) { s.set(JAVA_INT, 0, value); return this; }
+
+        /**
          * "Rust". Compared without case.
          */
-        public String name() { return R.text(s.get(ADDRESS, 0)); }
-        public RLanguageDesc name(String value) { s.set(ADDRESS, 0, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String name() { return R.text(s.get(ADDRESS, 8)); }
+        public RLanguageDesc name(String value) { s.set(ADDRESS, 8, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * Extensions of its files, separated by ';': "rs".
          */
-        public String extensions() { return R.text(s.get(ADDRESS, 8)); }
-        public RLanguageDesc extensions(String value) { s.set(ADDRESS, 8, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String extensions() { return R.text(s.get(ADDRESS, 16)); }
+        public RLanguageDesc extensions(String value) { s.set(ADDRESS, 16, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * Words of the language itself: if, while, return...
          */
-        public String keywords() { return R.text(s.get(ADDRESS, 16)); }
-        public RLanguageDesc keywords(String value) { s.set(ADDRESS, 16, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String keywords() { return R.text(s.get(ADDRESS, 24)); }
+        public RLanguageDesc keywords(String value) { s.set(ADDRESS, 24, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * Names of types and of what is always there: int, String, print...
          */
-        public String types() { return R.text(s.get(ADDRESS, 24)); }
-        public RLanguageDesc types(String value) { s.set(ADDRESS, 24, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String types() { return R.text(s.get(ADDRESS, 32)); }
+        public RLanguageDesc types(String value) { s.set(ADDRESS, 32, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * Values with a name: true, false, null...
          */
-        public String constants() { return R.text(s.get(ADDRESS, 32)); }
-        public RLanguageDesc constants(String value) { s.set(ADDRESS, 32, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String constants() { return R.text(s.get(ADDRESS, 40)); }
+        public RLanguageDesc constants(String value) { s.set(ADDRESS, 40, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * What starts a comment that ends with its line: two slashes, a hash.
          */
-        public String line_comment() { return R.text(s.get(ADDRESS, 40)); }
-        public RLanguageDesc line_comment(String value) { s.set(ADDRESS, 40, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String line_comment() { return R.text(s.get(ADDRESS, 48)); }
+        public RLanguageDesc line_comment(String value) { s.set(ADDRESS, 48, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * What opens and closes a comment that may span lines.
          */
-        public String block_comment_start() { return R.text(s.get(ADDRESS, 48)); }
-        public RLanguageDesc block_comment_start(String value) { s.set(ADDRESS, 48, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String block_comment_start() { return R.text(s.get(ADDRESS, 56)); }
+        public RLanguageDesc block_comment_start(String value) { s.set(ADDRESS, 56, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
-        public String block_comment_end() { return R.text(s.get(ADDRESS, 56)); }
-        public RLanguageDesc block_comment_end(String value) { s.set(ADDRESS, 56, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String block_comment_end() { return R.text(s.get(ADDRESS, 64)); }
+        public RLanguageDesc block_comment_end(String value) { s.set(ADDRESS, 64, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * Characters that open and close a text on one line: a double quote, a single quote.
          */
-        public String string_quotes() { return R.text(s.get(ADDRESS, 64)); }
-        public RLanguageDesc string_quotes(String value) { s.set(ADDRESS, 64, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String string_quotes() { return R.text(s.get(ADDRESS, 72)); }
+        public RLanguageDesc string_quotes(String value) { s.set(ADDRESS, 72, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * Marks of the texts that span lines, separated by spaces: three double
          * quotes, a backquote. When what closes such a text is not what opens it,
          * write both around three dots: R"(...)" . Nothing is escaped in those.
          */
-        public String multiline_strings() { return R.text(s.get(ADDRESS, 72)); }
-        public RLanguageDesc multiline_strings(String value) { s.set(ADDRESS, 72, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String multiline_strings() { return R.text(s.get(ADDRESS, 80)); }
+        public RLanguageDesc multiline_strings(String value) { s.set(ADDRESS, 80, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * What starts a line for the preprocessor: "#".
          */
-        public String directive() { return R.text(s.get(ADDRESS, 80)); }
-        public RLanguageDesc directive(String value) { s.set(ADDRESS, 80, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String directive() { return R.text(s.get(ADDRESS, 88)); }
+        public RLanguageDesc directive(String value) { s.set(ADDRESS, 88, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * What starts an annotation: "&#64;" (&#64;Override), or "#[" up to its closing bracket.
          */
-        public String annotation() { return R.text(s.get(ADDRESS, 88)); }
-        public RLanguageDesc annotation(String value) { s.set(ADDRESS, 88, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String annotation() { return R.text(s.get(ADDRESS, 96)); }
+        public RLanguageDesc annotation(String value) { s.set(ADDRESS, 96, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * Bitmask of RLanguageFlags.
          */
-        public int flags() { return s.get(JAVA_INT, 96); }
-        public RLanguageDesc flags(int value) { s.set(JAVA_INT, 96, value); return this; }
+        public int flags() { return s.get(JAVA_INT, 104); }
+        public RLanguageDesc flags(int value) { s.set(JAVA_INT, 104, value); return this; }
 
         /**
          * Markup with R_LANGUAGE_EMBEDS: the language of what is between
          * &lt;script&gt; and &lt;/script&gt; (the name of a language: "C", "Rust"...).
          * NULL: JavaScript, as in HTML.
          */
-        public String script_language() { return R.text(s.get(ADDRESS, 104)); }
-        public RLanguageDesc script_language(String value) { s.set(ADDRESS, 104, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String script_language() { return R.text(s.get(ADDRESS, 112)); }
+        public RLanguageDesc script_language(String value) { s.set(ADDRESS, 112, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
     }
 
     /**
@@ -4144,10 +4193,8 @@ public final class R {
     }
 
     /**
-     * A notification for Rnotification_show_desc. `size` must be
-     * sizeof(RNotificationDesc): the fields that later versions of Raven add
-     * come after the others, and a smaller size tells Raven they were not
-     * given. The other fields may be left to zero.
+     * A notification for Rnotification_show_desc. Every field may be left to
+     * zero.
      */
     public static final class RNotificationDesc {
         /** The size of the structure in C, in bytes. */
@@ -4155,10 +4202,11 @@ public final class R {
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RNotificationDesc x = {0};` is in C). */
+        /** A new structure, zeroed (what `RNotificationDesc x = {0};` is in C), its size set. */
         public RNotificationDesc() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 8);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -4189,7 +4237,7 @@ public final class R {
         }
 
         /**
-         * sizeof(RNotificationDesc).
+         * sizeof(RNotificationDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
          */
         public int size() { return s.get(JAVA_INT, 0); }
         public RNotificationDesc size(int value) { s.set(JAVA_INT, 0, value); return this; }
@@ -4301,10 +4349,11 @@ public final class R {
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RFileDialogDesc x = {0};` is in C). */
+        /** A new structure, zeroed (what `RFileDialogDesc x = {0};` is in C), its size set. */
         public RFileDialogDesc() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 8);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -4335,10 +4384,16 @@ public final class R {
         }
 
         /**
+         * sizeof(RFileDialogDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RFileDialogDesc size(int value) { s.set(JAVA_INT, 0, value); return this; }
+
+        /**
          * Window the dialog belongs to. R_INVALID_ID: none (a window is opened when Raven needs one).
          */
-        public int parent() { return s.get(JAVA_INT, 0); }
-        public RFileDialogDesc parent(int value) { s.set(JAVA_INT, 0, value); return this; }
+        public int parent() { return s.get(JAVA_INT, 4); }
+        public RFileDialogDesc parent(int value) { s.set(JAVA_INT, 4, value); return this; }
 
         /**
          * NULL: "Open", "Save as"...
@@ -4464,14 +4519,15 @@ public final class R {
      */
     public static final class RShareDesc {
         /** The size of the structure in C, in bytes. */
-        public static final long SIZE = 40;
+        public static final long SIZE = 48;
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RShareDesc x = {0};` is in C). */
+        /** A new structure, zeroed (what `RShareDesc x = {0};` is in C), its size set. */
         public RShareDesc() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 8);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -4502,34 +4558,40 @@ public final class R {
         }
 
         /**
+         * sizeof(RShareDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RShareDesc size(int value) { s.set(JAVA_INT, 0, value); return this; }
+
+        /**
          * Text, or a link ("https://..."). May be NULL.
          */
-        public String text() { return R.text(s.get(ADDRESS, 0)); }
-        public RShareDesc text(String value) { s.set(ADDRESS, 0, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String text() { return R.text(s.get(ADDRESS, 8)); }
+        public RShareDesc text(String value) { s.set(ADDRESS, 8, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * A file to send (a path Raven can read), or NULL.
          */
-        public String path() { return R.text(s.get(ADDRESS, 8)); }
-        public RShareDesc path(String value) { s.set(ADDRESS, 8, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String path() { return R.text(s.get(ADDRESS, 16)); }
+        public RShareDesc path(String value) { s.set(ADDRESS, 16, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * Its MIME type ("image/png"); NULL: guessed from its extension.
          */
-        public String mime_type() { return R.text(s.get(ADDRESS, 16)); }
-        public RShareDesc mime_type(String value) { s.set(ADDRESS, 16, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String mime_type() { return R.text(s.get(ADDRESS, 24)); }
+        public RShareDesc mime_type(String value) { s.set(ADDRESS, 24, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * The title of the sheet, where the system shows one (Android's chooser). May be NULL.
          */
-        public String title() { return R.text(s.get(ADDRESS, 24)); }
-        public RShareDesc title(String value) { s.set(ADDRESS, 24, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+        public String title() { return R.text(s.get(ADDRESS, 32)); }
+        public RShareDesc title(String value) { s.set(ADDRESS, 32, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
 
         /**
          * The widget the sheet points at on a tablet (the button that shares). 0 or R_INVALID_ID: the middle of the window.
          */
-        public int anchor() { return s.get(JAVA_INT, 32); }
-        public RShareDesc anchor(int value) { s.set(JAVA_INT, 32, value); return this; }
+        public int anchor() { return s.get(JAVA_INT, 40); }
+        public RShareDesc anchor(int value) { s.set(JAVA_INT, 40, value); return this; }
     }
 
     /**
@@ -4950,14 +5012,15 @@ public final class R {
      */
     public static final class RAccessibilitySettings {
         /** The size of the structure in C, in bytes. */
-        public static final long SIZE = 16;
+        public static final long SIZE = 20;
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RAccessibilitySettings x = {0};` is in C). */
+        /** A new structure, zeroed (what `RAccessibilitySettings x = {0};` is in C), its size set. */
         public RAccessibilitySettings() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 4);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -4988,22 +5051,28 @@ public final class R {
         }
 
         /**
+         * To set before the call: sizeof(RAccessibilitySettings). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RAccessibilitySettings size(int value) { s.set(JAVA_INT, 0, value); return this; }
+
+        /**
          * Size of the texts asked by the user (1 = normal).
          */
-        public float text_scale() { return s.get(JAVA_FLOAT, 0); }
-        public RAccessibilitySettings text_scale(float value) { s.set(JAVA_FLOAT, 0, value); return this; }
+        public float text_scale() { return s.get(JAVA_FLOAT, 4); }
+        public RAccessibilitySettings text_scale(float value) { s.set(JAVA_FLOAT, 4, value); return this; }
 
-        public int high_contrast() { return s.get(JAVA_INT, 4); }
-        public RAccessibilitySettings high_contrast(int value) { s.set(JAVA_INT, 4, value); return this; }
+        public int high_contrast() { return s.get(JAVA_INT, 8); }
+        public RAccessibilitySettings high_contrast(int value) { s.set(JAVA_INT, 8, value); return this; }
 
-        public int reduce_motion() { return s.get(JAVA_INT, 8); }
-        public RAccessibilitySettings reduce_motion(int value) { s.set(JAVA_INT, 8, value); return this; }
+        public int reduce_motion() { return s.get(JAVA_INT, 12); }
+        public RAccessibilitySettings reduce_motion(int value) { s.set(JAVA_INT, 12, value); return this; }
 
         /**
          * R_TRUE when a screen reader is running.
          */
-        public int screen_reader() { return s.get(JAVA_INT, 12); }
-        public RAccessibilitySettings screen_reader(int value) { s.set(JAVA_INT, 12, value); return this; }
+        public int screen_reader() { return s.get(JAVA_INT, 16); }
+        public RAccessibilitySettings screen_reader(int value) { s.set(JAVA_INT, 16, value); return this; }
     }
 
     /**
@@ -5132,14 +5201,15 @@ public final class R {
 
     public static final class RHostPlatformDesc {
         /** The size of the structure in C, in bytes. */
-        public static final long SIZE = 96;
+        public static final long SIZE = 104;
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RHostPlatformDesc x = {0};` is in C). */
+        /** A new structure, zeroed (what `RHostPlatformDesc x = {0};` is in C), its size set. */
         public RHostPlatformDesc() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 8);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -5170,75 +5240,81 @@ public final class R {
         }
 
         /**
+         * sizeof(RHostPlatformDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RHostPlatformDesc size(int value) { s.set(JAVA_INT, 0, value); return this; }
+
+        /**
          * The pointer over `window` should look like `cursor`. May be NULL.
          */
-        public MemorySegment set_cursor() { return s.get(ADDRESS, 0); }
-        public RHostPlatformDesc set_cursor(MemorySegment value) { s.set(ADDRESS, 0, value == null ? MemorySegment.NULL : value); return this; }
+        public MemorySegment set_cursor() { return s.get(ADDRESS, 8); }
+        public RHostPlatformDesc set_cursor(MemorySegment value) { s.set(ADDRESS, 8, value == null ? MemorySegment.NULL : value); return this; }
 
         /**
          * Copies UTF-8 text to the clipboard of the application. NULL: the clipboard stays in the process.
          */
-        public MemorySegment clipboard_set() { return s.get(ADDRESS, 8); }
-        public RHostPlatformDesc clipboard_set(MemorySegment value) { s.set(ADDRESS, 8, value == null ? MemorySegment.NULL : value); return this; }
+        public MemorySegment clipboard_set() { return s.get(ADDRESS, 16); }
+        public RHostPlatformDesc clipboard_set(MemorySegment value) { s.set(ADDRESS, 16, value == null ? MemorySegment.NULL : value); return this; }
 
         /**
          * The clipboard text, valid until the next call, or NULL. NULL: the clipboard stays in the process.
          */
-        public MemorySegment clipboard_get() { return s.get(ADDRESS, 16); }
-        public RHostPlatformDesc clipboard_get(MemorySegment value) { s.set(ADDRESS, 16, value == null ? MemorySegment.NULL : value); return this; }
+        public MemorySegment clipboard_get() { return s.get(ADDRESS, 24); }
+        public RHostPlatformDesc clipboard_get(MemorySegment value) { s.set(ADDRESS, 24, value == null ? MemorySegment.NULL : value); return this; }
 
         /**
          * Raven has work to do (a timer, a posted task, a redraw): produce a frame soon. Thread-safe. May be NULL.
          */
-        public MemorySegment wake() { return s.get(ADDRESS, 24); }
-        public RHostPlatformDesc wake(MemorySegment value) { s.set(ADDRESS, 24, value == null ? MemorySegment.NULL : value); return this; }
+        public MemorySegment wake() { return s.get(ADDRESS, 32); }
+        public RHostPlatformDesc wake(MemorySegment value) { s.set(ADDRESS, 32, value == null ? MemorySegment.NULL : value); return this; }
 
-        public MemorySegment user_data() { return s.get(ADDRESS, 32); }
-        public RHostPlatformDesc user_data(MemorySegment value) { s.set(ADDRESS, 32, value == null ? MemorySegment.NULL : value); return this; }
+        public MemorySegment user_data() { return s.get(ADDRESS, 40); }
+        public RHostPlatformDesc user_data(MemorySegment value) { s.set(ADDRESS, 40, value == null ? MemorySegment.NULL : value); return this; }
 
         /**
          * An RPermissionStatus, without asking. NULL: as on desktops (notifications granted, the rest unsupported).
          */
-        public MemorySegment permission_status() { return s.get(ADDRESS, 40); }
-        public RHostPlatformDesc permission_status(MemorySegment value) { s.set(ADDRESS, 40, value == null ? MemorySegment.NULL : value); return this; }
+        public MemorySegment permission_status() { return s.get(ADDRESS, 48); }
+        public RHostPlatformDesc permission_status(MemorySegment value) { s.set(ADDRESS, 48, value == null ? MemorySegment.NULL : value); return this; }
 
         /**
          * Ask the user (the status is not asked or denied); answer with Rhost_permission_answer.
          */
-        public MemorySegment permission_request() { return s.get(ADDRESS, 48); }
-        public RHostPlatformDesc permission_request(MemorySegment value) { s.set(ADDRESS, 48, value == null ? MemorySegment.NULL : value); return this; }
+        public MemorySegment permission_request() { return s.get(ADDRESS, 56); }
+        public RHostPlatformDesc permission_request(MemorySegment value) { s.set(ADDRESS, 56, value == null ? MemorySegment.NULL : value); return this; }
 
         /**
          * A picker, the camera, a save or a share sheet; answer with Rhost_service_complete. NULL: the file dialogs of Raven, nothing else.
          */
-        public MemorySegment service_request() { return s.get(ADDRESS, 56); }
-        public RHostPlatformDesc service_request(MemorySegment value) { s.set(ADDRESS, 56, value == null ? MemorySegment.NULL : value); return this; }
+        public MemorySegment service_request() { return s.get(ADDRESS, 64); }
+        public RHostPlatformDesc service_request(MemorySegment value) { s.set(ADDRESS, 64, value == null ? MemorySegment.NULL : value); return this; }
 
         /**
          * R_TRUE: there is a camera (Rcamera_is_available) for R_HOST_SERVICE_TAKE_PHOTO.
          */
-        public int has_camera() { return s.get(JAVA_INT, 64); }
-        public RHostPlatformDesc has_camera(int value) { s.set(JAVA_INT, 64, value); return this; }
+        public int has_camera() { return s.get(JAVA_INT, 72); }
+        public RHostPlatformDesc has_camera(int value) { s.set(JAVA_INT, 72, value); return this; }
 
         /**
          * Ropen_url. Returns R_FALSE when it could not. NULL: as on desktops (`open`, `xdg-open`...).
          */
-        public MemorySegment open_url() { return s.get(ADDRESS, 72); }
-        public RHostPlatformDesc open_url(MemorySegment value) { s.set(ADDRESS, 72, value == null ? MemorySegment.NULL : value); return this; }
+        public MemorySegment open_url() { return s.get(ADDRESS, 80); }
+        public RHostPlatformDesc open_url(MemorySegment value) { s.set(ADDRESS, 80, value == null ? MemorySegment.NULL : value); return this; }
 
         /**
          * Rhaptic_play: an RHaptic. Returns R_TRUE when played.
          */
-        public MemorySegment haptic() { return s.get(ADDRESS, 80); }
-        public RHostPlatformDesc haptic(MemorySegment value) { s.set(ADDRESS, 80, value == null ? MemorySegment.NULL : value); return this; }
+        public MemorySegment haptic() { return s.get(ADDRESS, 88); }
+        public RHostPlatformDesc haptic(MemorySegment value) { s.set(ADDRESS, 88, value == null ? MemorySegment.NULL : value); return this; }
 
         /**
          * Downloads an http(s) URL (images from a URL): returns its content in a
          * buffer from Rmemory_alloc and its size, or NULL. Called on worker
          * threads, several at a time, and may block. NULL: as on desktops.
          */
-        public MemorySegment download() { return s.get(ADDRESS, 88); }
-        public RHostPlatformDesc download(MemorySegment value) { s.set(ADDRESS, 88, value == null ? MemorySegment.NULL : value); return this; }
+        public MemorySegment download() { return s.get(ADDRESS, 96); }
+        public RHostPlatformDesc download(MemorySegment value) { s.set(ADDRESS, 96, value == null ? MemorySegment.NULL : value); return this; }
     }
 
     /**
@@ -5250,10 +5326,11 @@ public final class R {
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RGoldenOptions x = {0};` is in C). */
+        /** A new structure, zeroed (what `RGoldenOptions x = {0};` is in C), its size set. */
         public RGoldenOptions() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 8);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -5284,22 +5361,28 @@ public final class R {
         }
 
         /**
+         * sizeof(RGoldenOptions): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RGoldenOptions size(int value) { s.set(JAVA_INT, 0, value); return this; }
+
+        /**
          * Largest difference on one channel (0..255) for which two pixels are still the same.
          */
-        public int channel_tolerance() { return s.get(JAVA_INT, 0); }
-        public RGoldenOptions channel_tolerance(int value) { s.set(JAVA_INT, 0, value); return this; }
+        public int channel_tolerance() { return s.get(JAVA_INT, 4); }
+        public RGoldenOptions channel_tolerance(int value) { s.set(JAVA_INT, 4, value); return this; }
 
         /**
          * Share of the pixels (0..1) that may differ while the images still match.
          */
-        public float max_diff_ratio() { return s.get(JAVA_FLOAT, 4); }
-        public RGoldenOptions max_diff_ratio(float value) { s.set(JAVA_FLOAT, 4, value); return this; }
+        public float max_diff_ratio() { return s.get(JAVA_FLOAT, 8); }
+        public RGoldenOptions max_diff_ratio(float value) { s.set(JAVA_FLOAT, 8, value); return this; }
 
         /**
          * R_TRUE: the golden of this OS and backend, "button.png" read as "button.macos-metal.png" (Rtest_get_platform_tag).
          */
-        public int per_platform() { return s.get(JAVA_INT, 8); }
-        public RGoldenOptions per_platform(int value) { s.set(JAVA_INT, 8, value); return this; }
+        public int per_platform() { return s.get(JAVA_INT, 12); }
+        public RGoldenOptions per_platform(int value) { s.set(JAVA_INT, 12, value); return this; }
 
         /**
          * Folder of the .actual.png and .diff.png written on a mismatch. NULL: beside the golden.
@@ -5317,10 +5400,11 @@ public final class R {
         private final MemorySegment s;
         private Arena arena;
 
-        /** A new structure, zeroed (what `RGoldenResult x = {0};` is in C). */
+        /** A new structure, zeroed (what `RGoldenResult x = {0};` is in C), its size set. */
         public RGoldenResult() {
             arena = Arena.ofAuto();
             s = arena.allocate(SIZE, 8);
+            size((int) SIZE);
         }
 
         /** The structure at an address (given by the library, or a slice of an array). */
@@ -5350,32 +5434,38 @@ public final class R {
             return arena;
         }
 
-        public int status() { return s.get(JAVA_INT, 0); }
-        public RGoldenResult status(int value) { s.set(JAVA_INT, 0, value); return this; }
+        /**
+         * To set before the call: sizeof(RGoldenResult). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+         */
+        public int size() { return s.get(JAVA_INT, 0); }
+        public RGoldenResult size(int value) { s.set(JAVA_INT, 0, value); return this; }
+
+        public int status() { return s.get(JAVA_INT, 4); }
+        public RGoldenResult status(int value) { s.set(JAVA_INT, 4, value); return this; }
 
         /**
          * Size of the capture, in pixels.
          */
-        public int width() { return s.get(JAVA_INT, 4); }
-        public RGoldenResult width(int value) { s.set(JAVA_INT, 4, value); return this; }
+        public int width() { return s.get(JAVA_INT, 8); }
+        public RGoldenResult width(int value) { s.set(JAVA_INT, 8, value); return this; }
 
         /**
          * Size of the capture, in pixels.
          */
-        public int height() { return s.get(JAVA_INT, 8); }
-        public RGoldenResult height(int value) { s.set(JAVA_INT, 8, value); return this; }
+        public int height() { return s.get(JAVA_INT, 12); }
+        public RGoldenResult height(int value) { s.set(JAVA_INT, 12, value); return this; }
 
         /**
          * Pixels farther from the golden than the tolerance.
          */
-        public int differing_pixels() { return s.get(JAVA_INT, 12); }
-        public RGoldenResult differing_pixels(int value) { s.set(JAVA_INT, 12, value); return this; }
+        public int differing_pixels() { return s.get(JAVA_INT, 16); }
+        public RGoldenResult differing_pixels(int value) { s.set(JAVA_INT, 16, value); return this; }
 
         /**
          * Largest difference found on one channel (0..255).
          */
-        public int max_channel_difference() { return s.get(JAVA_INT, 16); }
-        public RGoldenResult max_channel_difference(int value) { s.set(JAVA_INT, 16, value); return this; }
+        public int max_channel_difference() { return s.get(JAVA_INT, 20); }
+        public RGoldenResult max_channel_difference(int value) { s.set(JAVA_INT, 20, value); return this; }
 
         /**
          * The golden that was read or written (with the platform tag). Valid until the next call.

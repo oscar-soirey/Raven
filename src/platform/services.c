@@ -504,9 +504,12 @@ static rvn_window_t* rvn_service_window(Rid id) {
 }
 
 /* A new request, with its own copy of the description; registered as open. */
-static rvn_service_t* rvn_service_new(rvn_service_kind_t kind, const RFileDialogDesc* desc, RDeviceCallback callback, void* user_data) {
+static rvn_service_t* rvn_service_new(rvn_service_kind_t kind, const RFileDialogDesc* user_desc, RDeviceCallback callback, void* user_data) {
+	RFileDialogDesc read;
+	const RFileDialogDesc* desc = user_desc ? &read : NULL;
 	rvn_service_t* service = (rvn_service_t*)rvn_calloc(sizeof(rvn_service_t));
 	rvn_window_t* window;
+	RVN_STRUCT_READ(read, user_desc, flags);
 	if (++g_services_next_id == 0) g_services_next_id = 1;
 	service->id = g_services_next_id;
 	service->kind = kind;
@@ -768,13 +771,16 @@ void Rphoto_pick(int max_count, RDeviceCallback callback, void* user_data) {
 	rvn_service_start(service);
 }
 
-void Rshare_show(const RShareDesc* desc, RDeviceCallback callback, void* user_data) {
+void Rshare_show(const RShareDesc* user_desc, RDeviceCallback callback, void* user_data) {
+	RShareDesc read;
+	const RShareDesc* desc = &read;
 	rvn_service_t* service;
 	RFileDialogDesc parent;
 	rvn_window_t* window;
 	int anchored;
 	RVN_API_GUARD_VOID();
-	if (!desc || ((!desc->text || !*desc->text) && (!desc->path || !*desc->path))) {
+	RVN_STRUCT_READ(read, user_desc, anchor);
+	if ((!desc->text || !*desc->text) && (!desc->path || !*desc->path)) {
 		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rshare_show: no text and no file");
 		return;
 	}

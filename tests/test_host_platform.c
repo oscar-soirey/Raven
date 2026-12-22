@@ -372,7 +372,7 @@ static void test_parallel_caret(void) {
 	Rid window = host_window(240, 24000, 1.0f);
 	Rid input = R_INVALID_ID;
 	int i, frame, x, y, width, height, expected[4];
-	RFrameStats stats;
+	RFrameStats stats = { 0 };
 	for (i = 0; i < 600; i++) {
 		Rid child = i == 300 ? Rwidget_create(R_WIDGET_TEXT_INPUT) : Rlabel_create("row");
 		Rwidget_add_child(Rwindow_get_content(window), child);

@@ -63,7 +63,7 @@ static int intact(const Slot* slot, size_t size) {
 static Slot g_slots[SLOT_COUNT];
 
 static void test_random(void) {
-	RMemoryStats before, stats;
+	RMemoryStats before = { 0 }, stats = { 0 };
 	int step, damaged = 0, misaligned = 0;
 	size_t i;
 
@@ -255,7 +255,7 @@ static void build_a_window(void) {
 }
 
 static void test_library_memory(void) {
-	RMemoryStats stats;
+	RMemoryStats stats = { 0 };
 
 	/* with its own heap: everything is returned at shutdown */
 	CHECK(test_init(2));
@@ -277,7 +277,7 @@ static void test_library_memory(void) {
 
 static void test_custom_allocator(void) {
 	RAllocator allocator;
-	RMemoryStats stats;
+	RMemoryStats stats = { 0 };
 
 	allocator.alloc = my_alloc;
 	allocator.realloc = my_realloc;

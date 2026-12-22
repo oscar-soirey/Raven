@@ -146,8 +146,7 @@ int Rinit_ex(const RInitDesc* user_desc) {
 		rvn_error(R_ERROR_INVALID_OPERATION, R_SEVERITY_WARNING, "Rinit: already initialized");
 		return R_FALSE;
 	}
-	memset(&desc, 0, sizeof(desc));
-	if (user_desc) desc = *user_desc;
+	RVN_STRUCT_READ(desc, user_desc, ui_scale);
 	/* RAVEN_HEADLESS, RAVEN_SCRIPT...: the application is driven from outside (widget/headless.c) */
 	driven = rvn_headless_configure(&desc);
 	if (desc.backend == R_BACKEND_DEFAULT) {

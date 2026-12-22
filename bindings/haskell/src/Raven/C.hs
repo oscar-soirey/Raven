@@ -3527,7 +3527,9 @@ foreign import ccall "wrapper" mkRAccessiblePressCallback :: (Rid -> Ptr () -> I
 -- | Optional settings for Rinit_ex. A zero-initialized structure selects the
 -- default for every field, so new fields can be added without breaking code.
 data RInitDesc = RInitDesc
-    { rInitDesc_backend :: RBackend
+    { rInitDesc_size :: Word32
+      -- ^ sizeof(RInitDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    , rInitDesc_backend :: RBackend
       -- ^ Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
     , rInitDesc_app_name :: CString
       -- ^ Application name reported to the graphics driver. May be NULL.
@@ -3545,15 +3547,16 @@ data RInitDesc = RInitDesc
       -- ^ Global UI scale multiplier applied on top of the monitor scale. 0 = 1.0.
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RInitDesc x = {0};@ is in C).
+-- | The zeroed structure (what @RInitDesc x = {0};@ is in C), its size set.
 rInitDesc :: RInitDesc
-rInitDesc = RInitDesc (0) (nullPtr) (0) (0) (0) (0) (0) (0)
+rInitDesc = RInitDesc (40) (0) (nullPtr) (0) (0) (0) (0) (0) (0)
 
 instance Storable RInitDesc where
     sizeOf _ = 40
     alignment _ = 8
     peek p = RInitDesc
         <$> peekByteOff p 0
+        <*> peekByteOff p 4
         <*> peekByteOff p 8
         <*> peekByteOff p 16
         <*> peekByteOff p 20
@@ -3562,7 +3565,8 @@ instance Storable RInitDesc where
         <*> peekByteOff p 32
         <*> peekByteOff p 36
     poke p v = do
-        pokeByteOff p 0 (rInitDesc_backend v)
+        pokeByteOff p 0 (rInitDesc_size v)
+        pokeByteOff p 4 (rInitDesc_backend v)
         pokeByteOff p 8 (rInitDesc_app_name v)
         pokeByteOff p 16 (rInitDesc_worker_threads v)
         pokeByteOff p 20 (rInitDesc_disable_render_thread v)
@@ -3599,7 +3603,9 @@ instance Storable RAllocator where
 
 -- | What the library holds. See Rmemory_get_stats.
 data RMemoryStats = RMemoryStats
-    { rMemoryStats_used_bytes :: CSize
+    { rMemoryStats_size :: Word32
+      -- ^ To set before the call: sizeof(RMemoryStats). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    , rMemoryStats_used_bytes :: CSize
       -- ^ Bytes in the blocks currently allocated. 0 with the allocator of the application.
     , rMemoryStats_peak_bytes :: CSize
       -- ^ Highest value of used_bytes since the start.
@@ -3611,12 +3617,12 @@ data RMemoryStats = RMemoryStats
       -- ^ Allocations made since the start.
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RMemoryStats x = {0};@ is in C).
+-- | The zeroed structure (what @RMemoryStats x = {0};@ is in C), its size set.
 rMemoryStats :: RMemoryStats
-rMemoryStats = RMemoryStats (0) (0) (0) (0) (0)
+rMemoryStats = RMemoryStats (48) (0) (0) (0) (0) (0)
 
 instance Storable RMemoryStats where
-    sizeOf _ = 40
+    sizeOf _ = 48
     alignment _ = 8
     peek p = RMemoryStats
         <$> peekByteOff p 0
@@ -3624,16 +3630,20 @@ instance Storable RMemoryStats where
         <*> peekByteOff p 16
         <*> peekByteOff p 24
         <*> peekByteOff p 32
+        <*> peekByteOff p 40
     poke p v = do
-        pokeByteOff p 0 (rMemoryStats_used_bytes v)
-        pokeByteOff p 8 (rMemoryStats_peak_bytes v)
-        pokeByteOff p 16 (rMemoryStats_reserved_bytes v)
-        pokeByteOff p 24 (rMemoryStats_allocation_count v)
-        pokeByteOff p 32 (rMemoryStats_total_allocations v)
+        pokeByteOff p 0 (rMemoryStats_size v)
+        pokeByteOff p 8 (rMemoryStats_used_bytes v)
+        pokeByteOff p 16 (rMemoryStats_peak_bytes v)
+        pokeByteOff p 24 (rMemoryStats_reserved_bytes v)
+        pokeByteOff p 32 (rMemoryStats_allocation_count v)
+        pokeByteOff p 40 (rMemoryStats_total_allocations v)
 
 -- | Timings and counters of the last frame produced for a window.
 data RFrameStats = RFrameStats
-    { rFrameStats_layout_ms :: CDouble
+    { rFrameStats_size :: Word32
+      -- ^ To set before the call: sizeof(RFrameStats). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    , rFrameStats_layout_ms :: CDouble
     , rFrameStats_paint_ms :: CDouble
     , rFrameStats_render_ms :: CDouble
     , rFrameStats_widget_count :: Word32
@@ -3645,33 +3655,35 @@ data RFrameStats = RFrameStats
     , rFrameStats_frame_index :: Word64
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RFrameStats x = {0};@ is in C).
+-- | The zeroed structure (what @RFrameStats x = {0};@ is in C), its size set.
 rFrameStats :: RFrameStats
-rFrameStats = RFrameStats (0) (0) (0) (0) (0) (0) (0) (0) (0)
+rFrameStats = RFrameStats (64) (0) (0) (0) (0) (0) (0) (0) (0) (0)
 
 instance Storable RFrameStats where
-    sizeOf _ = 56
+    sizeOf _ = 64
     alignment _ = 8
     peek p = RFrameStats
         <$> peekByteOff p 0
         <*> peekByteOff p 8
         <*> peekByteOff p 16
         <*> peekByteOff p 24
-        <*> peekByteOff p 28
         <*> peekByteOff p 32
         <*> peekByteOff p 36
         <*> peekByteOff p 40
+        <*> peekByteOff p 44
         <*> peekByteOff p 48
+        <*> peekByteOff p 56
     poke p v = do
-        pokeByteOff p 0 (rFrameStats_layout_ms v)
-        pokeByteOff p 8 (rFrameStats_paint_ms v)
-        pokeByteOff p 16 (rFrameStats_render_ms v)
-        pokeByteOff p 24 (rFrameStats_widget_count v)
-        pokeByteOff p 28 (rFrameStats_instance_count v)
-        pokeByteOff p 32 (rFrameStats_draw_call_count v)
-        pokeByteOff p 36 (rFrameStats_backdrop_count v)
-        pokeByteOff p 40 (rFrameStats_paint_job_count v)
-        pokeByteOff p 48 (rFrameStats_frame_index v)
+        pokeByteOff p 0 (rFrameStats_size v)
+        pokeByteOff p 8 (rFrameStats_layout_ms v)
+        pokeByteOff p 16 (rFrameStats_paint_ms v)
+        pokeByteOff p 24 (rFrameStats_render_ms v)
+        pokeByteOff p 32 (rFrameStats_widget_count v)
+        pokeByteOff p 36 (rFrameStats_instance_count v)
+        pokeByteOff p 40 (rFrameStats_draw_call_count v)
+        pokeByteOff p 44 (rFrameStats_backdrop_count v)
+        pokeByteOff p 48 (rFrameStats_paint_job_count v)
+        pokeByteOff p 56 (rFrameStats_frame_index v)
 
 -- | One format of something given to the other applications: put on
 -- the clipboard (Rclipboard_set_data) or dragged out of a window
@@ -3746,7 +3758,9 @@ instance Storable RInsets where
 
 -- | What the platform needs to know of the focused text input to set up the on-screen keyboard.
 data RTextInputInfo = RTextInputInfo
-    { rTextInputInfo_type :: RTextInputType
+    { rTextInputInfo_size :: Word32
+      -- ^ To set before the call: sizeof(RTextInputInfo). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    , rTextInputInfo_type :: RTextInputType
     , rTextInputInfo_return_key :: RReturnKey
     , rTextInputInfo_password :: CInt
       -- ^ R_TRUE: the text is hidden (no suggestions, no autocorrection, no learning).
@@ -3755,12 +3769,12 @@ data RTextInputInfo = RTextInputInfo
       -- ^ Most characters accepted; 0 for no limit.
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RTextInputInfo x = {0};@ is in C).
+-- | The zeroed structure (what @RTextInputInfo x = {0};@ is in C), its size set.
 rTextInputInfo :: RTextInputInfo
-rTextInputInfo = RTextInputInfo (0) (0) (0) (0) (0)
+rTextInputInfo = RTextInputInfo (24) (0) (0) (0) (0) (0)
 
 instance Storable RTextInputInfo where
-    sizeOf _ = 20
+    sizeOf _ = 24
     alignment _ = 4
     peek p = RTextInputInfo
         <$> peekByteOff p 0
@@ -3768,12 +3782,14 @@ instance Storable RTextInputInfo where
         <*> peekByteOff p 8
         <*> peekByteOff p 12
         <*> peekByteOff p 16
+        <*> peekByteOff p 20
     poke p v = do
-        pokeByteOff p 0 (rTextInputInfo_type v)
-        pokeByteOff p 4 (rTextInputInfo_return_key v)
-        pokeByteOff p 8 (rTextInputInfo_password v)
-        pokeByteOff p 12 (rTextInputInfo_read_only v)
-        pokeByteOff p 16 (rTextInputInfo_max_length v)
+        pokeByteOff p 0 (rTextInputInfo_size v)
+        pokeByteOff p 4 (rTextInputInfo_type v)
+        pokeByteOff p 8 (rTextInputInfo_return_key v)
+        pokeByteOff p 12 (rTextInputInfo_password v)
+        pokeByteOff p 16 (rTextInputInfo_read_only v)
+        pokeByteOff p 20 (rTextInputInfo_max_length v)
 
 -- | Native handles of a window or of a native viewport.
 --   Win32 : display = HINSTANCE, window = HWND
@@ -3957,7 +3973,9 @@ instance Storable RDropEvent where
 
 -- | How the library treats fingers and pens (Rtouch_set_settings, Rwindow_set_touch_settings).
 data RTouchSettings = RTouchSettings
-    { rTouchSettings_mouse_emulation :: CInt
+    { rTouchSettings_size :: Word32
+      -- ^ sizeof(RTouchSettings), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version.
+    , rTouchSettings_mouse_emulation :: CInt
       -- ^ R_TRUE (default): one finger drives the widgets as the mouse does: a tap clicks, a drag drags.
     , rTouchSettings_slop :: CFloat
       -- ^ How far a finger moves (logical units) before a press becomes a drag or a scroll. Default 8.
@@ -3993,12 +4011,12 @@ data RTouchSettings = RTouchSettings
       -- 0 elsewhere.
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RTouchSettings x = {0};@ is in C).
+-- | The zeroed structure (what @RTouchSettings x = {0};@ is in C), its size set.
 rTouchSettings :: RTouchSettings
-rTouchSettings = RTouchSettings (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0)
+rTouchSettings = RTouchSettings (60) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0)
 
 instance Storable RTouchSettings where
-    sizeOf _ = 56
+    sizeOf _ = 60
     alignment _ = 4
     peek p = RTouchSettings
         <$> peekByteOff p 0
@@ -4015,21 +4033,23 @@ instance Storable RTouchSettings where
         <*> peekByteOff p 44
         <*> peekByteOff p 48
         <*> peekByteOff p 52
+        <*> peekByteOff p 56
     poke p v = do
-        pokeByteOff p 0 (rTouchSettings_mouse_emulation v)
-        pokeByteOff p 4 (rTouchSettings_slop v)
-        pokeByteOff p 8 (rTouchSettings_long_press v)
-        pokeByteOff p 12 (rTouchSettings_inertia v)
-        pokeByteOff p 16 (rTouchSettings_deceleration v)
-        pokeByteOff p 20 (rTouchSettings_gestures v)
-        pokeByteOff p 24 (rTouchSettings_pen_mouse_emulation v)
-        pokeByteOff p 28 (rTouchSettings_pressure_curve v)
-        pokeByteOff p 32 (rTouchSettings_pressure_threshold v)
-        pokeByteOff p 36 (rTouchSettings_palm_rejection v)
-        pokeByteOff p 40 (rTouchSettings_trackpad_gestures v)
-        pokeByteOff p 44 (rTouchSettings_swipe_navigation v)
-        pokeByteOff p 48 (rTouchSettings_swipe_distance v)
-        pokeByteOff p 52 (rTouchSettings_min_touch_size v)
+        pokeByteOff p 0 (rTouchSettings_size v)
+        pokeByteOff p 4 (rTouchSettings_mouse_emulation v)
+        pokeByteOff p 8 (rTouchSettings_slop v)
+        pokeByteOff p 12 (rTouchSettings_long_press v)
+        pokeByteOff p 16 (rTouchSettings_inertia v)
+        pokeByteOff p 20 (rTouchSettings_deceleration v)
+        pokeByteOff p 24 (rTouchSettings_gestures v)
+        pokeByteOff p 28 (rTouchSettings_pen_mouse_emulation v)
+        pokeByteOff p 32 (rTouchSettings_pressure_curve v)
+        pokeByteOff p 36 (rTouchSettings_pressure_threshold v)
+        pokeByteOff p 40 (rTouchSettings_palm_rejection v)
+        pokeByteOff p 44 (rTouchSettings_trackpad_gestures v)
+        pokeByteOff p 48 (rTouchSettings_swipe_navigation v)
+        pokeByteOff p 52 (rTouchSettings_swipe_distance v)
+        pokeByteOff p 56 (rTouchSettings_min_touch_size v)
 
 data RTouchEvent = RTouchEvent
     { rTouchEvent_phase :: RTouchPhase
@@ -4245,7 +4265,9 @@ instance Storable RGestureEvent where
 
 -- | How a PDF document is printed. Every field may be left to zero.
 data RPdfPrintDesc = RPdfPrintDesc
-    { rPdfPrintDesc_window :: Rid
+    { rPdfPrintDesc_size :: Word32
+      -- ^ sizeof(RPdfPrintDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    , rPdfPrintDesc_window :: Rid
       -- ^ Window the print dialog belongs to (0 or R_INVALID_ID: none).
     , rPdfPrintDesc_title :: CString
       -- ^ Name of the print job, shown in the queue of the printer. NULL: the title of the document or the name of the file.
@@ -4263,15 +4285,16 @@ data RPdfPrintDesc = RPdfPrintDesc
       -- ^ Password of a document protected by one.
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RPdfPrintDesc x = {0};@ is in C).
+-- | The zeroed structure (what @RPdfPrintDesc x = {0};@ is in C), its size set.
 rPdfPrintDesc :: RPdfPrintDesc
-rPdfPrintDesc = RPdfPrintDesc (0) (nullPtr) (nullPtr) (0) (0) (nullPtr) (nullPtr)
+rPdfPrintDesc = RPdfPrintDesc (48) (0) (nullPtr) (nullPtr) (0) (0) (nullPtr) (nullPtr)
 
 instance Storable RPdfPrintDesc where
     sizeOf _ = 48
     alignment _ = 8
     peek p = RPdfPrintDesc
         <$> peekByteOff p 0
+        <*> peekByteOff p 4
         <*> peekByteOff p 8
         <*> peekByteOff p 16
         <*> peekByteOff p 24
@@ -4279,7 +4302,8 @@ instance Storable RPdfPrintDesc where
         <*> peekByteOff p 32
         <*> peekByteOff p 40
     poke p v = do
-        pokeByteOff p 0 (rPdfPrintDesc_window v)
+        pokeByteOff p 0 (rPdfPrintDesc_size v)
+        pokeByteOff p 4 (rPdfPrintDesc_window v)
         pokeByteOff p 8 (rPdfPrintDesc_title v)
         pokeByteOff p 16 (rPdfPrintDesc_printer v)
         pokeByteOff p 24 (rPdfPrintDesc_copies v)
@@ -4367,7 +4391,9 @@ instance Storable RTileSection where
 -- | What the editor knows of a language. Every field but the name may be NULL.
 -- Lists of words are separated by spaces.
 data RLanguageDesc = RLanguageDesc
-    { rLanguageDesc_name :: CString
+    { rLanguageDesc_size :: Word32
+      -- ^ sizeof(RLanguageDesc), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version.
+    , rLanguageDesc_name :: CString
       -- ^ "Rust". Compared without case.
     , rLanguageDesc_extensions :: CString
       -- ^ Extensions of its files, separated by ';': "rs".
@@ -4400,12 +4426,12 @@ data RLanguageDesc = RLanguageDesc
       -- NULL: JavaScript, as in HTML.
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RLanguageDesc x = {0};@ is in C).
+-- | The zeroed structure (what @RLanguageDesc x = {0};@ is in C), its size set.
 rLanguageDesc :: RLanguageDesc
-rLanguageDesc = RLanguageDesc (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (0) (nullPtr)
+rLanguageDesc = RLanguageDesc (120) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (0) (nullPtr)
 
 instance Storable RLanguageDesc where
-    sizeOf _ = 112
+    sizeOf _ = 120
     alignment _ = 8
     peek p = RLanguageDesc
         <$> peekByteOff p 0
@@ -4422,21 +4448,23 @@ instance Storable RLanguageDesc where
         <*> peekByteOff p 88
         <*> peekByteOff p 96
         <*> peekByteOff p 104
+        <*> peekByteOff p 112
     poke p v = do
-        pokeByteOff p 0 (rLanguageDesc_name v)
-        pokeByteOff p 8 (rLanguageDesc_extensions v)
-        pokeByteOff p 16 (rLanguageDesc_keywords v)
-        pokeByteOff p 24 (rLanguageDesc_types v)
-        pokeByteOff p 32 (rLanguageDesc_constants v)
-        pokeByteOff p 40 (rLanguageDesc_line_comment v)
-        pokeByteOff p 48 (rLanguageDesc_block_comment_start v)
-        pokeByteOff p 56 (rLanguageDesc_block_comment_end v)
-        pokeByteOff p 64 (rLanguageDesc_string_quotes v)
-        pokeByteOff p 72 (rLanguageDesc_multiline_strings v)
-        pokeByteOff p 80 (rLanguageDesc_directive v)
-        pokeByteOff p 88 (rLanguageDesc_annotation v)
-        pokeByteOff p 96 (rLanguageDesc_flags v)
-        pokeByteOff p 104 (rLanguageDesc_script_language v)
+        pokeByteOff p 0 (rLanguageDesc_size v)
+        pokeByteOff p 8 (rLanguageDesc_name v)
+        pokeByteOff p 16 (rLanguageDesc_extensions v)
+        pokeByteOff p 24 (rLanguageDesc_keywords v)
+        pokeByteOff p 32 (rLanguageDesc_types v)
+        pokeByteOff p 40 (rLanguageDesc_constants v)
+        pokeByteOff p 48 (rLanguageDesc_line_comment v)
+        pokeByteOff p 56 (rLanguageDesc_block_comment_start v)
+        pokeByteOff p 64 (rLanguageDesc_block_comment_end v)
+        pokeByteOff p 72 (rLanguageDesc_string_quotes v)
+        pokeByteOff p 80 (rLanguageDesc_multiline_strings v)
+        pokeByteOff p 88 (rLanguageDesc_directive v)
+        pokeByteOff p 96 (rLanguageDesc_annotation v)
+        pokeByteOff p 104 (rLanguageDesc_flags v)
+        pokeByteOff p 112 (rLanguageDesc_script_language v)
 
 -- | A task of the jump list of Windows (Rtaskbar_set_jump_list).
 data RJumpTask = RJumpTask
@@ -4486,13 +4514,11 @@ instance Storable RNotificationAction where
         pokeByteOff p 0 (rNotificationAction_id v)
         pokeByteOff p 8 (rNotificationAction_label v)
 
--- | A notification for Rnotification_show_desc. `size` must be
--- sizeof(RNotificationDesc): the fields that later versions of Raven add
--- come after the others, and a smaller size tells Raven they were not
--- given. The other fields may be left to zero.
+-- | A notification for Rnotification_show_desc. Every field may be left to
+-- zero.
 data RNotificationDesc = RNotificationDesc
     { rNotificationDesc_size :: Word32
-      -- ^ sizeof(RNotificationDesc).
+      -- ^ sizeof(RNotificationDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
     , rNotificationDesc_tag :: CString
       -- ^ Names the notification: shown again with the same tag, it replaces the
       -- one still shown instead of adding another; Rnotification_close takes it
@@ -4511,9 +4537,9 @@ data RNotificationDesc = RNotificationDesc
       -- ^ The window brought back when the notification is clicked. R_INVALID_ID: the main window (the first one opened).
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RNotificationDesc x = {0};@ is in C).
+-- | The zeroed structure (what @RNotificationDesc x = {0};@ is in C), its size set.
 rNotificationDesc :: RNotificationDesc
-rNotificationDesc = RNotificationDesc (0) (nullPtr) (nullPtr) (nullPtr) (0) (nullPtr) (nullPtr) (0) (0)
+rNotificationDesc = RNotificationDesc (64) (nullPtr) (nullPtr) (nullPtr) (0) (nullPtr) (nullPtr) (0) (0)
 
 instance Storable RNotificationDesc where
     sizeOf _ = 64
@@ -4563,7 +4589,9 @@ instance Storable RFileFilter where
 
 -- | Every field may be left to zero.
 data RFileDialogDesc = RFileDialogDesc
-    { rFileDialogDesc_parent :: Rid
+    { rFileDialogDesc_size :: Word32
+      -- ^ sizeof(RFileDialogDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    , rFileDialogDesc_parent :: Rid
       -- ^ Window the dialog belongs to. R_INVALID_ID: none (a window is opened when Raven needs one).
     , rFileDialogDesc_title :: CString
       -- ^ NULL: "Open", "Save as"...
@@ -4579,15 +4607,16 @@ data RFileDialogDesc = RFileDialogDesc
       -- ^ Bitmask of RFileDialogFlags.
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RFileDialogDesc x = {0};@ is in C).
+-- | The zeroed structure (what @RFileDialogDesc x = {0};@ is in C), its size set.
 rFileDialogDesc :: RFileDialogDesc
-rFileDialogDesc = RFileDialogDesc (0) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (0) (nullPtr) (0)
+rFileDialogDesc = RFileDialogDesc (64) (0) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (0) (nullPtr) (0)
 
 instance Storable RFileDialogDesc where
     sizeOf _ = 64
     alignment _ = 8
     peek p = RFileDialogDesc
         <$> peekByteOff p 0
+        <*> peekByteOff p 4
         <*> peekByteOff p 8
         <*> peekByteOff p 16
         <*> peekByteOff p 24
@@ -4596,7 +4625,8 @@ instance Storable RFileDialogDesc where
         <*> peekByteOff p 48
         <*> peekByteOff p 56
     poke p v = do
-        pokeByteOff p 0 (rFileDialogDesc_parent v)
+        pokeByteOff p 0 (rFileDialogDesc_size v)
+        pokeByteOff p 4 (rFileDialogDesc_parent v)
         pokeByteOff p 8 (rFileDialogDesc_title v)
         pokeByteOff p 16 (rFileDialogDesc_directory v)
         pokeByteOff p 24 (rFileDialogDesc_file_name v)
@@ -4648,7 +4678,9 @@ instance Storable RPickedFile where
 
 -- | What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them.
 data RShareDesc = RShareDesc
-    { rShareDesc_text :: CString
+    { rShareDesc_size :: Word32
+      -- ^ sizeof(RShareDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    , rShareDesc_text :: CString
       -- ^ Text, or a link ("https://..."). May be NULL.
     , rShareDesc_path :: CString
       -- ^ A file to send (a path Raven can read), or NULL.
@@ -4660,12 +4692,12 @@ data RShareDesc = RShareDesc
       -- ^ The widget the sheet points at on a tablet (the button that shares). 0 or R_INVALID_ID: the middle of the window.
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RShareDesc x = {0};@ is in C).
+-- | The zeroed structure (what @RShareDesc x = {0};@ is in C), its size set.
 rShareDesc :: RShareDesc
-rShareDesc = RShareDesc (nullPtr) (nullPtr) (nullPtr) (nullPtr) (0)
+rShareDesc = RShareDesc (48) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (0)
 
 instance Storable RShareDesc where
-    sizeOf _ = 40
+    sizeOf _ = 48
     alignment _ = 8
     peek p = RShareDesc
         <$> peekByteOff p 0
@@ -4673,12 +4705,14 @@ instance Storable RShareDesc where
         <*> peekByteOff p 16
         <*> peekByteOff p 24
         <*> peekByteOff p 32
+        <*> peekByteOff p 40
     poke p v = do
-        pokeByteOff p 0 (rShareDesc_text v)
-        pokeByteOff p 8 (rShareDesc_path v)
-        pokeByteOff p 16 (rShareDesc_mime_type v)
-        pokeByteOff p 24 (rShareDesc_title v)
-        pokeByteOff p 32 (rShareDesc_anchor v)
+        pokeByteOff p 0 (rShareDesc_size v)
+        pokeByteOff p 8 (rShareDesc_text v)
+        pokeByteOff p 16 (rShareDesc_path v)
+        pokeByteOff p 24 (rShareDesc_mime_type v)
+        pokeByteOff p 32 (rShareDesc_title v)
+        pokeByteOff p 40 (rShareDesc_anchor v)
 
 -- | Passed to the draw callback of a viewport. Sizes are in pixels.
 data RViewportDrawInfo = RViewportDrawInfo
@@ -4901,7 +4935,9 @@ instance Storable RXmlAttributeInfo where
 
 -- | What the system asks for.
 data RAccessibilitySettings = RAccessibilitySettings
-    { rAccessibilitySettings_text_scale :: CFloat
+    { rAccessibilitySettings_size :: Word32
+      -- ^ To set before the call: sizeof(RAccessibilitySettings). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    , rAccessibilitySettings_text_scale :: CFloat
       -- ^ Size of the texts asked by the user (1 = normal).
     , rAccessibilitySettings_high_contrast :: CInt
     , rAccessibilitySettings_reduce_motion :: CInt
@@ -4909,23 +4945,25 @@ data RAccessibilitySettings = RAccessibilitySettings
       -- ^ R_TRUE when a screen reader is running.
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RAccessibilitySettings x = {0};@ is in C).
+-- | The zeroed structure (what @RAccessibilitySettings x = {0};@ is in C), its size set.
 rAccessibilitySettings :: RAccessibilitySettings
-rAccessibilitySettings = RAccessibilitySettings (0) (0) (0) (0)
+rAccessibilitySettings = RAccessibilitySettings (20) (0) (0) (0) (0)
 
 instance Storable RAccessibilitySettings where
-    sizeOf _ = 16
+    sizeOf _ = 20
     alignment _ = 4
     peek p = RAccessibilitySettings
         <$> peekByteOff p 0
         <*> peekByteOff p 4
         <*> peekByteOff p 8
         <*> peekByteOff p 12
+        <*> peekByteOff p 16
     poke p v = do
-        pokeByteOff p 0 (rAccessibilitySettings_text_scale v)
-        pokeByteOff p 4 (rAccessibilitySettings_high_contrast v)
-        pokeByteOff p 8 (rAccessibilitySettings_reduce_motion v)
-        pokeByteOff p 12 (rAccessibilitySettings_screen_reader v)
+        pokeByteOff p 0 (rAccessibilitySettings_size v)
+        pokeByteOff p 4 (rAccessibilitySettings_text_scale v)
+        pokeByteOff p 8 (rAccessibilitySettings_high_contrast v)
+        pokeByteOff p 12 (rAccessibilitySettings_reduce_motion v)
+        pokeByteOff p 16 (rAccessibilitySettings_screen_reader v)
 
 -- | A request of a service of the device, valid during the call only. Fields that do not concern the service are zero.
 data RHostServiceRequest = RHostServiceRequest
@@ -5009,7 +5047,9 @@ instance Storable RHostServiceRequest where
         pokeByteOff p 120 (rHostServiceRequest_share_title v)
 
 data RHostPlatformDesc = RHostPlatformDesc
-    { rHostPlatformDesc_set_cursor :: FunPtr ()
+    { rHostPlatformDesc_size :: Word32
+      -- ^ sizeof(RHostPlatformDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    , rHostPlatformDesc_set_cursor :: FunPtr ()
       -- ^ The pointer over `window` should look like `cursor`. May be NULL.
     , rHostPlatformDesc_clipboard_set :: FunPtr ()
       -- ^ Copies UTF-8 text to the clipboard of the application. NULL: the clipboard stays in the process.
@@ -5036,12 +5076,12 @@ data RHostPlatformDesc = RHostPlatformDesc
       -- threads, several at a time, and may block. NULL: as on desktops.
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RHostPlatformDesc x = {0};@ is in C).
+-- | The zeroed structure (what @RHostPlatformDesc x = {0};@ is in C), its size set.
 rHostPlatformDesc :: RHostPlatformDesc
-rHostPlatformDesc = RHostPlatformDesc (nullFunPtr) (nullFunPtr) (nullFunPtr) (nullFunPtr) (nullPtr) (nullFunPtr) (nullFunPtr) (nullFunPtr) (0) (nullFunPtr) (nullFunPtr) (nullFunPtr)
+rHostPlatformDesc = RHostPlatformDesc (104) (nullFunPtr) (nullFunPtr) (nullFunPtr) (nullFunPtr) (nullPtr) (nullFunPtr) (nullFunPtr) (nullFunPtr) (0) (nullFunPtr) (nullFunPtr) (nullFunPtr)
 
 instance Storable RHostPlatformDesc where
-    sizeOf _ = 96
+    sizeOf _ = 104
     alignment _ = 8
     peek p = RHostPlatformDesc
         <$> peekByteOff p 0
@@ -5056,23 +5096,27 @@ instance Storable RHostPlatformDesc where
         <*> peekByteOff p 72
         <*> peekByteOff p 80
         <*> peekByteOff p 88
+        <*> peekByteOff p 96
     poke p v = do
-        pokeByteOff p 0 (rHostPlatformDesc_set_cursor v)
-        pokeByteOff p 8 (rHostPlatformDesc_clipboard_set v)
-        pokeByteOff p 16 (rHostPlatformDesc_clipboard_get v)
-        pokeByteOff p 24 (rHostPlatformDesc_wake v)
-        pokeByteOff p 32 (rHostPlatformDesc_user_data v)
-        pokeByteOff p 40 (rHostPlatformDesc_permission_status v)
-        pokeByteOff p 48 (rHostPlatformDesc_permission_request v)
-        pokeByteOff p 56 (rHostPlatformDesc_service_request v)
-        pokeByteOff p 64 (rHostPlatformDesc_has_camera v)
-        pokeByteOff p 72 (rHostPlatformDesc_open_url v)
-        pokeByteOff p 80 (rHostPlatformDesc_haptic v)
-        pokeByteOff p 88 (rHostPlatformDesc_download v)
+        pokeByteOff p 0 (rHostPlatformDesc_size v)
+        pokeByteOff p 8 (rHostPlatformDesc_set_cursor v)
+        pokeByteOff p 16 (rHostPlatformDesc_clipboard_set v)
+        pokeByteOff p 24 (rHostPlatformDesc_clipboard_get v)
+        pokeByteOff p 32 (rHostPlatformDesc_wake v)
+        pokeByteOff p 40 (rHostPlatformDesc_user_data v)
+        pokeByteOff p 48 (rHostPlatformDesc_permission_status v)
+        pokeByteOff p 56 (rHostPlatformDesc_permission_request v)
+        pokeByteOff p 64 (rHostPlatformDesc_service_request v)
+        pokeByteOff p 72 (rHostPlatformDesc_has_camera v)
+        pokeByteOff p 80 (rHostPlatformDesc_open_url v)
+        pokeByteOff p 88 (rHostPlatformDesc_haptic v)
+        pokeByteOff p 96 (rHostPlatformDesc_download v)
 
 -- | How Rtest_expect_golden compares. NULL options: a tolerance of 2 per channel and no different pixel.
 data RGoldenOptions = RGoldenOptions
-    { rGoldenOptions_channel_tolerance :: CInt
+    { rGoldenOptions_size :: Word32
+      -- ^ sizeof(RGoldenOptions): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    , rGoldenOptions_channel_tolerance :: CInt
       -- ^ Largest difference on one channel (0..255) for which two pixels are still the same.
     , rGoldenOptions_max_diff_ratio :: CFloat
       -- ^ Share of the pixels (0..1) that may differ while the images still match.
@@ -5082,9 +5126,9 @@ data RGoldenOptions = RGoldenOptions
       -- ^ Folder of the .actual.png and .diff.png written on a mismatch. NULL: beside the golden.
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RGoldenOptions x = {0};@ is in C).
+-- | The zeroed structure (what @RGoldenOptions x = {0};@ is in C), its size set.
 rGoldenOptions :: RGoldenOptions
-rGoldenOptions = RGoldenOptions (0) (0) (0) (nullPtr)
+rGoldenOptions = RGoldenOptions (24) (0) (0) (0) (nullPtr)
 
 instance Storable RGoldenOptions where
     sizeOf _ = 24
@@ -5093,16 +5137,20 @@ instance Storable RGoldenOptions where
         <$> peekByteOff p 0
         <*> peekByteOff p 4
         <*> peekByteOff p 8
+        <*> peekByteOff p 12
         <*> peekByteOff p 16
     poke p v = do
-        pokeByteOff p 0 (rGoldenOptions_channel_tolerance v)
-        pokeByteOff p 4 (rGoldenOptions_max_diff_ratio v)
-        pokeByteOff p 8 (rGoldenOptions_per_platform v)
+        pokeByteOff p 0 (rGoldenOptions_size v)
+        pokeByteOff p 4 (rGoldenOptions_channel_tolerance v)
+        pokeByteOff p 8 (rGoldenOptions_max_diff_ratio v)
+        pokeByteOff p 12 (rGoldenOptions_per_platform v)
         pokeByteOff p 16 (rGoldenOptions_output_directory v)
 
 -- | What Rtest_expect_golden found.
 data RGoldenResult = RGoldenResult
-    { rGoldenResult_status :: RGoldenStatus
+    { rGoldenResult_size :: Word32
+      -- ^ To set before the call: sizeof(RGoldenResult). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    , rGoldenResult_status :: RGoldenStatus
     , rGoldenResult_width :: CInt
       -- ^ Size of the capture, in pixels.
     , rGoldenResult_height :: CInt
@@ -5117,9 +5165,9 @@ data RGoldenResult = RGoldenResult
       -- ^ One line that says what happened, for the log of the test. Valid until the next call.
     } deriving (Eq, Show)
 
--- | The zeroed structure (what @RGoldenResult x = {0};@ is in C).
+-- | The zeroed structure (what @RGoldenResult x = {0};@ is in C), its size set.
 rGoldenResult :: RGoldenResult
-rGoldenResult = RGoldenResult (0) (0) (0) (0) (0) (nullPtr) (nullPtr)
+rGoldenResult = RGoldenResult (40) (0) (0) (0) (0) (0) (nullPtr) (nullPtr)
 
 instance Storable RGoldenResult where
     sizeOf _ = 40
@@ -5130,14 +5178,16 @@ instance Storable RGoldenResult where
         <*> peekByteOff p 8
         <*> peekByteOff p 12
         <*> peekByteOff p 16
+        <*> peekByteOff p 20
         <*> peekByteOff p 24
         <*> peekByteOff p 32
     poke p v = do
-        pokeByteOff p 0 (rGoldenResult_status v)
-        pokeByteOff p 4 (rGoldenResult_width v)
-        pokeByteOff p 8 (rGoldenResult_height v)
-        pokeByteOff p 12 (rGoldenResult_differing_pixels v)
-        pokeByteOff p 16 (rGoldenResult_max_channel_difference v)
+        pokeByteOff p 0 (rGoldenResult_size v)
+        pokeByteOff p 4 (rGoldenResult_status v)
+        pokeByteOff p 8 (rGoldenResult_width v)
+        pokeByteOff p 12 (rGoldenResult_height v)
+        pokeByteOff p 16 (rGoldenResult_differing_pixels v)
+        pokeByteOff p 20 (rGoldenResult_max_channel_difference v)
         pokeByteOff p 24 (rGoldenResult_golden_path v)
         pokeByteOff p 32 (rGoldenResult_message v)
 

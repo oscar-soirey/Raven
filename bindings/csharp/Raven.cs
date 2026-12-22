@@ -2684,6 +2684,10 @@ namespace Raven
     public struct RInitDesc
     {
         /// <summary>
+        /// sizeof(RInitDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+        /// </summary>
+        public uint size;
+        /// <summary>
         /// Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
         /// </summary>
         public RBackend backend;
@@ -2736,6 +2740,10 @@ namespace Raven
     public struct RMemoryStats
     {
         /// <summary>
+        /// To set before the call: sizeof(RMemoryStats). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+        /// </summary>
+        public uint size;
+        /// <summary>
         /// Bytes in the blocks currently allocated. 0 with the allocator of the application.
         /// </summary>
         public UIntPtr used_bytes;
@@ -2763,6 +2771,10 @@ namespace Raven
     [StructLayout(LayoutKind.Sequential)]
     public struct RFrameStats
     {
+        /// <summary>
+        /// To set before the call: sizeof(RFrameStats). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+        /// </summary>
+        public uint size;
         public double layout_ms;
         public double paint_ms;
         public double render_ms;
@@ -2832,6 +2844,10 @@ namespace Raven
     [StructLayout(LayoutKind.Sequential)]
     public struct RTextInputInfo
     {
+        /// <summary>
+        /// To set before the call: sizeof(RTextInputInfo). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+        /// </summary>
+        public uint size;
         public RTextInputType type;
         public RReturnKey return_key;
         /// <summary>
@@ -2985,6 +3001,10 @@ namespace Raven
     [StructLayout(LayoutKind.Sequential)]
     public struct RTouchSettings
     {
+        /// <summary>
+        /// sizeof(RTouchSettings), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version.
+        /// </summary>
+        public uint size;
         /// <summary>
         /// R_TRUE (default): one finger drives the widgets as the mouse does: a tap clicks, a drag drags.
         /// </summary>
@@ -3214,6 +3234,10 @@ namespace Raven
     public struct RPdfPrintDesc
     {
         /// <summary>
+        /// sizeof(RPdfPrintDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+        /// </summary>
+        public uint size;
+        /// <summary>
         /// Window the print dialog belongs to (0 or R_INVALID_ID: none).
         /// </summary>
         public uint window;
@@ -3316,6 +3340,10 @@ namespace Raven
     public struct RLanguageDesc
     {
         /// <summary>
+        /// sizeof(RLanguageDesc), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version.
+        /// </summary>
+        public uint size;
+        /// <summary>
         /// "Rust". Compared without case.
         /// </summary>
         public IntPtr name;
@@ -3411,16 +3439,14 @@ namespace Raven
     }
 
     /// <summary>
-    /// A notification for Rnotification_show_desc. `size` must be
-    /// sizeof(RNotificationDesc): the fields that later versions of Raven add
-    /// come after the others, and a smaller size tells Raven they were not
-    /// given. The other fields may be left to zero.
+    /// A notification for Rnotification_show_desc. Every field may be left to
+    /// zero.
     /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct RNotificationDesc
     {
         /// <summary>
-        /// sizeof(RNotificationDesc).
+        /// sizeof(RNotificationDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
         /// </summary>
         public uint size;
         /// <summary>
@@ -3473,6 +3499,10 @@ namespace Raven
     [StructLayout(LayoutKind.Sequential)]
     public struct RFileDialogDesc
     {
+        /// <summary>
+        /// sizeof(RFileDialogDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+        /// </summary>
+        public uint size;
         /// <summary>
         /// Window the dialog belongs to. R_INVALID_ID: none (a window is opened when Raven needs one).
         /// </summary>
@@ -3542,6 +3572,10 @@ namespace Raven
     [StructLayout(LayoutKind.Sequential)]
     public struct RShareDesc
     {
+        /// <summary>
+        /// sizeof(RShareDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+        /// </summary>
+        public uint size;
         /// <summary>
         /// Text, or a link ("https://..."). May be NULL.
         /// </summary>
@@ -3734,6 +3768,10 @@ namespace Raven
     public struct RAccessibilitySettings
     {
         /// <summary>
+        /// To set before the call: sizeof(RAccessibilitySettings). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+        /// </summary>
+        public uint size;
+        /// <summary>
         /// Size of the texts asked by the user (1 = normal).
         /// </summary>
         public float text_scale;
@@ -3798,6 +3836,10 @@ namespace Raven
     public struct RHostPlatformDesc
     {
         /// <summary>
+        /// sizeof(RHostPlatformDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+        /// </summary>
+        public uint size;
+        /// <summary>
         /// The pointer over `window` should look like `cursor`. May be NULL.
         /// </summary>
         public IntPtr set_cursor;
@@ -3853,6 +3895,10 @@ namespace Raven
     public struct RGoldenOptions
     {
         /// <summary>
+        /// sizeof(RGoldenOptions): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+        /// </summary>
+        public uint size;
+        /// <summary>
         /// Largest difference on one channel (0..255) for which two pixels are still the same.
         /// </summary>
         public int channel_tolerance;
@@ -3876,6 +3922,10 @@ namespace Raven
     [StructLayout(LayoutKind.Sequential)]
     public struct RGoldenResult
     {
+        /// <summary>
+        /// To set before the call: sizeof(RGoldenResult). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+        /// </summary>
+        public uint size;
         public RGoldenStatus status;
         /// <summary>
         /// Size of the capture, in pixels.

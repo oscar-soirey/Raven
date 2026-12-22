@@ -1635,7 +1635,7 @@ static void test_node_graph_own_strings(void) {
 /* A very long timeline paints about as much as a short one (the ruler steps grow past hours). */
 static void test_timeline_long_duration(void) {
 	Rid window, tl;
-	RFrameStats stats;
+	RFrameStats stats = { 0 };
 	Ruint short_count;
 	double durations[] = { 1e6, 1e8, 1e10 };
 	int i;

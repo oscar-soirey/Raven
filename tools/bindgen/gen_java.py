@@ -96,10 +96,12 @@ def emit_struct(out, api, s):
     w("        private final MemorySegment s;")
     w("        private Arena arena;")
     w("")
-    w("        /** A new structure, zeroed (what `%s x = {0};` is in C). */" % n)
+    w("        /** A new structure, zeroed (what `%s x = {0};` is in C)%s. */" % (n, ", its size set" if s.sized else ""))
     w("        public %s() {" % n)
     w("            arena = Arena.ofAuto();")
     w("            s = arena.allocate(SIZE, %d);" % align)
+    if s.sized:
+        w("            size((int) SIZE);")
     w("        }")
     w("")
     w("        /** The structure at an address (given by the library, or a slice of an array). */")

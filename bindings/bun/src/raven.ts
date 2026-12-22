@@ -4604,6 +4604,7 @@ export class RInitDesc extends RStruct {
 		super(RInitDesc.SIZE, pointer);
 		if (!pointer) {
 			this.disable_render_thread = 1;
+			this.size = RInitDesc.SIZE;
 		}
 	}
 
@@ -4612,12 +4613,20 @@ export class RInitDesc extends RStruct {
 		return pointer ? new RInitDesc(pointer) : null;
 	}
 
+	/** sizeof(RInitDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	get size(): number {
+		return this._view.getUint32(0, true);
+	}
+	set size(value: number) {
+		this._view.setUint32(0, value, true);
+	}
+
 	/** Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise. */
 	get backend(): RBackend {
-		return this._view.getInt32(0, true) as RBackend;
+		return this._view.getInt32(4, true) as RBackend;
 	}
 	set backend(value: RBackend) {
-		this._view.setInt32(0, value, true);
+		this._view.setInt32(4, value, true);
 	}
 
 	/** Application name reported to the graphics driver. May be NULL. */
@@ -4721,10 +4730,13 @@ export class RAllocator extends RStruct {
 
 /** What the library holds. See Rmemory_get_stats. */
 export class RMemoryStats extends RStruct {
-	static readonly SIZE = 40;
+	static readonly SIZE = 48;
 
 	constructor(pointer?: Pointer) {
 		super(RMemoryStats.SIZE, pointer);
+		if (!pointer) {
+			this.size = RMemoryStats.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -4732,53 +4744,64 @@ export class RMemoryStats extends RStruct {
 		return pointer ? new RMemoryStats(pointer) : null;
 	}
 
+	/** To set before the call: sizeof(RMemoryStats). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	get size(): number {
+		return this._view.getUint32(0, true);
+	}
+	set size(value: number) {
+		this._view.setUint32(0, value, true);
+	}
+
 	/** Bytes in the blocks currently allocated. 0 with the allocator of the application. */
 	get used_bytes(): number {
-		return Number(this._view.getBigUint64(0, true));
+		return Number(this._view.getBigUint64(8, true));
 	}
 	set used_bytes(value: number) {
-		this._view.setBigUint64(0, BigInt(value), true);
+		this._view.setBigUint64(8, BigInt(value), true);
 	}
 
 	/** Highest value of used_bytes since the start. */
 	get peak_bytes(): number {
-		return Number(this._view.getBigUint64(8, true));
+		return Number(this._view.getBigUint64(16, true));
 	}
 	set peak_bytes(value: number) {
-		this._view.setBigUint64(8, BigInt(value), true);
+		this._view.setBigUint64(16, BigInt(value), true);
 	}
 
 	/** Bytes taken from the OS: used_bytes, plus what is free in the heap. */
 	get reserved_bytes(): number {
-		return Number(this._view.getBigUint64(16, true));
+		return Number(this._view.getBigUint64(24, true));
 	}
 	set reserved_bytes(value: number) {
-		this._view.setBigUint64(16, BigInt(value), true);
+		this._view.setBigUint64(24, BigInt(value), true);
 	}
 
 	/** Blocks currently allocated. 0 after Rshutdown: anything else is a leak of the library. */
 	get allocation_count(): number {
-		return Number(this._view.getBigUint64(24, true));
+		return Number(this._view.getBigUint64(32, true));
 	}
 	set allocation_count(value: number) {
-		this._view.setBigUint64(24, BigInt(value), true);
+		this._view.setBigUint64(32, BigInt(value), true);
 	}
 
 	/** Allocations made since the start. */
 	get total_allocations(): bigint {
-		return this._view.getBigUint64(32, true);
+		return this._view.getBigUint64(40, true);
 	}
 	set total_allocations(value: bigint) {
-		this._view.setBigUint64(32, value, true);
+		this._view.setBigUint64(40, value, true);
 	}
 }
 
 /** Timings and counters of the last frame produced for a window. */
 export class RFrameStats extends RStruct {
-	static readonly SIZE = 56;
+	static readonly SIZE = 64;
 
 	constructor(pointer?: Pointer) {
 		super(RFrameStats.SIZE, pointer);
+		if (!pointer) {
+			this.size = RFrameStats.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -4786,68 +4809,76 @@ export class RFrameStats extends RStruct {
 		return pointer ? new RFrameStats(pointer) : null;
 	}
 
-	get layout_ms(): number {
-		return this._view.getFloat64(0, true);
+	/** To set before the call: sizeof(RFrameStats). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	get size(): number {
+		return this._view.getUint32(0, true);
 	}
-	set layout_ms(value: number) {
-		this._view.setFloat64(0, value, true);
+	set size(value: number) {
+		this._view.setUint32(0, value, true);
 	}
 
-	get paint_ms(): number {
+	get layout_ms(): number {
 		return this._view.getFloat64(8, true);
 	}
-	set paint_ms(value: number) {
+	set layout_ms(value: number) {
 		this._view.setFloat64(8, value, true);
 	}
 
-	get render_ms(): number {
+	get paint_ms(): number {
 		return this._view.getFloat64(16, true);
 	}
-	set render_ms(value: number) {
+	set paint_ms(value: number) {
 		this._view.setFloat64(16, value, true);
 	}
 
+	get render_ms(): number {
+		return this._view.getFloat64(24, true);
+	}
+	set render_ms(value: number) {
+		this._view.setFloat64(24, value, true);
+	}
+
 	get widget_count(): number {
-		return this._view.getUint32(24, true);
+		return this._view.getUint32(32, true);
 	}
 	set widget_count(value: number) {
-		this._view.setUint32(24, value, true);
+		this._view.setUint32(32, value, true);
 	}
 
 	get instance_count(): number {
-		return this._view.getUint32(28, true);
+		return this._view.getUint32(36, true);
 	}
 	set instance_count(value: number) {
-		this._view.setUint32(28, value, true);
+		this._view.setUint32(36, value, true);
 	}
 
 	get draw_call_count(): number {
-		return this._view.getUint32(32, true);
+		return this._view.getUint32(40, true);
 	}
 	set draw_call_count(value: number) {
-		this._view.setUint32(32, value, true);
+		this._view.setUint32(40, value, true);
 	}
 
 	/** Glass: times the frame was copied and blurred to be seen through (0 without glass). */
 	get backdrop_count(): number {
-		return this._view.getUint32(36, true);
+		return this._view.getUint32(44, true);
 	}
 	set backdrop_count(value: number) {
-		this._view.setUint32(36, value, true);
+		this._view.setUint32(44, value, true);
 	}
 
 	get paint_job_count(): number {
-		return this._view.getUint32(40, true);
+		return this._view.getUint32(48, true);
 	}
 	set paint_job_count(value: number) {
-		this._view.setUint32(40, value, true);
+		this._view.setUint32(48, value, true);
 	}
 
 	get frame_index(): bigint {
-		return this._view.getBigUint64(48, true);
+		return this._view.getBigUint64(56, true);
 	}
 	set frame_index(value: bigint) {
-		this._view.setBigUint64(48, value, true);
+		this._view.setBigUint64(56, value, true);
 	}
 }
 
@@ -4954,10 +4985,13 @@ export class RInsets extends RStruct {
 
 /** What the platform needs to know of the focused text input to set up the on-screen keyboard. */
 export class RTextInputInfo extends RStruct {
-	static readonly SIZE = 20;
+	static readonly SIZE = 24;
 
 	constructor(pointer?: Pointer) {
 		super(RTextInputInfo.SIZE, pointer);
+		if (!pointer) {
+			this.size = RTextInputInfo.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -4965,41 +4999,49 @@ export class RTextInputInfo extends RStruct {
 		return pointer ? new RTextInputInfo(pointer) : null;
 	}
 
+	/** To set before the call: sizeof(RTextInputInfo). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	get size(): number {
+		return this._view.getUint32(0, true);
+	}
+	set size(value: number) {
+		this._view.setUint32(0, value, true);
+	}
+
 	get type(): RTextInputType {
-		return this._view.getInt32(0, true) as RTextInputType;
+		return this._view.getInt32(4, true) as RTextInputType;
 	}
 	set type(value: RTextInputType) {
-		this._view.setInt32(0, value, true);
+		this._view.setInt32(4, value, true);
 	}
 
 	get return_key(): RReturnKey {
-		return this._view.getInt32(4, true) as RReturnKey;
+		return this._view.getInt32(8, true) as RReturnKey;
 	}
 	set return_key(value: RReturnKey) {
-		this._view.setInt32(4, value, true);
+		this._view.setInt32(8, value, true);
 	}
 
 	/** R_TRUE: the text is hidden (no suggestions, no autocorrection, no learning). */
 	get password(): number {
-		return this._view.getInt32(8, true);
+		return this._view.getInt32(12, true);
 	}
 	set password(value: number) {
-		this._view.setInt32(8, value, true);
+		this._view.setInt32(12, value, true);
 	}
 
 	get read_only(): number {
-		return this._view.getInt32(12, true);
+		return this._view.getInt32(16, true);
 	}
 	set read_only(value: number) {
-		this._view.setInt32(12, value, true);
+		this._view.setInt32(16, value, true);
 	}
 
 	/** Most characters accepted; 0 for no limit. */
 	get max_length(): number {
-		return this._view.getInt32(16, true);
+		return this._view.getInt32(20, true);
 	}
 	set max_length(value: number) {
-		this._view.setInt32(16, value, true);
+		this._view.setInt32(20, value, true);
 	}
 }
 
@@ -5328,10 +5370,13 @@ export class RDropEvent extends RStruct {
 
 /** How the library treats fingers and pens (Rtouch_set_settings, Rwindow_set_touch_settings). */
 export class RTouchSettings extends RStruct {
-	static readonly SIZE = 56;
+	static readonly SIZE = 60;
 
 	constructor(pointer?: Pointer) {
 		super(RTouchSettings.SIZE, pointer);
+		if (!pointer) {
+			this.size = RTouchSettings.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -5339,108 +5384,116 @@ export class RTouchSettings extends RStruct {
 		return pointer ? new RTouchSettings(pointer) : null;
 	}
 
+	/** sizeof(RTouchSettings), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version. */
+	get size(): number {
+		return this._view.getUint32(0, true);
+	}
+	set size(value: number) {
+		this._view.setUint32(0, value, true);
+	}
+
 	/** R_TRUE (default): one finger drives the widgets as the mouse does: a tap clicks, a drag drags. */
 	get mouse_emulation(): number {
-		return this._view.getInt32(0, true);
+		return this._view.getInt32(4, true);
 	}
 	set mouse_emulation(value: number) {
-		this._view.setInt32(0, value, true);
+		this._view.setInt32(4, value, true);
 	}
 
 	/** How far a finger moves (logical units) before a press becomes a drag or a scroll. Default 8. */
 	get slop(): number {
-		return this._view.getFloat32(4, true);
+		return this._view.getFloat32(8, true);
 	}
 	set slop(value: number) {
-		this._view.setFloat32(4, value, true);
+		this._view.setFloat32(8, value, true);
 	}
 
 	/** Seconds a finger rests before the press is a right click (the context menu); 0 turns it off. Default 0.5. */
 	get long_press(): number {
-		return this._view.getFloat32(8, true);
+		return this._view.getFloat32(12, true);
 	}
 	set long_press(value: number) {
-		this._view.setFloat32(8, value, true);
+		this._view.setFloat32(12, value, true);
 	}
 
 	/** R_TRUE (default): flicked content keeps going and slows down. */
 	get inertia(): number {
-		return this._view.getInt32(12, true);
+		return this._view.getInt32(16, true);
 	}
 	set inertia(value: number) {
-		this._view.setInt32(12, value, true);
+		this._view.setInt32(16, value, true);
 	}
 
 	/** How fast it slows down, in logical units per second per second. Default 2400. */
 	get deceleration(): number {
-		return this._view.getFloat32(16, true);
+		return this._view.getFloat32(20, true);
 	}
 	set deceleration(value: number) {
-		this._view.setFloat32(16, value, true);
+		this._view.setFloat32(20, value, true);
 	}
 
 	/** R_TRUE (default): two fingers pinch to zoom and pan. */
 	get gestures(): number {
-		return this._view.getInt32(20, true);
+		return this._view.getInt32(24, true);
 	}
 	set gestures(value: number) {
-		this._view.setInt32(20, value, true);
+		this._view.setInt32(24, value, true);
 	}
 
 	/** R_TRUE (default): the pen drives the widgets as the mouse does (its barrel button: the right button). */
 	get pen_mouse_emulation(): number {
-		return this._view.getInt32(24, true);
+		return this._view.getInt32(28, true);
 	}
 	set pen_mouse_emulation(value: number) {
-		this._view.setInt32(24, value, true);
+		this._view.setInt32(28, value, true);
 	}
 
 	/** The pressure given to the application is the one of the pen to this power: 1 (default) as it is, below 1 softer, above 1 harder. */
 	get pressure_curve(): number {
-		return this._view.getFloat32(28, true);
+		return this._view.getFloat32(32, true);
 	}
 	set pressure_curve(value: number) {
-		this._view.setFloat32(28, value, true);
+		this._view.setFloat32(32, value, true);
 	}
 
 	/** Pressure (0..1, after the curve) the tip needs before it presses. Default 0. */
 	get pressure_threshold(): number {
-		return this._view.getFloat32(32, true);
+		return this._view.getFloat32(36, true);
 	}
 	set pressure_threshold(value: number) {
-		this._view.setFloat32(32, value, true);
+		this._view.setFloat32(36, value, true);
 	}
 
 	/** R_TRUE (default): fingers are ignored while a pen is near the screen, and half a second after (the palm resting on it). */
 	get palm_rejection(): number {
-		return this._view.getInt32(36, true);
+		return this._view.getInt32(40, true);
 	}
 	set palm_rejection(value: number) {
-		this._view.setInt32(36, value, true);
+		this._view.setInt32(40, value, true);
 	}
 
 	/** R_TRUE (default): the pinch and the rotation of a trackpad zoom what zooms, as two fingers on the screen do. */
 	get trackpad_gestures(): number {
-		return this._view.getInt32(40, true);
+		return this._view.getInt32(44, true);
 	}
 	set trackpad_gestures(value: number) {
-		this._view.setInt32(40, value, true);
+		this._view.setInt32(44, value, true);
 	}
 
 	/** R_TRUE (default): three or more fingers swiped across a trackpad go back or forward (the side buttons of a mouse). */
 	get swipe_navigation(): number {
-		return this._view.getInt32(44, true);
+		return this._view.getInt32(48, true);
 	}
 	set swipe_navigation(value: number) {
-		this._view.setInt32(44, value, true);
+		this._view.setInt32(48, value, true);
 	}
 
 	/** How far (logical units) the fingers of a swipe go across before it navigates. Default 120. */
 	get swipe_distance(): number {
-		return this._view.getFloat32(48, true);
+		return this._view.getFloat32(52, true);
 	}
 	set swipe_distance(value: number) {
-		this._view.setFloat32(48, value, true);
+		this._view.setFloat32(52, value, true);
 	}
 
 	/**
@@ -5453,10 +5506,10 @@ export class RTouchSettings extends RStruct {
 	 * 0 elsewhere.
 	 */
 	get min_touch_size(): number {
-		return this._view.getFloat32(52, true);
+		return this._view.getFloat32(56, true);
 	}
 	set min_touch_size(value: number) {
-		this._view.setFloat32(52, value, true);
+		this._view.setFloat32(56, value, true);
 	}
 }
 
@@ -5866,6 +5919,9 @@ export class RPdfPrintDesc extends RStruct {
 
 	constructor(pointer?: Pointer) {
 		super(RPdfPrintDesc.SIZE, pointer);
+		if (!pointer) {
+			this.size = RPdfPrintDesc.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -5873,12 +5929,20 @@ export class RPdfPrintDesc extends RStruct {
 		return pointer ? new RPdfPrintDesc(pointer) : null;
 	}
 
-	/** Window the print dialog belongs to (0 or R_INVALID_ID: none). */
-	get window(): Rid {
+	/** sizeof(RPdfPrintDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	get size(): number {
 		return this._view.getUint32(0, true);
 	}
-	set window(value: Rid) {
+	set size(value: number) {
 		this._view.setUint32(0, value, true);
+	}
+
+	/** Window the print dialog belongs to (0 or R_INVALID_ID: none). */
+	get window(): Rid {
+		return this._view.getUint32(4, true);
+	}
+	set window(value: Rid) {
+		this._view.setUint32(4, value, true);
 	}
 
 	/** Name of the print job, shown in the queue of the printer. NULL: the title of the document or the name of the file. */
@@ -6068,10 +6132,13 @@ export class RTileSection extends RStruct {
  * Lists of words are separated by spaces.
  */
 export class RLanguageDesc extends RStruct {
-	static readonly SIZE = 112;
+	static readonly SIZE = 120;
 
 	constructor(pointer?: Pointer) {
 		super(RLanguageDesc.SIZE, pointer);
+		if (!pointer) {
+			this.size = RLanguageDesc.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -6079,75 +6146,83 @@ export class RLanguageDesc extends RStruct {
 		return pointer ? new RLanguageDesc(pointer) : null;
 	}
 
+	/** sizeof(RLanguageDesc), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version. */
+	get size(): number {
+		return this._view.getUint32(0, true);
+	}
+	set size(value: number) {
+		this._view.setUint32(0, value, true);
+	}
+
 	/** "Rust". Compared without case. */
 	get name(): string | null {
-		return _text(_address(this._view.getBigUint64(0, true)));
+		return _text(_address(this._view.getBigUint64(8, true)));
 	}
 	set name(value: string | null) {
-		this._point("name", 0, _s(value));
+		this._point("name", 8, _s(value));
 	}
 
 	/** Extensions of its files, separated by ';': "rs". */
 	get extensions(): string | null {
-		return _text(_address(this._view.getBigUint64(8, true)));
+		return _text(_address(this._view.getBigUint64(16, true)));
 	}
 	set extensions(value: string | null) {
-		this._point("extensions", 8, _s(value));
+		this._point("extensions", 16, _s(value));
 	}
 
 	/** Words of the language itself: if, while, return... */
 	get keywords(): string | null {
-		return _text(_address(this._view.getBigUint64(16, true)));
+		return _text(_address(this._view.getBigUint64(24, true)));
 	}
 	set keywords(value: string | null) {
-		this._point("keywords", 16, _s(value));
+		this._point("keywords", 24, _s(value));
 	}
 
 	/** Names of types and of what is always there: int, String, print... */
 	get types(): string | null {
-		return _text(_address(this._view.getBigUint64(24, true)));
+		return _text(_address(this._view.getBigUint64(32, true)));
 	}
 	set types(value: string | null) {
-		this._point("types", 24, _s(value));
+		this._point("types", 32, _s(value));
 	}
 
 	/** Values with a name: true, false, null... */
 	get constants(): string | null {
-		return _text(_address(this._view.getBigUint64(32, true)));
+		return _text(_address(this._view.getBigUint64(40, true)));
 	}
 	set constants(value: string | null) {
-		this._point("constants", 32, _s(value));
+		this._point("constants", 40, _s(value));
 	}
 
 	/** What starts a comment that ends with its line: two slashes, a hash. */
 	get line_comment(): string | null {
-		return _text(_address(this._view.getBigUint64(40, true)));
+		return _text(_address(this._view.getBigUint64(48, true)));
 	}
 	set line_comment(value: string | null) {
-		this._point("line_comment", 40, _s(value));
+		this._point("line_comment", 48, _s(value));
 	}
 
 	/** What opens and closes a comment that may span lines. */
 	get block_comment_start(): string | null {
-		return _text(_address(this._view.getBigUint64(48, true)));
+		return _text(_address(this._view.getBigUint64(56, true)));
 	}
 	set block_comment_start(value: string | null) {
-		this._point("block_comment_start", 48, _s(value));
+		this._point("block_comment_start", 56, _s(value));
 	}
 
 	get block_comment_end(): string | null {
-		return _text(_address(this._view.getBigUint64(56, true)));
+		return _text(_address(this._view.getBigUint64(64, true)));
 	}
 	set block_comment_end(value: string | null) {
-		this._point("block_comment_end", 56, _s(value));
+		this._point("block_comment_end", 64, _s(value));
 	}
 
 	/** Characters that open and close a text on one line: a double quote, a single quote. */
 	get string_quotes(): string | null {
-		return _text(_address(this._view.getBigUint64(64, true)));
+		return _text(_address(this._view.getBigUint64(72, true)));
 	}
 	set string_quotes(value: string | null) {
-		this._point("string_quotes", 64, _s(value));
+		this._point("string_quotes", 72, _s(value));
 	}
 
 	/**
@@ -6156,34 +6231,34 @@ export class RLanguageDesc extends RStruct {
 	 * write both around three dots: R"(...)" . Nothing is escaped in those.
 	 */
 	get multiline_strings(): string | null {
-		return _text(_address(this._view.getBigUint64(72, true)));
+		return _text(_address(this._view.getBigUint64(80, true)));
 	}
 	set multiline_strings(value: string | null) {
-		this._point("multiline_strings", 72, _s(value));
+		this._point("multiline_strings", 80, _s(value));
 	}
 
 	/** What starts a line for the preprocessor: "#". */
 	get directive(): string | null {
-		return _text(_address(this._view.getBigUint64(80, true)));
+		return _text(_address(this._view.getBigUint64(88, true)));
 	}
 	set directive(value: string | null) {
-		this._point("directive", 80, _s(value));
+		this._point("directive", 88, _s(value));
 	}
 
 	/** What starts an annotation: "@" (@Override), or "#[" up to its closing bracket. */
 	get annotation(): string | null {
-		return _text(_address(this._view.getBigUint64(88, true)));
+		return _text(_address(this._view.getBigUint64(96, true)));
 	}
 	set annotation(value: string | null) {
-		this._point("annotation", 88, _s(value));
+		this._point("annotation", 96, _s(value));
 	}
 
 	/** Bitmask of RLanguageFlags. */
 	get flags(): number {
-		return this._view.getUint32(96, true);
+		return this._view.getUint32(104, true);
 	}
 	set flags(value: number) {
-		this._view.setUint32(96, value, true);
+		this._view.setUint32(104, value, true);
 	}
 
 	/**
@@ -6192,10 +6267,10 @@ export class RLanguageDesc extends RStruct {
 	 * NULL: JavaScript, as in HTML.
 	 */
 	get script_language(): string | null {
-		return _text(_address(this._view.getBigUint64(104, true)));
+		return _text(_address(this._view.getBigUint64(112, true)));
 	}
 	set script_language(value: string | null) {
-		this._point("script_language", 104, _s(value));
+		this._point("script_language", 112, _s(value));
 	}
 }
 
@@ -6268,16 +6343,17 @@ export class RNotificationAction extends RStruct {
 }
 
 /**
- * A notification for Rnotification_show_desc. `size` must be
- * sizeof(RNotificationDesc): the fields that later versions of Raven add
- * come after the others, and a smaller size tells Raven they were not
- * given. The other fields may be left to zero.
+ * A notification for Rnotification_show_desc. Every field may be left to
+ * zero.
  */
 export class RNotificationDesc extends RStruct {
 	static readonly SIZE = 64;
 
 	constructor(pointer?: Pointer) {
 		super(RNotificationDesc.SIZE, pointer);
+		if (!pointer) {
+			this.size = RNotificationDesc.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -6285,7 +6361,7 @@ export class RNotificationDesc extends RStruct {
 		return pointer ? new RNotificationDesc(pointer) : null;
 	}
 
-	/** sizeof(RNotificationDesc). */
+	/** sizeof(RNotificationDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
 	get size(): number {
 		return this._view.getUint32(0, true);
 	}
@@ -6402,6 +6478,9 @@ export class RFileDialogDesc extends RStruct {
 
 	constructor(pointer?: Pointer) {
 		super(RFileDialogDesc.SIZE, pointer);
+		if (!pointer) {
+			this.size = RFileDialogDesc.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -6409,12 +6488,20 @@ export class RFileDialogDesc extends RStruct {
 		return pointer ? new RFileDialogDesc(pointer) : null;
 	}
 
-	/** Window the dialog belongs to. R_INVALID_ID: none (a window is opened when Raven needs one). */
-	get parent(): Rid {
+	/** sizeof(RFileDialogDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	get size(): number {
 		return this._view.getUint32(0, true);
 	}
-	set parent(value: Rid) {
+	set size(value: number) {
 		this._view.setUint32(0, value, true);
+	}
+
+	/** Window the dialog belongs to. R_INVALID_ID: none (a window is opened when Raven needs one). */
+	get parent(): Rid {
+		return this._view.getUint32(4, true);
+	}
+	set parent(value: Rid) {
+		this._view.setUint32(4, value, true);
 	}
 
 	/** NULL: "Open", "Save as"... */
@@ -6547,10 +6634,13 @@ export class RPickedFile extends RStruct {
 
 /** What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them. */
 export class RShareDesc extends RStruct {
-	static readonly SIZE = 40;
+	static readonly SIZE = 48;
 
 	constructor(pointer?: Pointer) {
 		super(RShareDesc.SIZE, pointer);
+		if (!pointer) {
+			this.size = RShareDesc.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -6558,44 +6648,52 @@ export class RShareDesc extends RStruct {
 		return pointer ? new RShareDesc(pointer) : null;
 	}
 
+	/** sizeof(RShareDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	get size(): number {
+		return this._view.getUint32(0, true);
+	}
+	set size(value: number) {
+		this._view.setUint32(0, value, true);
+	}
+
 	/** Text, or a link ("https://..."). May be NULL. */
 	get text(): string | null {
-		return _text(_address(this._view.getBigUint64(0, true)));
+		return _text(_address(this._view.getBigUint64(8, true)));
 	}
 	set text(value: string | null) {
-		this._point("text", 0, _s(value));
+		this._point("text", 8, _s(value));
 	}
 
 	/** A file to send (a path Raven can read), or NULL. */
 	get path(): string | null {
-		return _text(_address(this._view.getBigUint64(8, true)));
+		return _text(_address(this._view.getBigUint64(16, true)));
 	}
 	set path(value: string | null) {
-		this._point("path", 8, _s(value));
+		this._point("path", 16, _s(value));
 	}
 
 	/** Its MIME type ("image/png"); NULL: guessed from its extension. */
 	get mime_type(): string | null {
-		return _text(_address(this._view.getBigUint64(16, true)));
+		return _text(_address(this._view.getBigUint64(24, true)));
 	}
 	set mime_type(value: string | null) {
-		this._point("mime_type", 16, _s(value));
+		this._point("mime_type", 24, _s(value));
 	}
 
 	/** The title of the sheet, where the system shows one (Android's chooser). May be NULL. */
 	get title(): string | null {
-		return _text(_address(this._view.getBigUint64(24, true)));
+		return _text(_address(this._view.getBigUint64(32, true)));
 	}
 	set title(value: string | null) {
-		this._point("title", 24, _s(value));
+		this._point("title", 32, _s(value));
 	}
 
 	/** The widget the sheet points at on a tablet (the button that shares). 0 or R_INVALID_ID: the middle of the window. */
 	get anchor(): Rid {
-		return this._view.getUint32(32, true);
+		return this._view.getUint32(40, true);
 	}
 	set anchor(value: Rid) {
-		this._view.setUint32(32, value, true);
+		this._view.setUint32(40, value, true);
 	}
 }
 
@@ -6981,10 +7079,13 @@ export class RXmlAttributeInfo extends RStruct {
 
 /** What the system asks for. */
 export class RAccessibilitySettings extends RStruct {
-	static readonly SIZE = 16;
+	static readonly SIZE = 20;
 
 	constructor(pointer?: Pointer) {
 		super(RAccessibilitySettings.SIZE, pointer);
+		if (!pointer) {
+			this.size = RAccessibilitySettings.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -6992,34 +7093,42 @@ export class RAccessibilitySettings extends RStruct {
 		return pointer ? new RAccessibilitySettings(pointer) : null;
 	}
 
+	/** To set before the call: sizeof(RAccessibilitySettings). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	get size(): number {
+		return this._view.getUint32(0, true);
+	}
+	set size(value: number) {
+		this._view.setUint32(0, value, true);
+	}
+
 	/** Size of the texts asked by the user (1 = normal). */
 	get text_scale(): number {
-		return this._view.getFloat32(0, true);
+		return this._view.getFloat32(4, true);
 	}
 	set text_scale(value: number) {
-		this._view.setFloat32(0, value, true);
+		this._view.setFloat32(4, value, true);
 	}
 
 	get high_contrast(): number {
-		return this._view.getInt32(4, true);
+		return this._view.getInt32(8, true);
 	}
 	set high_contrast(value: number) {
-		this._view.setInt32(4, value, true);
+		this._view.setInt32(8, value, true);
 	}
 
 	get reduce_motion(): number {
-		return this._view.getInt32(8, true);
+		return this._view.getInt32(12, true);
 	}
 	set reduce_motion(value: number) {
-		this._view.setInt32(8, value, true);
+		this._view.setInt32(12, value, true);
 	}
 
 	/** R_TRUE when a screen reader is running. */
 	get screen_reader(): number {
-		return this._view.getInt32(12, true);
+		return this._view.getInt32(16, true);
 	}
 	set screen_reader(value: number) {
-		this._view.setInt32(12, value, true);
+		this._view.setInt32(16, value, true);
 	}
 }
 
@@ -7191,10 +7300,13 @@ export class RHostServiceRequest extends RStruct {
 }
 
 export class RHostPlatformDesc extends RStruct {
-	static readonly SIZE = 96;
+	static readonly SIZE = 104;
 
 	constructor(pointer?: Pointer) {
 		super(RHostPlatformDesc.SIZE, pointer);
+		if (!pointer) {
+			this.size = RHostPlatformDesc.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -7202,91 +7314,99 @@ export class RHostPlatformDesc extends RStruct {
 		return pointer ? new RHostPlatformDesc(pointer) : null;
 	}
 
+	/** sizeof(RHostPlatformDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	get size(): number {
+		return this._view.getUint32(0, true);
+	}
+	set size(value: number) {
+		this._view.setUint32(0, value, true);
+	}
+
 	/** The pointer over `window` should look like `cursor`. May be NULL. */
 	get set_cursor(): Pointer | null {
-		return _address(this._view.getBigUint64(0, true));
+		return _address(this._view.getBigUint64(8, true));
 	}
 	set set_cursor(value: Pointer | null) {
-		this._view.setBigUint64(0, BigInt(value ?? 0), true);
+		this._view.setBigUint64(8, BigInt(value ?? 0), true);
 	}
 
 	/** Copies UTF-8 text to the clipboard of the application. NULL: the clipboard stays in the process. */
 	get clipboard_set(): Pointer | null {
-		return _address(this._view.getBigUint64(8, true));
+		return _address(this._view.getBigUint64(16, true));
 	}
 	set clipboard_set(value: Pointer | null) {
-		this._view.setBigUint64(8, BigInt(value ?? 0), true);
+		this._view.setBigUint64(16, BigInt(value ?? 0), true);
 	}
 
 	/** The clipboard text, valid until the next call, or NULL. NULL: the clipboard stays in the process. */
 	get clipboard_get(): Pointer | null {
-		return _address(this._view.getBigUint64(16, true));
+		return _address(this._view.getBigUint64(24, true));
 	}
 	set clipboard_get(value: Pointer | null) {
-		this._view.setBigUint64(16, BigInt(value ?? 0), true);
+		this._view.setBigUint64(24, BigInt(value ?? 0), true);
 	}
 
 	/** Raven has work to do (a timer, a posted task, a redraw): produce a frame soon. Thread-safe. May be NULL. */
 	get wake(): Pointer | null {
-		return _address(this._view.getBigUint64(24, true));
+		return _address(this._view.getBigUint64(32, true));
 	}
 	set wake(value: Pointer | null) {
-		this._view.setBigUint64(24, BigInt(value ?? 0), true);
+		this._view.setBigUint64(32, BigInt(value ?? 0), true);
 	}
 
 	get user_data(): Pointer | null {
-		return _address(this._view.getBigUint64(32, true));
+		return _address(this._view.getBigUint64(40, true));
 	}
 	set user_data(value: Pointer | null) {
-		this._view.setBigUint64(32, BigInt(value ?? 0), true);
+		this._view.setBigUint64(40, BigInt(value ?? 0), true);
 	}
 
 	/** An RPermissionStatus, without asking. NULL: as on desktops (notifications granted, the rest unsupported). */
 	get permission_status(): Pointer | null {
-		return _address(this._view.getBigUint64(40, true));
+		return _address(this._view.getBigUint64(48, true));
 	}
 	set permission_status(value: Pointer | null) {
-		this._view.setBigUint64(40, BigInt(value ?? 0), true);
+		this._view.setBigUint64(48, BigInt(value ?? 0), true);
 	}
 
 	/** Ask the user (the status is not asked or denied); answer with Rhost_permission_answer. */
 	get permission_request(): Pointer | null {
-		return _address(this._view.getBigUint64(48, true));
+		return _address(this._view.getBigUint64(56, true));
 	}
 	set permission_request(value: Pointer | null) {
-		this._view.setBigUint64(48, BigInt(value ?? 0), true);
+		this._view.setBigUint64(56, BigInt(value ?? 0), true);
 	}
 
 	/** A picker, the camera, a save or a share sheet; answer with Rhost_service_complete. NULL: the file dialogs of Raven, nothing else. */
 	get service_request(): Pointer | null {
-		return _address(this._view.getBigUint64(56, true));
+		return _address(this._view.getBigUint64(64, true));
 	}
 	set service_request(value: Pointer | null) {
-		this._view.setBigUint64(56, BigInt(value ?? 0), true);
+		this._view.setBigUint64(64, BigInt(value ?? 0), true);
 	}
 
 	/** R_TRUE: there is a camera (Rcamera_is_available) for R_HOST_SERVICE_TAKE_PHOTO. */
 	get has_camera(): number {
-		return this._view.getInt32(64, true);
+		return this._view.getInt32(72, true);
 	}
 	set has_camera(value: number) {
-		this._view.setInt32(64, value, true);
+		this._view.setInt32(72, value, true);
 	}
 
 	/** Ropen_url. Returns R_FALSE when it could not. NULL: as on desktops (`open`, `xdg-open`...). */
 	get open_url(): Pointer | null {
-		return _address(this._view.getBigUint64(72, true));
+		return _address(this._view.getBigUint64(80, true));
 	}
 	set open_url(value: Pointer | null) {
-		this._view.setBigUint64(72, BigInt(value ?? 0), true);
+		this._view.setBigUint64(80, BigInt(value ?? 0), true);
 	}
 
 	/** Rhaptic_play: an RHaptic. Returns R_TRUE when played. */
 	get haptic(): Pointer | null {
-		return _address(this._view.getBigUint64(80, true));
+		return _address(this._view.getBigUint64(88, true));
 	}
 	set haptic(value: Pointer | null) {
-		this._view.setBigUint64(80, BigInt(value ?? 0), true);
+		this._view.setBigUint64(88, BigInt(value ?? 0), true);
 	}
 
 	/**
@@ -7295,10 +7415,10 @@ export class RHostPlatformDesc extends RStruct {
 	 * threads, several at a time, and may block. NULL: as on desktops.
 	 */
 	get download(): Pointer | null {
-		return _address(this._view.getBigUint64(88, true));
+		return _address(this._view.getBigUint64(96, true));
 	}
 	set download(value: Pointer | null) {
-		this._view.setBigUint64(88, BigInt(value ?? 0), true);
+		this._view.setBigUint64(96, BigInt(value ?? 0), true);
 	}
 }
 
@@ -7308,6 +7428,9 @@ export class RGoldenOptions extends RStruct {
 
 	constructor(pointer?: Pointer) {
 		super(RGoldenOptions.SIZE, pointer);
+		if (!pointer) {
+			this.size = RGoldenOptions.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -7315,28 +7438,36 @@ export class RGoldenOptions extends RStruct {
 		return pointer ? new RGoldenOptions(pointer) : null;
 	}
 
+	/** sizeof(RGoldenOptions): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	get size(): number {
+		return this._view.getUint32(0, true);
+	}
+	set size(value: number) {
+		this._view.setUint32(0, value, true);
+	}
+
 	/** Largest difference on one channel (0..255) for which two pixels are still the same. */
 	get channel_tolerance(): number {
-		return this._view.getInt32(0, true);
+		return this._view.getInt32(4, true);
 	}
 	set channel_tolerance(value: number) {
-		this._view.setInt32(0, value, true);
+		this._view.setInt32(4, value, true);
 	}
 
 	/** Share of the pixels (0..1) that may differ while the images still match. */
 	get max_diff_ratio(): number {
-		return this._view.getFloat32(4, true);
+		return this._view.getFloat32(8, true);
 	}
 	set max_diff_ratio(value: number) {
-		this._view.setFloat32(4, value, true);
+		this._view.setFloat32(8, value, true);
 	}
 
 	/** R_TRUE: the golden of this OS and backend, "button.png" read as "button.macos-metal.png" (Rtest_get_platform_tag). */
 	get per_platform(): number {
-		return this._view.getInt32(8, true);
+		return this._view.getInt32(12, true);
 	}
 	set per_platform(value: number) {
-		this._view.setInt32(8, value, true);
+		this._view.setInt32(12, value, true);
 	}
 
 	/** Folder of the .actual.png and .diff.png written on a mismatch. NULL: beside the golden. */
@@ -7354,6 +7485,9 @@ export class RGoldenResult extends RStruct {
 
 	constructor(pointer?: Pointer) {
 		super(RGoldenResult.SIZE, pointer);
+		if (!pointer) {
+			this.size = RGoldenResult.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -7361,43 +7495,51 @@ export class RGoldenResult extends RStruct {
 		return pointer ? new RGoldenResult(pointer) : null;
 	}
 
-	get status(): RGoldenStatus {
-		return this._view.getInt32(0, true) as RGoldenStatus;
+	/** To set before the call: sizeof(RGoldenResult). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	get size(): number {
+		return this._view.getUint32(0, true);
 	}
-	set status(value: RGoldenStatus) {
-		this._view.setInt32(0, value, true);
+	set size(value: number) {
+		this._view.setUint32(0, value, true);
 	}
 
-	/** Size of the capture, in pixels. */
-	get width(): number {
-		return this._view.getInt32(4, true);
+	get status(): RGoldenStatus {
+		return this._view.getInt32(4, true) as RGoldenStatus;
 	}
-	set width(value: number) {
+	set status(value: RGoldenStatus) {
 		this._view.setInt32(4, value, true);
 	}
 
 	/** Size of the capture, in pixels. */
-	get height(): number {
+	get width(): number {
 		return this._view.getInt32(8, true);
 	}
-	set height(value: number) {
+	set width(value: number) {
 		this._view.setInt32(8, value, true);
+	}
+
+	/** Size of the capture, in pixels. */
+	get height(): number {
+		return this._view.getInt32(12, true);
+	}
+	set height(value: number) {
+		this._view.setInt32(12, value, true);
 	}
 
 	/** Pixels farther from the golden than the tolerance. */
 	get differing_pixels(): number {
-		return this._view.getInt32(12, true);
+		return this._view.getInt32(16, true);
 	}
 	set differing_pixels(value: number) {
-		this._view.setInt32(12, value, true);
+		this._view.setInt32(16, value, true);
 	}
 
 	/** Largest difference found on one channel (0..255). */
 	get max_channel_difference(): number {
-		return this._view.getInt32(16, true);
+		return this._view.getInt32(20, true);
 	}
 	set max_channel_difference(value: number) {
-		this._view.setInt32(16, value, true);
+		this._view.setInt32(20, value, true);
 	}
 
 	/** The golden that was read or written (with the platform tag). Valid until the next call. */

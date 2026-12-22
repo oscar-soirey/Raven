@@ -216,14 +216,11 @@ int Rnotification_show(const char* title, const char* body, RNotificationUrgency
 int Rnotification_show_desc(const RNotificationDesc* desc) {
 	RNotificationDesc copy;
 	RVN_API_GUARD(R_FALSE);
-	if (!desc || desc->size < (Ruint)sizeof(RNotificationDesc)) {
-		/* (this is the first version: every field is there) */
-		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rnotification_show_desc: %s",
-			desc ? "RNotificationDesc::size must be sizeof(RNotificationDesc)" : "no description");
+	if (!desc) {
+		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rnotification_show_desc: no description");
 		return R_FALSE;
 	}
-	/* (a size larger than this Raven knows: the fields it does not know are left out) */
-	memcpy(&copy, desc, sizeof(copy));
+	RVN_STRUCT_READ(copy, desc, window);
 	return rvn_notify_show(&copy, "Rnotification_show_desc");
 }
 

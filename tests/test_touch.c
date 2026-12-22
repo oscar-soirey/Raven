@@ -111,7 +111,7 @@ static void test_tap_and_scroll(void) {
 
 	/* without inertia, it stops where the finger left it */
 	{
-		RTouchSettings settings;
+		RTouchSettings settings = { 0 };
 		float left;
 		Rwindow_get_touch_settings(window, &settings);
 		CHECK(settings.inertia && settings.mouse_emulation && settings.long_press > 0.0f);
@@ -175,7 +175,7 @@ static void test_long_press(void) {
 	Rwindow_close_popups(window);
 	/* Touch.LongPress="0" turns it off: the same press is a click */
 	{
-		RTouchSettings settings;
+		RTouchSettings settings = { 0 };
 		Rtouch_get_settings(&settings);
 		settings.long_press = 0.0f;
 		Rwindow_set_touch_settings(window, &settings);
@@ -294,7 +294,7 @@ static int on_touch(Rid widget, const RTouchEvent* event, void* user_data) {
 static void test_pen(void) {
 	Rid window = Rwindow_create("t", 300, 200, R_WINDOW_DEFAULT);
 	Rid button = Rbutton_create("Press");
-	RTouchSettings settings;
+	RTouchSettings settings = { 0 };
 	Rwindow_set_content(window, button);
 	Rbutton_set_clicked_callback(button, on_clicked, NULL);
 	Rwidget_set_pen_callback(button, on_pen, NULL);
@@ -390,7 +390,7 @@ static void test_trackpad_pinch(void) {
 	const char* xml = "<Window Width='400' Height='300'><TextEditor Name='editor' Text='hello'/></Window>";
 	Rid window = Rwindow_create_from_xml(xml, strlen(xml));
 	Rid editor = Rwidget_find(window, "editor");
-	RTouchSettings settings;
+	RTouchSettings settings = { 0 };
 	float zoom;
 	Rdraw_frame();
 	CHECK_NEAR(Rtext_editor_get_zoom(editor) * 100.0f, 100.0f);
@@ -492,7 +492,7 @@ static void test_trackpad_swipe(void) {
 	const char* xml = "<Window Width='400' Height='300'><Button Name='label' Text='x' Width='400' Height='300'/></Window>";
 	Rid window = Rwindow_create_from_xml(xml, strlen(xml));
 	Rid label = Rwidget_find(window, "label");
-	RTouchSettings settings;
+	RTouchSettings settings = { 0 };
 	Rdraw_frame();
 	Rwindow_set_event_hook(window, on_window_event, NULL);
 
@@ -556,7 +556,7 @@ static void test_trackpad_swipe(void) {
 static void test_trackpad_scroll(void) {
 	Rid scroll, first;
 	Rid window = make_list(&scroll, &first);
-	RTouchSettings settings;
+	RTouchSettings settings = { 0 };
 	float before, after_flick, later;
 	int i;
 	Rwindow_set_event_hook(window, on_window_event, NULL);
@@ -645,7 +645,7 @@ static void test_xml_settings(void) {
 		"  <Label Text='x' Touch.Mode='None' Pen.Mouse='false' Touch.Gestures='false'/>"
 		"</Window>";
 	Rid window = Rwindow_create_from_xml(xml, strlen(xml));
-	RTouchSettings settings, defaults;
+	RTouchSettings settings = { 0 }, defaults = { 0 };
 	Rid label;
 	CHECK(Rwindow_is_valid(window));
 	Rwindow_get_touch_settings(window, &settings);
@@ -697,7 +697,7 @@ static void test_min_touch_size(void) {
 	Rid window = Rwindow_create_from_xml(xml, strlen(xml));
 	Rid button = Rwidget_find(window, "button"), input = Rwidget_find(window, "input");
 	Rid check = Rwidget_find(window, "check"), slider = Rwidget_find(window, "slider");
-	RTouchSettings settings, defaults;
+	RTouchSettings settings = { 0 }, defaults = { 0 };
 	float control = Rtheme_get_metric(R_METRIC_CONTROL_HEIGHT), x, y, w, h;
 
 	/* no platform with a touch screen first: as the theme says */

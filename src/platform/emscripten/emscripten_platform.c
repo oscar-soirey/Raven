@@ -636,7 +636,7 @@ static void rvn_web_field_forget(void) {
 static void rvn_web_field_sync(rvn_pwindow_t* window) {
     rvn_window_t* owner = window ? window->user : NULL;
     rvn_web_field_hints_t hints;
-    RTextInputInfo info;
+    RTextInputInfo info = { 0 };
     rvn_web_field_kind_t kind = RVN_WEB_KIND_OTHER;
     int wants, has_info;
     Rid core = rvn_web_core(window), focus;

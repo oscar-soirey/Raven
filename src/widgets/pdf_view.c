@@ -1174,28 +1174,21 @@ void Rpdf_view_set_page_changed_callback(Rid id, RPdfPageChangedCallback callbac
 	((rvn_pdf_view_t*)widget)->user_data = user_data;
 }
 
-int Rpdf_view_print(Rid id, const RPdfPrintDesc* desc) {
+int Rpdf_view_print(Rid id, const RPdfPrintDesc* user_desc) {
 	rvn_pdf_view_t* view;
+	RPdfPrintDesc desc;
 	RVN_WIDGET(widget, id, R_WIDGET_PDF_VIEW, R_FALSE);
 	view = (rvn_pdf_view_t*)widget;
 	if (view->status != R_PDF_LOADED || !view->data) {
 		rvn_error(R_ERROR_INVALID_OPERATION, R_SEVERITY_ERROR, "Rpdf_view_print: no document is shown");
 		return R_FALSE;
 	}
-	if (!desc || !desc->title) {
+	RVN_STRUCT_READ(desc, user_desc, password);
+	if (!desc.title) {
 		/* the job is named after the document */
-		RPdfPrintDesc named;
-		if (desc) named = *desc;
-		else memset(&named, 0, sizeof(named));
-		if (!named.window || named.window == R_INVALID_ID) named.window = Rwidget_get_window(id);
-		named.title = view->title ? view->title : NULL;
-		if (!named.password) named.password = view->password;
-		return Rpdf_print(&named, view->data, view->size);
+		if (!desc.window || desc.window == R_INVALID_ID) desc.window = Rwidget_get_window(id);
+		desc.title = view->title;
 	}
-	if (!desc->password && view->password) {
-		RPdfPrintDesc unlocked = *desc;
-		unlocked.password = view->password;
-		return Rpdf_print(&unlocked, view->data, view->size);
-	}
-	return Rpdf_print(desc, view->data, view->size);
+	if (!desc.password) desc.password = view->password;
+	return Rpdf_print(&desc, view->data, view->size);
 }

@@ -145,7 +145,7 @@ static void show_percent(const char* name, float value) {
 
 /* The window shows the settings as they are (they may change from the menu, or by following the system). */
 static void refresh(void) {
-	RAccessibilitySettings system;
+	RAccessibilitySettings system = { 0 };
 	char text[300];
 	int i;
 	if (g_a.window == R_INVALID_ID) return;

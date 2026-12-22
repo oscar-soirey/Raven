@@ -1454,6 +1454,8 @@ def struct_code(api, s, wanted_in, wanted_out):
         out.append("static void rl_get_%s(lua_State* L, int t, %s* s) {" % (s.name, s.name))
         out.append("\tint v;")
         out.append("\tmemset(s, 0, sizeof(*s));")
+        if s.sized:
+            out.append("\ts->size = (Ruint)sizeof(*s);")
         out.append("\tluaL_checkstack(L, %d, \"raven\");" % (len(s.fields) + 4))
         for fld, kind, detail, count in fields:
             n = fld.name

@@ -822,7 +822,7 @@ static void test_looks(void) {
 
 /* Captures of what is behind glass in the last frame of a window: 0 when nothing in it is glass. */
 static unsigned glass_in(Rid window) {
-	RFrameStats stats;
+	RFrameStats stats = { 0 };
 	Rdraw_frame();
 	memset(&stats, 0, sizeof(stats));
 	Rwindow_get_frame_stats(window, &stats);

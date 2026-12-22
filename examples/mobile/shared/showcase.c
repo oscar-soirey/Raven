@@ -295,7 +295,7 @@ static void on_progress_timer(Rid timer, void* user_data) {
 }
 
 static void on_stats_timer(Rid timer, void* user_data) {
-	RFrameStats stats;
+	RFrameStats stats = { 0 };
 	char text[200];
 	(void)timer; (void)user_data;
 	Rwindow_get_frame_stats(sc.window, &stats);

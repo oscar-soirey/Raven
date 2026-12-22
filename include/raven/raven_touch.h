@@ -120,6 +120,8 @@ typedef enum RGestureDevice{
 
 /** How the library treats fingers and pens (Rtouch_set_settings, Rwindow_set_touch_settings). */
 typedef struct RTouchSettings {
+	/** sizeof(RTouchSettings), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version. */
+	Ruint size;
 	/** R_TRUE (default): one finger drives the widgets as the mouse does: a tap clicks, a drag drags. */
 	int mouse_emulation;
 	/** How far a finger moves (logical units) before a press becomes a drag or a scroll. Default 8. */

@@ -90,6 +90,8 @@ extern "C" {
 
 	/** What the system asks for. */
 	typedef struct RAccessibilitySettings {
+		/** To set before the call: sizeof(RAccessibilitySettings). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+		Ruint size;
 		/** Size of the texts asked by the user (1 = normal). */
 		float text_scale;
 		int high_contrast;

@@ -99,6 +99,8 @@ typedef enum RLanguageFlags{
  * Lists of words are separated by spaces.
  */
 typedef struct RLanguageDesc {
+	/** sizeof(RLanguageDesc), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version. */
+	Ruint size;
 	/** "Rust". Compared without case. */
 	const char* name;
 	/** Extensions of its files, separated by ';': "rs". */

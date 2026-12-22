@@ -2107,6 +2107,7 @@ class RInitDesc(ctypes.Structure):
     """Optional settings for Rinit_ex. A zero-initialized structure selects the
     default for every field, so new fields can be added without breaking code."""
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("backend", ctypes.c_int),
         ("app_name", ctypes.c_char_p),
         ("worker_threads", ctypes.c_int),
@@ -2116,6 +2117,10 @@ class RInitDesc(ctypes.Structure):
         ("headless", ctypes.c_int),
         ("ui_scale", ctypes.c_float),
     ]
+
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
 
 
 class RAllocator(ctypes.Structure):
@@ -2131,6 +2136,7 @@ class RAllocator(ctypes.Structure):
 class RMemoryStats(ctypes.Structure):
     """What the library holds. See Rmemory_get_stats."""
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("used_bytes", ctypes.c_size_t),
         ("peak_bytes", ctypes.c_size_t),
         ("reserved_bytes", ctypes.c_size_t),
@@ -2138,10 +2144,15 @@ class RMemoryStats(ctypes.Structure):
         ("total_allocations", ctypes.c_uint64),
     ]
 
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
+
 
 class RFrameStats(ctypes.Structure):
     """Timings and counters of the last frame produced for a window."""
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("layout_ms", ctypes.c_double),
         ("paint_ms", ctypes.c_double),
         ("render_ms", ctypes.c_double),
@@ -2152,6 +2163,10 @@ class RFrameStats(ctypes.Structure):
         ("paint_job_count", ctypes.c_uint32),
         ("frame_index", ctypes.c_uint64),
     ]
+
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
 
 
 class RDataItem(ctypes.Structure):
@@ -2196,12 +2211,17 @@ class RInsets(ctypes.Structure):
 class RTextInputInfo(ctypes.Structure):
     """What the platform needs to know of the focused text input to set up the on-screen keyboard."""
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("type", ctypes.c_int),
         ("return_key", ctypes.c_int),
         ("password", ctypes.c_int),
         ("read_only", ctypes.c_int),
         ("max_length", ctypes.c_int),
     ]
+
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
 
 
 class RNativeWindow(ctypes.Structure):
@@ -2269,6 +2289,7 @@ class RDropEvent(ctypes.Structure):
 class RTouchSettings(ctypes.Structure):
     """How the library treats fingers and pens (Rtouch_set_settings, Rwindow_set_touch_settings)."""
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("mouse_emulation", ctypes.c_int),
         ("slop", ctypes.c_float),
         ("long_press", ctypes.c_float),
@@ -2284,6 +2305,10 @@ class RTouchSettings(ctypes.Structure):
         ("swipe_distance", ctypes.c_float),
         ("min_touch_size", ctypes.c_float),
     ]
+
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
 
 
 class RTouchEvent(ctypes.Structure):
@@ -2351,6 +2376,7 @@ class RGestureEvent(ctypes.Structure):
 class RPdfPrintDesc(ctypes.Structure):
     """How a PDF document is printed. Every field may be left to zero."""
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("window", ctypes.c_uint32),
         ("title", ctypes.c_char_p),
         ("printer", ctypes.c_char_p),
@@ -2359,6 +2385,10 @@ class RPdfPrintDesc(ctypes.Structure):
         ("output", ctypes.c_char_p),
         ("password", ctypes.c_char_p),
     ]
+
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
 
 
 class RTileItem(ctypes.Structure):
@@ -2390,6 +2420,7 @@ class RLanguageDesc(ctypes.Structure):
     """What the editor knows of a language. Every field but the name may be NULL.
     Lists of words are separated by spaces."""
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("name", ctypes.c_char_p),
         ("extensions", ctypes.c_char_p),
         ("keywords", ctypes.c_char_p),
@@ -2405,6 +2436,10 @@ class RLanguageDesc(ctypes.Structure):
         ("flags", ctypes.c_uint32),
         ("script_language", ctypes.c_char_p),
     ]
+
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
 
 
 class RJumpTask(ctypes.Structure):
@@ -2425,10 +2460,8 @@ class RNotificationAction(ctypes.Structure):
 
 
 class RNotificationDesc(ctypes.Structure):
-    """A notification for Rnotification_show_desc. `size` must be
-    sizeof(RNotificationDesc): the fields that later versions of Raven add
-    come after the others, and a smaller size tells Raven they were not
-    given. The other fields may be left to zero."""
+    """A notification for Rnotification_show_desc. Every field may be left to
+    zero."""
     _fields_ = [
         ("size", ctypes.c_uint32),
         ("tag", ctypes.c_char_p),
@@ -2440,6 +2473,10 @@ class RNotificationDesc(ctypes.Structure):
         ("action_count", ctypes.c_int),
         ("window", ctypes.c_uint32),
     ]
+
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
 
 
 class RFileFilter(ctypes.Structure):
@@ -2453,6 +2490,7 @@ class RFileFilter(ctypes.Structure):
 class RFileDialogDesc(ctypes.Structure):
     """Every field may be left to zero."""
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("parent", ctypes.c_uint32),
         ("title", ctypes.c_char_p),
         ("directory", ctypes.c_char_p),
@@ -2462,6 +2500,10 @@ class RFileDialogDesc(ctypes.Structure):
         ("default_extension", ctypes.c_char_p),
         ("flags", ctypes.c_uint32),
     ]
+
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
 
 
 class RPickedFile(ctypes.Structure):
@@ -2479,12 +2521,17 @@ class RPickedFile(ctypes.Structure):
 class RShareDesc(ctypes.Structure):
     """What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them."""
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("text", ctypes.c_char_p),
         ("path", ctypes.c_char_p),
         ("mime_type", ctypes.c_char_p),
         ("title", ctypes.c_char_p),
         ("anchor", ctypes.c_uint32),
     ]
+
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
 
 
 class RViewportDrawInfo(ctypes.Structure):
@@ -2560,11 +2607,16 @@ class RXmlAttributeInfo(ctypes.Structure):
 class RAccessibilitySettings(ctypes.Structure):
     """What the system asks for."""
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("text_scale", ctypes.c_float),
         ("high_contrast", ctypes.c_int),
         ("reduce_motion", ctypes.c_int),
         ("screen_reader", ctypes.c_int),
     ]
+
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
 
 
 class RHostServiceRequest(ctypes.Structure):
@@ -2595,6 +2647,7 @@ class RHostServiceRequest(ctypes.Structure):
 
 class RHostPlatformDesc(ctypes.Structure):
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("set_cursor", ctypes.c_void_p),
         ("clipboard_set", ctypes.c_void_p),
         ("clipboard_get", ctypes.c_void_p),
@@ -2609,20 +2662,30 @@ class RHostPlatformDesc(ctypes.Structure):
         ("download", ctypes.c_void_p),
     ]
 
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
+
 
 class RGoldenOptions(ctypes.Structure):
     """How Rtest_expect_golden compares. NULL options: a tolerance of 2 per channel and no different pixel."""
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("channel_tolerance", ctypes.c_int),
         ("max_diff_ratio", ctypes.c_float),
         ("per_platform", ctypes.c_int),
         ("output_directory", ctypes.c_char_p),
     ]
 
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
+
 
 class RGoldenResult(ctypes.Structure):
     """What Rtest_expect_golden found."""
     _fields_ = [
+        ("size", ctypes.c_uint32),
         ("status", ctypes.c_int),
         ("width", ctypes.c_int),
         ("height", ctypes.c_int),
@@ -2631,6 +2694,10 @@ class RGoldenResult(ctypes.Structure):
         ("golden_path", ctypes.c_char_p),
         ("message", ctypes.c_char_p),
     ]
+
+    def __init__(self, **fields):
+        fields.setdefault("size", ctypes.sizeof(self))
+        super().__init__(**fields)
 
 
 RFrameCallback = ctypes.CFUNCTYPE(None, ctypes.c_double, ctypes.c_void_p)

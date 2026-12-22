@@ -452,18 +452,17 @@ static rvn_text_input_t* rvn_text_input_focused(Rid window_id, const char* funct
 }
 
 int Rwindow_get_text_input_info(Rid window, RTextInputInfo* info) {
-	rvn_text_input_t* input;
-	if (info) memset(info, 0, sizeof(*info));
-	input = rvn_text_input_focused(window, __func__);
-	if (!input) return R_FALSE;
-	if (info) {
-		info->type = input->input_type;
-		info->return_key = input->return_key;
-		info->password = input->edit.password != 0;
-		info->read_only = input->edit.read_only != 0;
-		info->max_length = input->edit.max_chars;
+	RTextInputInfo found = { 0 };
+	rvn_text_input_t* input = rvn_text_input_focused(window, __func__);
+	if (input) {
+		found.type = input->input_type;
+		found.return_key = input->return_key;
+		found.password = input->edit.password != 0;
+		found.read_only = input->edit.read_only != 0;
+		found.max_length = input->edit.max_chars;
 	}
-	return R_TRUE;
+	if (info) RVN_STRUCT_WRITE(info, found, max_length);
+	return input != NULL;
 }
 
 const char* Rwindow_get_text_input_text(Rid window) {

@@ -974,7 +974,7 @@ void rvn_look_apply(RLook look, int keep_theme) {
 	rvn_theme_settle_font(font, look_font);
 	/* the looks of the platforms follow the system: no animation when the user asked for none */
 	if (g_rvn.theme.family != RVN_FAMILY_RAVEN && g_rvn.platform && g_rvn.platform->a11y_settings) {
-		RAccessibilitySettings settings;
+		RAccessibilitySettings settings = { 0 };
 		memset(&settings, 0, sizeof(settings));
 		g_rvn.platform->a11y_settings(&settings);
 		if (settings.reduce_motion && !Raccessibility_get_reduce_motion()) Raccessibility_set_reduce_motion(R_TRUE);

@@ -83,7 +83,7 @@ static void test_surrounding(void) {
 
 static void test_field_hints(void) {
 	rvn_web_field_hints_t hints;
-	RTextInputInfo info;
+	RTextInputInfo info = { 0 };
 	memset(&info, 0, sizeof(info));
 	info.type = R_TEXT_INPUT_TYPE_TEXT;
 	info.return_key = R_RETURN_KEY_DEFAULT;

@@ -1376,6 +1376,7 @@ export class RInitDesc extends RStruct {
 		super(RInitDesc.SIZE, pointer);
 		if (!pointer) {
 			this.disable_render_thread = 1;
+			this.size = RInitDesc.SIZE;
 		}
 	}
 
@@ -1384,11 +1385,18 @@ export class RInitDesc extends RStruct {
 		return pointer ? new RInitDesc(pointer) : null;
 	}
 
+	get size() {
+		return this._view.getUint32(0, true);
+	}
+	set size(value) {
+		this._view.setUint32(0, value, true);
+	}
+
 	get backend() {
-		return this._view.getInt32(0, true);
+		return this._view.getInt32(4, true);
 	}
 	set backend(value) {
-		this._view.setInt32(0, value, true);
+		this._view.setInt32(4, value, true);
 	}
 
 	get app_name() {
@@ -1483,10 +1491,13 @@ export class RAllocator extends RStruct {
 }
 
 export class RMemoryStats extends RStruct {
-	static SIZE = 40;
+	static SIZE = 48;
 
 	constructor(pointer) {
 		super(RMemoryStats.SIZE, pointer);
+		if (!pointer) {
+			this.size = RMemoryStats.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -1494,47 +1505,57 @@ export class RMemoryStats extends RStruct {
 		return pointer ? new RMemoryStats(pointer) : null;
 	}
 
-	get used_bytes() {
-		return Number(this._view.getBigUint64(0, true));
+	get size() {
+		return this._view.getUint32(0, true);
 	}
-	set used_bytes(value) {
-		this._view.setBigUint64(0, BigInt(value), true);
+	set size(value) {
+		this._view.setUint32(0, value, true);
 	}
 
-	get peak_bytes() {
+	get used_bytes() {
 		return Number(this._view.getBigUint64(8, true));
 	}
-	set peak_bytes(value) {
+	set used_bytes(value) {
 		this._view.setBigUint64(8, BigInt(value), true);
 	}
 
-	get reserved_bytes() {
+	get peak_bytes() {
 		return Number(this._view.getBigUint64(16, true));
 	}
-	set reserved_bytes(value) {
+	set peak_bytes(value) {
 		this._view.setBigUint64(16, BigInt(value), true);
 	}
 
-	get allocation_count() {
+	get reserved_bytes() {
 		return Number(this._view.getBigUint64(24, true));
 	}
-	set allocation_count(value) {
+	set reserved_bytes(value) {
 		this._view.setBigUint64(24, BigInt(value), true);
 	}
 
+	get allocation_count() {
+		return Number(this._view.getBigUint64(32, true));
+	}
+	set allocation_count(value) {
+		this._view.setBigUint64(32, BigInt(value), true);
+	}
+
 	get total_allocations() {
-		return this._view.getBigUint64(32, true);
+		return this._view.getBigUint64(40, true);
 	}
 	set total_allocations(value) {
-		this._view.setBigUint64(32, value, true);
+		this._view.setBigUint64(40, value, true);
 	}
 }
 
 export class RFrameStats extends RStruct {
-	static SIZE = 56;
+	static SIZE = 64;
 
 	constructor(pointer) {
 		super(RFrameStats.SIZE, pointer);
+		if (!pointer) {
+			this.size = RFrameStats.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -1542,67 +1563,74 @@ export class RFrameStats extends RStruct {
 		return pointer ? new RFrameStats(pointer) : null;
 	}
 
-	get layout_ms() {
-		return this._view.getFloat64(0, true);
+	get size() {
+		return this._view.getUint32(0, true);
 	}
-	set layout_ms(value) {
-		this._view.setFloat64(0, value, true);
+	set size(value) {
+		this._view.setUint32(0, value, true);
 	}
 
-	get paint_ms() {
+	get layout_ms() {
 		return this._view.getFloat64(8, true);
 	}
-	set paint_ms(value) {
+	set layout_ms(value) {
 		this._view.setFloat64(8, value, true);
 	}
 
-	get render_ms() {
+	get paint_ms() {
 		return this._view.getFloat64(16, true);
 	}
-	set render_ms(value) {
+	set paint_ms(value) {
 		this._view.setFloat64(16, value, true);
 	}
 
+	get render_ms() {
+		return this._view.getFloat64(24, true);
+	}
+	set render_ms(value) {
+		this._view.setFloat64(24, value, true);
+	}
+
 	get widget_count() {
-		return this._view.getUint32(24, true);
-	}
-	set widget_count(value) {
-		this._view.setUint32(24, value, true);
-	}
-
-	get instance_count() {
-		return this._view.getUint32(28, true);
-	}
-	set instance_count(value) {
-		this._view.setUint32(28, value, true);
-	}
-
-	get draw_call_count() {
 		return this._view.getUint32(32, true);
 	}
-	set draw_call_count(value) {
+	set widget_count(value) {
 		this._view.setUint32(32, value, true);
 	}
 
-	get backdrop_count() {
+	get instance_count() {
 		return this._view.getUint32(36, true);
 	}
-	set backdrop_count(value) {
+	set instance_count(value) {
 		this._view.setUint32(36, value, true);
 	}
 
-	get paint_job_count() {
+	get draw_call_count() {
 		return this._view.getUint32(40, true);
 	}
-	set paint_job_count(value) {
+	set draw_call_count(value) {
 		this._view.setUint32(40, value, true);
 	}
 
+	get backdrop_count() {
+		return this._view.getUint32(44, true);
+	}
+	set backdrop_count(value) {
+		this._view.setUint32(44, value, true);
+	}
+
+	get paint_job_count() {
+		return this._view.getUint32(48, true);
+	}
+	set paint_job_count(value) {
+		this._view.setUint32(48, value, true);
+	}
+
 	get frame_index() {
-		return this._view.getBigUint64(48, true);
+		return this._view.getBigUint64(56, true);
 	}
 	set frame_index(value) {
-		this._view.setBigUint64(48, value, true);
+		this._view.setBigUint64(56, value, true);
 	}
 }
 
@@ -1682,10 +1710,13 @@ export class RInsets extends RStruct {
 }
 
 export class RTextInputInfo extends RStruct {
-	static SIZE = 20;
+	static SIZE = 24;
 
 	constructor(pointer) {
 		super(RTextInputInfo.SIZE, pointer);
+		if (!pointer) {
+			this.size = RTextInputInfo.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -1693,39 +1724,46 @@ export class RTextInputInfo extends RStruct {
 		return pointer ? new RTextInputInfo(pointer) : null;
 	}
 
-	get type() {
-		return this._view.getInt32(0, true);
+	get size() {
+		return this._view.getUint32(0, true);
 	}
-	set type(value) {
-		this._view.setInt32(0, value, true);
+	set size(value) {
+		this._view.setUint32(0, value, true);
 	}
 
-	get return_key() {
+	get type() {
 		return this._view.getInt32(4, true);
 	}
-	set return_key(value) {
+	set type(value) {
 		this._view.setInt32(4, value, true);
 	}
 
-	get password() {
+	get return_key() {
 		return this._view.getInt32(8, true);
 	}
-	set password(value) {
+	set return_key(value) {
 		this._view.setInt32(8, value, true);
 	}
 
-	get read_only() {
+	get password() {
 		return this._view.getInt32(12, true);
 	}
-	set read_only(value) {
+	set password(value) {
 		this._view.setInt32(12, value, true);
 	}
 
-	get max_length() {
+	get read_only() {
 		return this._view.getInt32(16, true);
 	}
-	set max_length(value) {
+	set read_only(value) {
 		this._view.setInt32(16, value, true);
+	}
+
+	get max_length() {
+		return this._view.getInt32(20, true);
+	}
+	set max_length(value) {
+		this._view.setInt32(20, value, true);
 	}
 }
 
@@ -2004,10 +2042,13 @@ export class RDropEvent extends RStruct {
 }
 
 export class RTouchSettings extends RStruct {
-	static SIZE = 56;
+	static SIZE = 60;
 
 	constructor(pointer) {
 		super(RTouchSettings.SIZE, pointer);
+		if (!pointer) {
+			this.size = RTouchSettings.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -2015,102 +2056,109 @@ export class RTouchSettings extends RStruct {
 		return pointer ? new RTouchSettings(pointer) : null;
 	}
 
+	get size() {
+		return this._view.getUint32(0, true);
+	}
+	set size(value) {
+		this._view.setUint32(0, value, true);
+	}
+
 	get mouse_emulation() {
-		return this._view.getInt32(0, true);
+		return this._view.getInt32(4, true);
 	}
 	set mouse_emulation(value) {
-		this._view.setInt32(0, value, true);
+		this._view.setInt32(4, value, true);
 	}
 
 	get slop() {
-		return this._view.getFloat32(4, true);
-	}
-	set slop(value) {
-		this._view.setFloat32(4, value, true);
-	}
-
-	get long_press() {
 		return this._view.getFloat32(8, true);
 	}
-	set long_press(value) {
+	set slop(value) {
 		this._view.setFloat32(8, value, true);
 	}
 
+	get long_press() {
+		return this._view.getFloat32(12, true);
+	}
+	set long_press(value) {
+		this._view.setFloat32(12, value, true);
+	}
+
 	get inertia() {
-		return this._view.getInt32(12, true);
+		return this._view.getInt32(16, true);
 	}
 	set inertia(value) {
-		this._view.setInt32(12, value, true);
+		this._view.setInt32(16, value, true);
 	}
 
 	get deceleration() {
-		return this._view.getFloat32(16, true);
+		return this._view.getFloat32(20, true);
 	}
 	set deceleration(value) {
-		this._view.setFloat32(16, value, true);
+		this._view.setFloat32(20, value, true);
 	}
 
 	get gestures() {
-		return this._view.getInt32(20, true);
-	}
-	set gestures(value) {
-		this._view.setInt32(20, value, true);
-	}
-
-	get pen_mouse_emulation() {
 		return this._view.getInt32(24, true);
 	}
-	set pen_mouse_emulation(value) {
+	set gestures(value) {
 		this._view.setInt32(24, value, true);
 	}
 
-	get pressure_curve() {
-		return this._view.getFloat32(28, true);
+	get pen_mouse_emulation() {
+		return this._view.getInt32(28, true);
 	}
-	set pressure_curve(value) {
-		this._view.setFloat32(28, value, true);
+	set pen_mouse_emulation(value) {
+		this._view.setInt32(28, value, true);
 	}
 
-	get pressure_threshold() {
+	get pressure_curve() {
 		return this._view.getFloat32(32, true);
 	}
-	set pressure_threshold(value) {
+	set pressure_curve(value) {
 		this._view.setFloat32(32, value, true);
 	}
 
-	get palm_rejection() {
-		return this._view.getInt32(36, true);
+	get pressure_threshold() {
+		return this._view.getFloat32(36, true);
 	}
-	set palm_rejection(value) {
-		this._view.setInt32(36, value, true);
+	set pressure_threshold(value) {
+		this._view.setFloat32(36, value, true);
 	}
 
-	get trackpad_gestures() {
+	get palm_rejection() {
 		return this._view.getInt32(40, true);
 	}
-	set trackpad_gestures(value) {
+	set palm_rejection(value) {
 		this._view.setInt32(40, value, true);
 	}
 
-	get swipe_navigation() {
+	get trackpad_gestures() {
 		return this._view.getInt32(44, true);
 	}
-	set swipe_navigation(value) {
+	set trackpad_gestures(value) {
 		this._view.setInt32(44, value, true);
 	}
 
+	get swipe_navigation() {
+		return this._view.getInt32(48, true);
+	}
+	set swipe_navigation(value) {
+		this._view.setInt32(48, value, true);
+	}
+
 	get swipe_distance() {
-		return this._view.getFloat32(48, true);
+		return this._view.getFloat32(52, true);
 	}
 	set swipe_distance(value) {
-		this._view.setFloat32(48, value, true);
+		this._view.setFloat32(52, value, true);
 	}
 
 	get min_touch_size() {
-		return this._view.getFloat32(52, true);
+		return this._view.getFloat32(56, true);
 	}
 	set min_touch_size(value) {
-		this._view.setFloat32(52, value, true);
+		this._view.setFloat32(56, value, true);
 	}
 }
 
@@ -2487,6 +2535,9 @@ export class RPdfPrintDesc extends RStruct {
 
 	constructor(pointer) {
 		super(RPdfPrintDesc.SIZE, pointer);
+		if (!pointer) {
+			this.size = RPdfPrintDesc.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -2494,11 +2545,18 @@ export class RPdfPrintDesc extends RStruct {
 		return pointer ? new RPdfPrintDesc(pointer) : null;
 	}
 
-	get window() {
+	get size() {
 		return this._view.getUint32(0, true);
 	}
-	set window(value) {
+	set size(value) {
 		this._view.setUint32(0, value, true);
+	}
+
+	get window() {
+		return this._view.getUint32(4, true);
+	}
+	set window(value) {
+		this._view.setUint32(4, value, true);
 	}
 
 	get title() {
@@ -2662,10 +2720,13 @@ export class RTileSection extends RStruct {
 }
 
 export class RLanguageDesc extends RStruct {
-	static SIZE = 112;
+	static SIZE = 120;
 
 	constructor(pointer) {
 		super(RLanguageDesc.SIZE, pointer);
+		if (!pointer) {
+			this.size = RLanguageDesc.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -2673,102 +2734,109 @@ export class RLanguageDesc extends RStruct {
 		return pointer ? new RLanguageDesc(pointer) : null;
 	}
 
+	get size() {
+		return this._view.getUint32(0, true);
+	}
+	set size(value) {
+		this._view.setUint32(0, value, true);
+	}
+
 	get name() {
-		return _text(_address(this._view.getBigUint64(0, true)));
+		return _text(_address(this._view.getBigUint64(8, true)));
 	}
 	set name(value) {
-		this._point("name", 0, _s(value));
+		this._point("name", 8, _s(value));
 	}
 
 	get extensions() {
-		return _text(_address(this._view.getBigUint64(8, true)));
+		return _text(_address(this._view.getBigUint64(16, true)));
 	}
 	set extensions(value) {
-		this._point("extensions", 8, _s(value));
+		this._point("extensions", 16, _s(value));
 	}
 
 	get keywords() {
-		return _text(_address(this._view.getBigUint64(16, true)));
+		return _text(_address(this._view.getBigUint64(24, true)));
 	}
 	set keywords(value) {
-		this._point("keywords", 16, _s(value));
+		this._point("keywords", 24, _s(value));
 	}
 
 	get types() {
-		return _text(_address(this._view.getBigUint64(24, true)));
+		return _text(_address(this._view.getBigUint64(32, true)));
 	}
 	set types(value) {
-		this._point("types", 24, _s(value));
+		this._point("types", 32, _s(value));
 	}
 
 	get constants() {
-		return _text(_address(this._view.getBigUint64(32, true)));
+		return _text(_address(this._view.getBigUint64(40, true)));
 	}
 	set constants(value) {
-		this._point("constants", 32, _s(value));
+		this._point("constants", 40, _s(value));
 	}
 
 	get line_comment() {
-		return _text(_address(this._view.getBigUint64(40, true)));
+		return _text(_address(this._view.getBigUint64(48, true)));
 	}
 	set line_comment(value) {
-		this._point("line_comment", 40, _s(value));
+		this._point("line_comment", 48, _s(value));
 	}
 
 	get block_comment_start() {
-		return _text(_address(this._view.getBigUint64(48, true)));
+		return _text(_address(this._view.getBigUint64(56, true)));
 	}
 	set block_comment_start(value) {
-		this._point("block_comment_start", 48, _s(value));
+		this._point("block_comment_start", 56, _s(value));
 	}
 
 	get block_comment_end() {
-		return _text(_address(this._view.getBigUint64(56, true)));
+		return _text(_address(this._view.getBigUint64(64, true)));
 	}
 	set block_comment_end(value) {
-		this._point("block_comment_end", 56, _s(value));
+		this._point("block_comment_end", 64, _s(value));
 	}
 
 	get string_quotes() {
-		return _text(_address(this._view.getBigUint64(64, true)));
+		return _text(_address(this._view.getBigUint64(72, true)));
 	}
 	set string_quotes(value) {
-		this._point("string_quotes", 64, _s(value));
+		this._point("string_quotes", 72, _s(value));
 	}
 
 	get multiline_strings() {
-		return _text(_address(this._view.getBigUint64(72, true)));
+		return _text(_address(this._view.getBigUint64(80, true)));
 	}
 	set multiline_strings(value) {
-		this._point("multiline_strings", 72, _s(value));
+		this._point("multiline_strings", 80, _s(value));
 	}
 
 	get directive() {
-		return _text(_address(this._view.getBigUint64(80, true)));
+		return _text(_address(this._view.getBigUint64(88, true)));
 	}
 	set directive(value) {
-		this._point("directive", 80, _s(value));
+		this._point("directive", 88, _s(value));
 	}
 
 	get annotation() {
-		return _text(_address(this._view.getBigUint64(88, true)));
+		return _text(_address(this._view.getBigUint64(96, true)));
 	}
 	set annotation(value) {
-		this._point("annotation", 88, _s(value));
+		this._point("annotation", 96, _s(value));
 	}
 
 	get flags() {
-		return this._view.getUint32(96, true);
+		return this._view.getUint32(104, true);
 	}
 	set flags(value) {
-		this._view.setUint32(96, value, true);
+		this._view.setUint32(104, value, true);
 	}
 
 	get script_language() {
-		return _text(_address(this._view.getBigUint64(104, true)));
+		return _text(_address(this._view.getBigUint64(112, true)));
 	}
 	set script_language(value) {
-		this._point("script_language", 104, _s(value));
+		this._point("script_language", 112, _s(value));
 	}
 }
 
@@ -2838,6 +2906,9 @@ export class RNotificationDesc extends RStruct {
 
 	constructor(pointer) {
 		super(RNotificationDesc.SIZE, pointer);
+		if (!pointer) {
+			this.size = RNotificationDesc.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -2947,6 +3018,9 @@ export class RFileDialogDesc extends RStruct {
 
 	constructor(pointer) {
 		super(RFileDialogDesc.SIZE, pointer);
+		if (!pointer) {
+			this.size = RFileDialogDesc.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -2954,11 +3028,18 @@ export class RFileDialogDesc extends RStruct {
 		return pointer ? new RFileDialogDesc(pointer) : null;
 	}
 
-	get parent() {
+	get size() {
 		return this._view.getUint32(0, true);
 	}
-	set parent(value) {
+	set size(value) {
 		this._view.setUint32(0, value, true);
+	}
+
+	get parent() {
+		return this._view.getUint32(4, true);
+	}
+	set parent(value) {
+		this._view.setUint32(4, value, true);
 	}
 
 	get title() {
@@ -3073,10 +3154,13 @@ export class RPickedFile extends RStruct {
 }
 
 export class RShareDesc extends RStruct {
-	static SIZE = 40;
+	static SIZE = 48;
 
 	constructor(pointer) {
 		super(RShareDesc.SIZE, pointer);
+		if (!pointer) {
+			this.size = RShareDesc.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -3084,39 +3168,46 @@ export class RShareDesc extends RStruct {
 		return pointer ? new RShareDesc(pointer) : null;
 	}
 
+	get size() {
+		return this._view.getUint32(0, true);
+	}
+	set size(value) {
+		this._view.setUint32(0, value, true);
+	}
+
 	get text() {
-		return _text(_address(this._view.getBigUint64(0, true)));
+		return _text(_address(this._view.getBigUint64(8, true)));
 	}
 	set text(value) {
-		this._point("text", 0, _s(value));
+		this._point("text", 8, _s(value));
 	}
 
 	get path() {
-		return _text(_address(this._view.getBigUint64(8, true)));
+		return _text(_address(this._view.getBigUint64(16, true)));
 	}
 	set path(value) {
-		this._point("path", 8, _s(value));
+		this._point("path", 16, _s(value));
 	}
 
 	get mime_type() {
-		return _text(_address(this._view.getBigUint64(16, true)));
+		return _text(_address(this._view.getBigUint64(24, true)));
 	}
 	set mime_type(value) {
-		this._point("mime_type", 16, _s(value));
+		this._point("mime_type", 24, _s(value));
 	}
 
 	get title() {
-		return _text(_address(this._view.getBigUint64(24, true)));
+		return _text(_address(this._view.getBigUint64(32, true)));
 	}
 	set title(value) {
-		this._point("title", 24, _s(value));
+		this._point("title", 32, _s(value));
 	}
 
 	get anchor() {
-		return this._view.getUint32(32, true);
+		return this._view.getUint32(40, true);
 	}
 	set anchor(value) {
-		this._view.setUint32(32, value, true);
+		this._view.setUint32(40, value, true);
 	}
 }
 
@@ -3465,10 +3556,13 @@ export class RXmlAttributeInfo extends RStruct {
 }
 
 export class RAccessibilitySettings extends RStruct {
-	static SIZE = 16;
+	static SIZE = 20;
 
 	constructor(pointer) {
 		super(RAccessibilitySettings.SIZE, pointer);
+		if (!pointer) {
+			this.size = RAccessibilitySettings.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -3476,32 +3570,39 @@ export class RAccessibilitySettings extends RStruct {
 		return pointer ? new RAccessibilitySettings(pointer) : null;
 	}
 
+	get size() {
+		return this._view.getUint32(0, true);
+	}
+	set size(value) {
+		this._view.setUint32(0, value, true);
+	}
+
 	get text_scale() {
-		return this._view.getFloat32(0, true);
+		return this._view.getFloat32(4, true);
 	}
 	set text_scale(value) {
-		this._view.setFloat32(0, value, true);
+		this._view.setFloat32(4, value, true);
 	}
 
 	get high_contrast() {
-		return this._view.getInt32(4, true);
-	}
-	set high_contrast(value) {
-		this._view.setInt32(4, value, true);
-	}
-
-	get reduce_motion() {
 		return this._view.getInt32(8, true);
 	}
-	set reduce_motion(value) {
+	set high_contrast(value) {
 		this._view.setInt32(8, value, true);
 	}
 
-	get screen_reader() {
+	get reduce_motion() {
 		return this._view.getInt32(12, true);
 	}
-	set screen_reader(value) {
+	set reduce_motion(value) {
 		this._view.setInt32(12, value, true);
+	}
+
+	get screen_reader() {
+		return this._view.getInt32(16, true);
+	}
+	set screen_reader(value) {
+		this._view.setInt32(16, value, true);
 	}
 }
 
@@ -3665,10 +3766,13 @@ export class RHostServiceRequest extends RStruct {
 }
 
 export class RHostPlatformDesc extends RStruct {
-	static SIZE = 96;
+	static SIZE = 104;
 
 	constructor(pointer) {
 		super(RHostPlatformDesc.SIZE, pointer);
+		if (!pointer) {
+			this.size = RHostPlatformDesc.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -3676,88 +3780,95 @@ export class RHostPlatformDesc extends RStruct {
 		return pointer ? new RHostPlatformDesc(pointer) : null;
 	}
 
-	get set_cursor() {
-		return _address(this._view.getBigUint64(0, true));
+	get size() {
+		return this._view.getUint32(0, true);
 	}
-	set set_cursor(value) {
-		this._view.setBigUint64(0, _to_address(value), true);
+	set size(value) {
+		this._view.setUint32(0, value, true);
 	}
 
-	get clipboard_set() {
+	get set_cursor() {
 		return _address(this._view.getBigUint64(8, true));
 	}
-	set clipboard_set(value) {
+	set set_cursor(value) {
 		this._view.setBigUint64(8, _to_address(value), true);
 	}
 
-	get clipboard_get() {
+	get clipboard_set() {
 		return _address(this._view.getBigUint64(16, true));
 	}
-	set clipboard_get(value) {
+	set clipboard_set(value) {
 		this._view.setBigUint64(16, _to_address(value), true);
 	}
 
-	get wake() {
+	get clipboard_get() {
 		return _address(this._view.getBigUint64(24, true));
 	}
-	set wake(value) {
+	set clipboard_get(value) {
 		this._view.setBigUint64(24, _to_address(value), true);
 	}
 
-	get user_data() {
+	get wake() {
 		return _address(this._view.getBigUint64(32, true));
 	}
-	set user_data(value) {
+	set wake(value) {
 		this._view.setBigUint64(32, _to_address(value), true);
 	}
 
-	get permission_status() {
+	get user_data() {
 		return _address(this._view.getBigUint64(40, true));
 	}
-	set permission_status(value) {
+	set user_data(value) {
 		this._view.setBigUint64(40, _to_address(value), true);
 	}
 
-	get permission_request() {
+	get permission_status() {
 		return _address(this._view.getBigUint64(48, true));
 	}
-	set permission_request(value) {
+	set permission_status(value) {
 		this._view.setBigUint64(48, _to_address(value), true);
 	}
 
-	get service_request() {
+	get permission_request() {
 		return _address(this._view.getBigUint64(56, true));
 	}
-	set service_request(value) {
+	set permission_request(value) {
 		this._view.setBigUint64(56, _to_address(value), true);
 	}
 
+	get service_request() {
+		return _address(this._view.getBigUint64(64, true));
+	}
+	set service_request(value) {
+		this._view.setBigUint64(64, _to_address(value), true);
+	}
+
 	get has_camera() {
-		return this._view.getInt32(64, true);
+		return this._view.getInt32(72, true);
 	}
 	set has_camera(value) {
-		this._view.setInt32(64, value, true);
+		this._view.setInt32(72, value, true);
 	}
 
 	get open_url() {
-		return _address(this._view.getBigUint64(72, true));
-	}
-	set open_url(value) {
-		this._view.setBigUint64(72, _to_address(value), true);
-	}
-
-	get haptic() {
 		return _address(this._view.getBigUint64(80, true));
 	}
-	set haptic(value) {
+	set open_url(value) {
 		this._view.setBigUint64(80, _to_address(value), true);
 	}
 
-	get download() {
+	get haptic() {
 		return _address(this._view.getBigUint64(88, true));
 	}
-	set download(value) {
+	set haptic(value) {
 		this._view.setBigUint64(88, _to_address(value), true);
+	}
+
+	get download() {
+		return _address(this._view.getBigUint64(96, true));
+	}
+	set download(value) {
+		this._view.setBigUint64(96, _to_address(value), true);
 	}
 }
 
@@ -3766,6 +3877,9 @@ export class RGoldenOptions extends RStruct {
 
 	constructor(pointer) {
 		super(RGoldenOptions.SIZE, pointer);
+		if (!pointer) {
+			this.size = RGoldenOptions.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -3773,25 +3887,32 @@ export class RGoldenOptions extends RStruct {
 		return pointer ? new RGoldenOptions(pointer) : null;
 	}
 
+	get size() {
+		return this._view.getUint32(0, true);
+	}
+	set size(value) {
+		this._view.setUint32(0, value, true);
+	}
+
 	get channel_tolerance() {
-		return this._view.getInt32(0, true);
+		return this._view.getInt32(4, true);
 	}
 	set channel_tolerance(value) {
-		this._view.setInt32(0, value, true);
+		this._view.setInt32(4, value, true);
 	}
 
 	get max_diff_ratio() {
-		return this._view.getFloat32(4, true);
+		return this._view.getFloat32(8, true);
 	}
 	set max_diff_ratio(value) {
-		this._view.setFloat32(4, value, true);
+		this._view.setFloat32(8, value, true);
 	}
 
 	get per_platform() {
-		return this._view.getInt32(8, true);
+		return this._view.getInt32(12, true);
 	}
 	set per_platform(value) {
-		this._view.setInt32(8, value, true);
+		this._view.setInt32(12, value, true);
 	}
 
 	get output_directory() {
@@ -3807,6 +3928,9 @@ export class RGoldenResult extends RStruct {
 
 	constructor(pointer) {
 		super(RGoldenResult.SIZE, pointer);
+		if (!pointer) {
+			this.size = RGoldenResult.SIZE;
+		}
 	}
 
 	/** The structure at an address of the library, or null. */
@@ -3814,39 +3938,46 @@ export class RGoldenResult extends RStruct {
 		return pointer ? new RGoldenResult(pointer) : null;
 	}
 
-	get status() {
-		return this._view.getInt32(0, true);
+	get size() {
+		return this._view.getUint32(0, true);
 	}
-	set status(value) {
-		this._view.setInt32(0, value, true);
+	set size(value) {
+		this._view.setUint32(0, value, true);
 	}
 
-	get width() {
+	get status() {
 		return this._view.getInt32(4, true);
 	}
-	set width(value) {
+	set status(value) {
 		this._view.setInt32(4, value, true);
 	}
 
-	get height() {
+	get width() {
 		return this._view.getInt32(8, true);
 	}
-	set height(value) {
+	set width(value) {
 		this._view.setInt32(8, value, true);
 	}
 
-	get differing_pixels() {
+	get height() {
 		return this._view.getInt32(12, true);
 	}
-	set differing_pixels(value) {
+	set height(value) {
 		this._view.setInt32(12, value, true);
 	}
 
-	get max_channel_difference() {
+	get differing_pixels() {
 		return this._view.getInt32(16, true);
 	}
-	set max_channel_difference(value) {
+	set differing_pixels(value) {
 		this._view.setInt32(16, value, true);
+	}
+
+	get max_channel_difference() {
+		return this._view.getInt32(20, true);
+	}
+	set max_channel_difference(value) {
+		this._view.setInt32(20, value, true);
 	}
 
 	get golden_path() {
