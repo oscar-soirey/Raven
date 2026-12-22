@@ -169,6 +169,8 @@ void rvn_glass_tune(const rvn_widget_t* widget, rvn_glass_t* glass);
 /** Glass surface with one radius, dimmed when the painter is disabled. */
 void rvn_paint_surface(RPainter* painter, const rvn_widget_t* widget, rvn_rect_t rect, float radius,
 	rvn_surface_t kind, float hover, float press);
+/** A selected row of what has not the focus: the selection blended into the background, or seen through where there is none. */
+rvn_color_t rvn_row_dimmed(const rvn_widget_t* widget, rvn_color_t selection, float amount);
 /**
  * Background of a hovered or selected row: a plain rectangle, or an inset
  * rounded one with a glass theme.

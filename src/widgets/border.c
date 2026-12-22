@@ -123,15 +123,41 @@ static void rvn_border_paint_drop(rvn_widget_t* widget, RPainter* painter, const
 	}
 }
 
+/*
+ * What a style sheet draws a border with (".card:hover { background: ... }",
+ * "border: 1px solid"): what the border was given itself comes first.
+ */
+static void rvn_border_sheet_look(rvn_widget_t* widget, RPainter* painter, rvn_part_look_t* look) {
+	const rvn_border_t* border = (const rvn_border_t*)widget;
+	rvn_color_t background = look->background, outline = look->border;
+	float width = look->border_width, radius = look->radius;
+	rvn_part_apply_styles(widget, RVN_PART_BODY, rvn_widget_states(widget, painter, (widget->flags & RVN_WF_HOVERED) != 0, R_FALSE), look);
+	if (rvn_widget_own_color(widget, R_COLOR_PANEL)) look->background = background;
+	if (border->outline_width > 0.0f) {
+		look->border = outline;
+		look->border_width = width;
+	}
+	/* (a width given alone: the color of the borders of the theme) */
+	else if (look->border_width > 0.0f && rvn_color_a(look->border) == 0) look->border = rvn_widget_color(widget, R_COLOR_BORDER);
+	if (border->has_radii) look->radius = radius;
+}
+
 static void rvn_border_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_border_t* border = (rvn_border_t*)widget;
 	rvn_rect_t rect = rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h);
 	rvn_border_drop_t drop;
-	float radii[4];
+	rvn_part_look_t body;
+	float radii[4], opacity = painter->opacity;
 	int i;
 
+	rvn_part_look_clear(&body);
+	body.background = rvn_widget_color(widget, R_COLOR_PANEL);
+	body.border = border->outline_color;
+	body.border_width = border->outline_width;
+	body.radius = -1.0f;
+	if (rvn_part_styled_by_selector(widget, RVN_PART_BODY)) rvn_border_sheet_look(widget, painter, &body);
 	/* (a border without a color is only a padding) */
-	if (rvn_color_a(rvn_widget_color(widget, R_COLOR_PANEL)) == 0 && border->outline_width <= 0.0f && border->effect == R_INVALID_ID) return;
+	if (rvn_color_a(body.background) == 0 && body.border_width <= 0.0f && border->effect == R_INVALID_ID) return;
 	rvn_border_drop(widget, painter, &drop);
 	if (border->effect != R_INVALID_ID && Rshader_is_valid(border->effect)) {
 		/* the effect is the background: corners as given (else those of a style), the outline over it */
@@ -177,10 +203,13 @@ static void rvn_border_paint(rvn_widget_t* widget, RPainter* painter) {
 	/* square unless it was given corners: its own, or those of a style ("card") */
 	for (i = 0; i < 4; i++) {
 		radii[i] = border->has_radii ? border->radii[i] : (rvn_widget_has_metric(widget, R_METRIC_CORNER_RADIUS) ? rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS) : 0.0f);
+		/* (corners of a state: "Border:hover { border-radius: 12px }") */
+		if (body.radius >= 0.0f) radii[i] = body.radius;
 	}
+	painter->opacity *= rvn_clampf(body.opacity, 0.0f, 1.0f);
 	rvn_border_paint_drop(widget, painter, &drop, rect, radii[0]);
-	rvn_paint_box4(painter, rect, radii, rvn_widget_color(widget, R_COLOR_PANEL),
-		border->outline_width, border->outline_width > 0.0f ? border->outline_color : 0);
+	rvn_paint_box4(painter, rect, radii, body.background, body.border_width, body.border_width > 0.0f ? body.border : 0);
+	painter->opacity = opacity;
 }
 
 static int rvn_border_set_attribute(rvn_widget_t* widget, const char* name, const char* value) {

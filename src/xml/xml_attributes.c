@@ -406,7 +406,7 @@ int rvn_widget_set_base_attribute(rvn_widget_t* widget, const char* name, const 
 	}
 
 	if (RVN_ATTR("Name") || RVN_ATTR("Id")) {
-		rvn_str_set(&widget->name, value);
+		if (rvn_str_set(&widget->name, value)) rvn_widget_name_changed(widget);
 	} else if (RVN_ATTR("Remember")) {
 		/* remembered with its window (Rwidget_set_remember): true/Always, false/Never, Default */
 		if (rvn_stricmp(value, "Default") == 0) widget->remember = 0;
@@ -441,10 +441,7 @@ int rvn_widget_set_base_attribute(rvn_widget_t* widget, const char* name, const 
 		widget->material = material == R_MATERIAL_DEFAULT ? (RMaterial)0 : material;
 		rvn_widget_invalidate_layout(widget);
 	} else if (RVN_ATTR("Class")) {
-		if (rvn_str_set(&widget->classes, value[0] ? value : NULL)) {
-			widget->style_generation = 0;
-			rvn_widget_invalidate_layout(widget);
-		}
+		if (rvn_str_set(&widget->classes, value[0] ? value : NULL)) rvn_widget_classes_changed(widget);
 	} else if (RVN_ATTR("Theme")) {
 		const rvn_theme_t* theme = NULL;
 		if (value[0] && rvn_stricmp(value, "Default") != 0 && rvn_stricmp(value, "Inherit") != 0) {

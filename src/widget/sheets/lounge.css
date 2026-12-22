@@ -1,0 +1,74 @@
+/*
+ * Lounge: a friendly look for conversations. A deep colored sidebar, a white
+ * page, round corners and roomy rows.
+ */
+:root {
+	name: "Lounge";
+	look: raven-light;
+	--side: #3A1F47;
+	--side-ink: #E9DDF0;
+	--page: #FFFFFF;
+	--line: #E4DEE8;
+	--ink: #221C26;
+	--quiet: #7B7182;
+	--brand: #127A5B;
+
+	accent: var(--brand);
+	window: var(--page);
+	panel: #F8F5F9;
+	border: var(--line);
+	text: var(--ink);
+	text-disabled: #B5ADBB;
+	text-placeholder: #9C93A3;
+	control: var(--page);
+	control-hovered: #F4EFF6;
+	control-pressed: #E9E1ED;
+	control-border: #CFC6D5;
+	input: var(--page);
+	selection: #D3EDE4;
+	row-hovered: #F4EFF6;
+	track: #E7E0EA;
+	handle: #C3B8CA;
+	handle-hovered: #A396AC;
+	separator: var(--line);
+	header: #F8F5F9;
+	header-hovered: #EFE8F2;
+	tab-active: var(--page);
+	popup: var(--page);
+	popup-border: var(--line);
+	shadow: rgb(58 31 71 / 25%);
+	tooltip: var(--side);
+	tooltip-text: #FFFFFF;
+	link: #1F6FB8;
+	code: #F4EFF6;
+
+	font-size: 14px;
+	border-radius: 9px;
+	control-height: 32px;
+	row-height: 31px;
+	padding-x: 14px;
+	padding-y: 6px;
+	spacing: 8px;
+	check-size: 17px;
+	popup-radius: 10px;
+}
+
+.window { background: var(--page); }
+.sidebar { background: var(--side); }
+.toolbar { background: var(--page); }
+.card { background: #F8F5F9; border: 1px solid var(--line); border-radius: 12px; }
+.title { font-size: 17px; }
+.muted { color: var(--quiet); }
+.danger { accent-color: #D92D5C; }
+
+/* everything in the sidebar is light on dark, whatever it is */
+.sidebar { color: var(--side-ink); }
+.sidebar .muted { color: #B59CC2; }
+.sidebar ListView, .sidebar TreeView {
+	background: transparent;
+	border-width: 0;
+	selection: #6B3F80;
+	row-hovered: #4B2A5B;
+}
+/* (the roles of a button, not its background: the primary ones keep theirs) */
+.sidebar Button { control: #56306A; control-hovered: #67407C; control-pressed: #4A285C; control-border: transparent; }

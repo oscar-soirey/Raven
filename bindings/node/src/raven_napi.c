@@ -279,6 +279,8 @@ static struct {
 	const char* (*Rtheme_load_from_memory)(const char*, size_t);
 	int (*Rtheme_use)(const char*);
 	const char* (*Rtheme_get_name)(void);
+	int (*Rtheme_get_style_sheet_count)(void);
+	const char* (*Rtheme_get_style_sheet_name)(int);
 	int (*Rtheme_get_count)(void);
 	const char* (*Rtheme_get_name_at)(int);
 	int (*Rtheme_save)(const char*, const char*);
@@ -2091,6 +2093,8 @@ static const struct {
 	{"Rtheme_load_from_memory", offsetof(__typeof__(rn), Rtheme_load_from_memory)},
 	{"Rtheme_use", offsetof(__typeof__(rn), Rtheme_use)},
 	{"Rtheme_get_name", offsetof(__typeof__(rn), Rtheme_get_name)},
+	{"Rtheme_get_style_sheet_count", offsetof(__typeof__(rn), Rtheme_get_style_sheet_count)},
+	{"Rtheme_get_style_sheet_name", offsetof(__typeof__(rn), Rtheme_get_style_sheet_name)},
 	{"Rtheme_get_count", offsetof(__typeof__(rn), Rtheme_get_count)},
 	{"Rtheme_get_name_at", offsetof(__typeof__(rn), Rtheme_get_name_at)},
 	{"Rtheme_save", offsetof(__typeof__(rn), Rtheme_save)},
@@ -10287,6 +10291,27 @@ static napi_value rn_w_Rtheme_get_name(napi_env env, napi_callback_info info) {
 	(void)env;
 	(void)info;
 	result_ = rn_make_text(env, rn.Rtheme_get_name());
+	return result_;
+}
+
+static napi_value rn_w_Rtheme_get_style_sheet_count(napi_env env, napi_callback_info info) {
+	napi_value result_ = NULL;
+	(void)env;
+	(void)info;
+	int value_ = rn.Rtheme_get_style_sheet_count();
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtheme_get_style_sheet_name(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	int a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_int(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rtheme_get_style_sheet_name((int)a0));
 	return result_;
 }
 
@@ -36383,6 +36408,8 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtheme_load_from_memory", NULL, rn_w_Rtheme_load_from_memory, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtheme_use", NULL, rn_w_Rtheme_use, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtheme_get_name", NULL, rn_w_Rtheme_get_name, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtheme_get_style_sheet_count", NULL, rn_w_Rtheme_get_style_sheet_count, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtheme_get_style_sheet_name", NULL, rn_w_Rtheme_get_style_sheet_name, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtheme_get_count", NULL, rn_w_Rtheme_get_count, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtheme_get_name_at", NULL, rn_w_Rtheme_get_name_at, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtheme_save", NULL, rn_w_Rtheme_save, NULL, NULL, NULL, napi_enumerable, NULL},

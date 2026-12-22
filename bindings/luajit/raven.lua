@@ -1787,6 +1787,8 @@ const char* Rtheme_load(const char* path);
 const char* Rtheme_load_from_memory(const char* xml, size_t size);
 int Rtheme_use(const char* name);
 const char* Rtheme_get_name(void);
+int Rtheme_get_style_sheet_count(void);
+const char* Rtheme_get_style_sheet_name(int index);
 int Rtheme_get_count(void);
 const char* Rtheme_get_name_at(int index);
 int Rtheme_save(const char* path, const char* name);

@@ -1123,7 +1123,7 @@ static void rvn_table_paint(rvn_widget_t* widget, RPainter* painter) {
 				rvn_widget_states(widget, painter, table->hot == i && (widget->flags & RVN_WF_HOVERED), R_FALSE) | RVN_STATE_SELECTED,
 				RVN_ITEM_LIST, 1.0f);
 		} else {
-			rvn_paint_row(painter, widget, line, focused ? selection : rvn_color_mix(selection, rvn_widget_color(widget, R_COLOR_INPUT), 0.45f));
+			rvn_paint_row(painter, widget, line, focused ? selection : rvn_row_dimmed(widget, selection, 0.45f));
 		}
 	}
 	for (i = first; i < last; i++) {

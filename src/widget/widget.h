@@ -612,6 +612,8 @@ void rvn_part_look_eased(const rvn_widget_t* widget, int part, uint32_t states, 
 	rvn_part_base_t base, const void* context, rvn_part_look_t* look);
 /** R_TRUE when the styles of the theme give something to this part of the widget. */
 int  rvn_part_styled(const rvn_widget_t* widget, int part);
+/** The same, for what the selectors of a style sheet give (rvn_style_rule_t::selector). */
+int  rvn_part_styled_by_selector(const rvn_widget_t* widget, int part);
 /** Applies what the styles give to a part in some states over `look`. */
 void rvn_part_apply_styles(const rvn_widget_t* widget, int part, uint32_t states, rvn_part_look_t* look);
 void rvn_part_look_clear(rvn_part_look_t* look);
@@ -657,6 +659,17 @@ void  rvn_theme_changed(void);
 void  rvn_theme_follow_system_apply(void);
 /** Empties the caches of the styles after a rule or the classes of a widget changed. */
 void  rvn_styles_changed(void);
+/**
+ * The classes, or the name, of a widget changed: it looks again for its
+ * styles, and so does what it contains when a style sheet has a selector
+ * about ancestors ("Toolbar Button"). Nothing is walked otherwise.
+ */
+void  rvn_widget_classes_changed(rvn_widget_t* widget);
+void  rvn_widget_name_changed(rvn_widget_t* widget);
+/** A widget has a new parent, or none any more: the same, for it and what it contains. */
+void  rvn_widget_ancestors_changed(rvn_widget_t* widget);
+/** Writes a theme as the text of a theme file (XML). */
+void  rvn_theme_write(const rvn_theme_t* theme, const char* name, rvn_text_t* out);
 /** The accent color and what follows from it. */
 void  rvn_theme_set_accent(rvn_theme_t* theme, rvn_color_t accent);
 /** Gives a theme to a widget (`own`) or lets it follow its parent again (theme NULL, own 0), and tells its subtree. */

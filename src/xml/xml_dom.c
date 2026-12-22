@@ -531,6 +531,7 @@ static rvn_xml_node_t* rvn_dom_to_parsed(rvn_arena_t* arena, rvn_dom_node_t* nod
 		rvn_xml_attribute_t* attribute = (rvn_xml_attribute_t*)rvn_arena_alloc(arena, sizeof(rvn_xml_attribute_t));
 		attribute->name = rvn_arena_strndup(arena, node->attributes[i].name, strlen(node->attributes[i].name));
 		attribute->value = rvn_arena_strndup(arena, node->attributes[i].value, strlen(node->attributes[i].value));
+		attribute->line = 0;
 		attribute->next = NULL;
 		if (last) last->next = attribute;
 		else parsed->attributes = attribute;

@@ -1,0 +1,69 @@
+/*
+ * Atelier: a light, neutral look for drawing and layout tools. White panels
+ * on a gray canvas, so that the colors of the work are the only strong ones.
+ */
+:root {
+	name: "Atelier";
+	look: raven-light;
+	motion: smooth;
+	--canvas: #EDEDF0;
+	--paper: #FFFFFF;
+	--line: #DFDFE5;
+	--ink: #26262B;
+	--quiet: #81818C;
+	--brand: #6C4DF6;
+
+	accent: var(--brand);
+	window: var(--canvas);
+	panel: var(--paper);
+	border: var(--line);
+	text: var(--ink);
+	text-disabled: #B4B4BD;
+	text-placeholder: #A0A0AB;
+	control: #F3F3F6;
+	control-hovered: #E8E8EE;
+	control-pressed: #DCDCE4;
+	control-border: transparent;
+	input: #F3F3F6;
+	selection: #E3DDFE;
+	row-hovered: #F3F3F6;
+	track: #E2E2E9;
+	handle: #C5C5CF;
+	handle-hovered: #A5A5B2;
+	separator: var(--line);
+	header: var(--paper);
+	header-hovered: #F3F3F6;
+	tab-active: var(--paper);
+	popup: var(--paper);
+	popup-border: var(--line);
+	shadow: rgb(20 20 40 / 22%);
+	tooltip: #26262B;
+	tooltip-text: #FFFFFF;
+	code: #F3F3F6;
+
+	font-size: 13px;
+	border-radius: 6px;
+	control-height: 28px;
+	row-height: 28px;
+	padding-x: 12px;
+	padding-y: 5px;
+	spacing: 7px;
+	popup-radius: 8px;
+}
+
+.window { background: var(--canvas); }
+.sidebar { background: var(--paper); border: 1px solid var(--line); }
+.toolbar { background: var(--paper); border: 1px solid var(--line); }
+.card { background: var(--paper); border-radius: 10px; box-shadow: 0 2px 10px rgb(20 20 40 / 14%); }
+.title { font-size: 16px; }
+.muted { color: var(--quiet); }
+.danger { accent-color: #E03E52; }
+
+/* fields are gray until they are used */
+TextInput, SpinBox { border-color: transparent; }
+TextInput:hover, SpinBox:hover { border-color: #CFCFD8; }
+TextInput:focus, SpinBox:focus { background: var(--paper); border-color: var(--brand); }
+
+.sidebar ListView, .sidebar TreeView { background: transparent; border-width: 0; }
+/* (the roles of a button, not its background: the primary ones keep theirs) */
+.toolbar Button { control: transparent; control-hovered: #F0EDFF; control-pressed: #E3DDFE; }

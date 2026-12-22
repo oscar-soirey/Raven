@@ -863,7 +863,7 @@ static void rvn_file_browser_paint(rvn_widget_t* widget, RPainter* painter) {
 		/* the row under the cursor glides from where it was */
 		float y = rvn_paint_spring(painter, &browser->select_y, row * (float)browser->cursor, R_MOTION_SNAPPY);
 		rvn_paint_row(painter, widget, rvn_rect(list.x + 1.0f, top + y - offset, content_width, row),
-			focused ? selection : rvn_color_mix(selection, rvn_widget_color(widget, R_COLOR_INPUT), 0.45f));
+			focused ? selection : rvn_row_dimmed(widget, selection, 0.45f));
 	} else {
 		browser->select_y.started = R_FALSE;
 	}
@@ -872,7 +872,7 @@ static void rvn_file_browser_paint(rvn_widget_t* widget, RPainter* painter) {
 		rvn_rect_t line = rvn_rect(list.x + 1.0f, top + row * (float)i - offset, content_width, row);
 		char buffer[48];
 		if (browser->selected[i] && i != browser->cursor) {
-			rvn_paint_row(painter, widget, line, rvn_color_mix(selection, rvn_widget_color(widget, R_COLOR_INPUT), focused ? 0.2f : 0.45f));
+			rvn_paint_row(painter, widget, line, rvn_row_dimmed(widget, selection, focused ? 0.2f : 0.45f));
 		} else if (i == browser->hot && !browser->selected[i] && (widget->flags & RVN_WF_HOVERED) && painter->enabled) {
 			rvn_paint_row(painter, widget, line, rvn_widget_color(widget, R_COLOR_ROW_HOVERED));
 		}

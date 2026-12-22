@@ -6,9 +6,14 @@
  * The theme in use is g_rvn.theme. Named themes live in g_rvn.themes, at
  * addresses that never change: a widget given a theme of its own points to
  * one of them, and so does everything inside it.
+ *
+ * A theme file is XML or a style sheet (CSS): a sheet is read into the
+ * document its XML would give (widget/css.c), so both have the same rules
+ * and the same cascade.
  */
 
 #include "widget.h"
+#include "css.h"
 #include "../widgets/common.h"
 #include "../xml/xml.h"
 #include "../xml/xml_watch.h"
@@ -34,6 +39,7 @@ static void rvn_theme_free_matches(rvn_theme_t* theme) {
 	uint32_t i;
 	for (i = 0; i < theme->match_count; i++) {
 		rvn_free(theme->matches[i]->classes);
+		rvn_free(theme->matches[i]->context);
 		rvn_free(theme->matches[i]->part_rules);
 		rvn_free(theme->matches[i]);
 	}
@@ -45,11 +51,12 @@ static void rvn_theme_free_matches(rvn_theme_t* theme) {
 
 static void rvn_theme_free_rules(rvn_theme_t* theme) {
 	uint32_t i;
-	for (i = 0; i < theme->rule_count; i++) rvn_free(theme->rules[i].cls);
+	for (i = 0; i < theme->rule_count; i++) rvn_selector_free(&theme->rules[i]);
 	rvn_free(theme->rules);
 	theme->rules = NULL;
 	theme->rule_count = 0;
 	theme->rule_cap = 0;
+	theme->contextual = 0;
 }
 
 void rvn_theme_clear(rvn_theme_t* theme) {
@@ -68,9 +75,10 @@ static void rvn_theme_copy_rules(rvn_theme_t* destination, const rvn_theme_t* so
 	destination->rules = (rvn_style_rule_t*)rvn_alloc(sizeof(rvn_style_rule_t) * source->rule_count);
 	destination->rule_count = source->rule_count;
 	destination->rule_cap = source->rule_count;
+	destination->contextual = source->contextual;
 	for (i = 0; i < source->rule_count; i++) {
 		destination->rules[i] = source->rules[i];
-		destination->rules[i].cls = rvn_strdup(source->rules[i].cls);
+		rvn_selector_copy(&destination->rules[i], &source->rules[i]);
 	}
 }
 
@@ -129,6 +137,26 @@ static rvn_theme_t* rvn_theme_add(const char* name) {
 	return theme;
 }
 
+static int rvn_theme_read(rvn_theme_t* theme, const char* text, size_t size, const char* path);
+
+/* A ready-made style sheet of the library, read when it is first asked for. */
+static rvn_theme_t* rvn_theme_add_sheet(const rvn_style_sheet_t* sheet) {
+	rvn_theme_t* theme = rvn_theme_add(sheet->name);
+	rvn_text_t text;
+	int i;
+	memset(&text, 0, sizeof(text));
+	for (i = 0; sheet->lines[i]; i++) {
+		rvn_text_add(&text, sheet->lines[i]);
+		rvn_text_add(&text, "\n");
+	}
+	rvn_theme_read(theme, text.data, text.length, NULL);
+	rvn_free(text.data);
+	/* (a font it brings goes away with it, as the one of a look: the next theme is not left with it) */
+	if (theme->font != R_INVALID_ID) theme->look_font = R_TRUE;
+	g_rvn.style_contextual |= theme->contextual;
+	return theme;
+}
+
 rvn_theme_t* rvn_theme_find(const char* name) {
 	uint32_t i;
 	size_t k;
@@ -153,6 +181,10 @@ rvn_theme_t* rvn_theme_find(const char* name) {
 			return theme;
 		}
 	}
+	/* and so are the ready-made style sheets (a theme the application gave the same name came first) */
+	for (i = 0; i < (uint32_t)rvn_style_sheet_count; i++) {
+		if (rvn_stricmp(rvn_style_sheets[i].name, name) == 0) return rvn_theme_add_sheet(&rvn_style_sheets[i]);
+	}
 	return NULL;
 }
 
@@ -170,7 +202,11 @@ void rvn_styles_changed(void) {
 	rvn_mutex_lock(&g_rvn.style_mutex);
 	rvn_theme_free_matches(&g_rvn.theme);
 	rvn_theme_free_matches(&g_dark_twin);
-	for (i = 0; i < g_rvn.theme_count; i++) rvn_theme_free_matches(g_rvn.themes[i]);
+	g_rvn.style_contextual = g_rvn.theme.contextual | g_dark_twin.contextual;
+	for (i = 0; i < g_rvn.theme_count; i++) {
+		rvn_theme_free_matches(g_rvn.themes[i]);
+		g_rvn.style_contextual |= g_rvn.themes[i]->contextual;
+	}
 	/* (0 is the generation of a widget that never looked) */
 	if (++g_rvn.style_generation == 0) g_rvn.style_generation = 1;
 	rvn_mutex_unlock(&g_rvn.style_mutex);
@@ -327,8 +363,55 @@ int rvn_widget_has_class(const rvn_widget_t* widget, const char* cls) {
 	return rvn_classes_have(widget->classes, cls);
 }
 
+/*
+ * The role a type of widget takes its background from, for the widgets that
+ * do not draw their body as a part: "background" in a sheet is what the
+ * widget is filled with, whichever role that is. 0 for those that draw it as
+ * a part (a button, a field), or that draw none (a VBox).
+ */
+static int rvn_style_background_role(int type) {
+	switch (type) {
+		case R_WIDGET_BORDER: case R_WIDGET_BACKGROUND_BLUR: case R_WIDGET_ISLAND: case R_WIDGET_MAP_VIEW: case R_WIDGET_PDF_VIEW:
+		case R_WIDGET_DOCK_AREA:
+			return R_COLOR_PANEL;
+		case R_WIDGET_LIST_VIEW: case R_WIDGET_TREE_VIEW: case R_WIDGET_TABLE: case R_WIDGET_TREE_TABLE: case R_WIDGET_TEXT_EDITOR:
+		case R_WIDGET_RICH_TEXT_EDITOR: case R_WIDGET_BLOCK_EDITOR: case R_WIDGET_DIFF_VIEW: case R_WIDGET_FILE_BROWSER:
+		case R_WIDGET_TIME_PICKER: case R_WIDGET_PLOT: case R_WIDGET_TEXT_INPUT: case R_WIDGET_SPIN_BOX:
+			return R_COLOR_INPUT;
+		case R_WIDGET_HEADER_BAR: case R_WIDGET_MENU_BAR: case R_WIDGET_TAB_VIEW: case R_WIDGET_EXPANDER:
+			return R_COLOR_HEADER;
+		case R_WIDGET_SLIDER: case R_WIDGET_PROGRESSBAR:
+			return R_COLOR_TRACK;
+		case R_WIDGET_SEPARATOR:
+			return R_COLOR_SEPARATOR;
+		case R_WIDGET_MENU: case R_WIDGET_TOAST:
+			return R_COLOR_POPUP;
+		default:
+			return 0;
+	}
+}
+
+/* Containers that only place what they hold, and what is only its own marks. */
+static int rvn_style_draws_nothing(int type) {
+	switch (type) {
+		case R_WIDGET_VBOX: case R_WIDGET_HBOX: case R_WIDGET_GRID: case R_WIDGET_UNIFORM_GRID: case R_WIDGET_OVERLAY:
+		case R_WIDGET_SIZE_BOX: case R_WIDGET_SPACER: case R_WIDGET_SCROLL_BOX: case R_WIDGET_WRAP_BOX: case R_WIDGET_CANVAS:
+		case R_WIDGET_SWITCHER: case R_WIDGET_LABEL: case R_WIDGET_IMAGE:
+			return R_TRUE;
+		default:
+			return R_FALSE;
+	}
+}
+
 static void rvn_style_overlay(rvn_style_match_t* match, const rvn_style_rule_t* rule) {
 	int i;
+	if (rule->selector && rule->part == RVN_PART_BODY && (rule->look_mask & RVN_LOOK_BACKGROUND)) {
+		int role = rvn_style_background_role(match->type);
+		if (role) {
+			match->style.colors[RVN_COLOR_INDEX(role)] = rule->look.background;
+			match->style.color_mask |= (uint64_t)1 << RVN_COLOR_INDEX(role);
+		}
+	}
 	for (i = 0; i < R_COLOR_COUNT; i++) {
 		if (rule->style.color_mask & ((uint64_t)1 << i)) match->style.colors[i] = rule->style.colors[i];
 	}
@@ -340,70 +423,163 @@ static void rvn_style_overlay(rvn_style_match_t* match, const rvn_style_rule_t* 
 	if (rule->material) match->material = rule->material;
 }
 
-static int rvn_rule_weight(const rvn_style_rule_t* rule) {
-	int weight = (rule->type ? 1 : 0) + (rule->cls ? 2 : 0);
-	uint32_t states = rule->states;
-	while (states) {
-		weight += 2;
-		states &= states - 1;
+static int rvn_class_count(const char* classes) {
+	int count = 0;
+	while (classes && *classes) {
+		size_t length = strcspn(classes, " ");
+		if (length) count++;
+		classes += length;
+		while (*classes == ' ') classes++;
 	}
-	return weight;
+	return count;
 }
 
-/* What the styles of a theme give to a type of widget with these classes. Called with the style mutex held. */
-static const rvn_style_match_t* rvn_theme_match(rvn_theme_t* theme, int type, const char* classes) {
+/*
+ * How specific a rule is, as in CSS: a name counts before any number of
+ * classes and states, which count before any number of types.
+ */
+static int rvn_rule_weight(const rvn_style_rule_t* rule) {
+	int types = rule->type ? 1 : 0, classes = rvn_class_count(rule->cls), names = rule->name ? 1 : 0;
+	uint32_t states = rule->states, i;
+	while (states) {
+		classes++;
+		states &= states - 1;
+	}
+	for (i = 0; i < rule->above_count; i++) {
+		if (rule->above[i].type) types++;
+		if (rule->above[i].name) names++;
+		classes += rvn_class_count(rule->above[i].cls);
+	}
+	return (rvn_mini(names, 1000) * 1000 + rvn_mini(classes, 999)) * 1000 + rvn_mini(types, 999);
+}
+
+/* R_TRUE when a widget has every class of `wanted` (one most of the time). */
+static int rvn_classes_have_all(const char* classes, const char* wanted) {
+	if (!strchr(wanted, ' ')) return rvn_classes_have(classes, wanted);
+	while (*wanted) {
+		size_t length = strcspn(wanted, " ");
+		if (length) {
+			char word[160];
+			if (length >= sizeof(word)) return R_FALSE;
+			memcpy(word, wanted, length);
+			word[length] = '\0';
+			if (!rvn_classes_have(classes, word)) return R_FALSE;
+		}
+		wanted += length;
+		while (*wanted == ' ') wanted++;
+	}
+	return R_TRUE;
+}
+
+static int rvn_step_is(const rvn_style_step_t* step, const rvn_widget_t* widget) {
+	if (step->type && step->type != (int)widget->cls->type) return R_FALSE;
+	if (step->name && (!widget->name || strcmp(step->name, widget->name) != 0)) return R_FALSE;
+	return !step->cls || rvn_classes_have_all(widget->classes, step->cls);
+}
+
+/*
+ * R_TRUE when the ancestors of a widget are what a rule asks. The elements
+ * tied by '>' go together; each group is looked for from the nearest
+ * ancestor up, and the nearest place it fits is always a good one: what is
+ * above it can only have more room. So nothing is tried twice.
+ */
+static int rvn_rule_fits_above(const rvn_style_rule_t* rule, const rvn_widget_t* widget) {
+	const rvn_widget_t* at = widget->parent;
+	uint32_t i = 0;
+	while (i < rule->above_count) {
+		uint32_t end = i + 1, k;
+		const rvn_widget_t* walk = NULL;
+		while (end < rule->above_count && rule->above[end].child) end++;
+		for (; at; at = at->parent) {
+			for (k = i, walk = at; k < end && walk && rvn_step_is(&rule->above[k], walk); k++) walk = walk->parent;
+			if (k == end) break;
+			if (rule->above[i].child) return R_FALSE;
+		}
+		if (!at) return R_FALSE;
+		at = walk;
+		i = end;
+	}
+	return R_TRUE;
+}
+
+/* What the styles of a theme give to a widget. Called with the style mutex held. */
+static const rvn_style_match_t* rvn_theme_match(rvn_theme_t* theme, const rvn_widget_t* widget) {
+	const int type = (int)widget->cls->type;
+	const char* classes = widget->classes;
 	rvn_style_match_t* match;
-	uint32_t i;
-	int pass;
+	uint32_t* context = NULL;
+	uint32_t context_count = 0, context_cap = 0, next = 0, i;
+	int* weights;
+	uint32_t* order;
+	uint32_t count = 0;
 
 	if (theme->rule_count == 0) return NULL;
 	if (classes && !classes[0]) classes = NULL;
+	/*
+	 * The rules about names and ancestors that apply to this widget, if the
+	 * theme has any: with its type and its classes, they are all its match
+	 * depends on, so the widgets that agree on them share one.
+	 */
+	for (i = 0; theme->contextual && i < theme->rule_count; i++) {
+		const rvn_style_rule_t* rule = &theme->rules[i];
+		if (!rule->name && !rule->above_count) continue;
+		if (rule->type && rule->type != type) continue;
+		if (rule->name && (!widget->name || strcmp(rule->name, widget->name) != 0)) continue;
+		if (rule->cls && !rvn_classes_have_all(classes, rule->cls)) continue;
+		if (!rvn_rule_fits_above(rule, widget)) continue;
+		RVN_ARRAY_RESERVE(context, context_cap, context_count + 1);
+		context[context_count++] = i;
+	}
 	for (i = 0; i < theme->match_count; i++) {
 		match = theme->matches[i];
-		if (match->type != type) continue;
+		if (match->type != type || match->context_count != context_count) continue;
+		if (context_count && memcmp(match->context, context, sizeof(uint32_t) * context_count) != 0) continue;
 		if ((!classes && !match->classes) || (classes && match->classes && strcmp(classes, match->classes) == 0)) {
+			rvn_free(context);
 			return (match->style.color_mask || match->style.metric_mask || match->material || match->part_rule_count) ? match : NULL;
 		}
 	}
 	match = (rvn_style_match_t*)rvn_calloc(sizeof(rvn_style_match_t));
 	match->type = type;
 	match->classes = rvn_strdup(classes);
-	/* from the least to the most specific: everything, a type, a class, a type and a class */
-	for (pass = 0; pass < 4; pass++) {
-		for (i = 0; i < theme->rule_count; i++) {
-			const rvn_style_rule_t* rule = &theme->rules[i];
-			int specificity = (rule->type ? 1 : 0) + (rule->cls ? 2 : 0);
-			if (specificity != pass) continue;
-			if (rule->type && rule->type != type) continue;
-			if (rule->cls && !rvn_classes_have(classes, rule->cls)) continue;
-			/* (a rule for a state is only about parts) */
-			if (!rule->states) rvn_style_overlay(match, rule);
-		}
-	}
+	match->context = context;
+	match->context_count = context_count;
 	/*
-	 * The rules for parts and states, kept in the order they apply: a type
-	 * counts 1, a class or a state 2 each (as in CSS: a state is as specific
-	 * as a class); between equals, the last one written wins.
+	 * The rules that apply, in the order they do: from the least to the most
+	 * specific, and between equals the last one written wins.
 	 */
+	order = (uint32_t*)rvn_alloc(sizeof(uint32_t) * theme->rule_count);
+	weights = (int*)rvn_alloc(sizeof(int) * theme->rule_count);
 	for (i = 0; i < theme->rule_count; i++) {
 		const rvn_style_rule_t* rule = &theme->rules[i];
-		if (!rule->look_mask) continue;
-		if (rule->type && rule->type != type) continue;
-		if (rule->cls && !rvn_classes_have(classes, rule->cls)) continue;
-		match->part_rules = (uint32_t*)rvn_realloc(match->part_rules, sizeof(uint32_t) * (match->part_rule_count + 1));
-		match->part_rules[match->part_rule_count++] = i;
-	}
-	{
-		uint32_t a, b;
-		for (a = 1; a < match->part_rule_count; a++) {
-			uint32_t index = match->part_rules[a];
-			int weight = rvn_rule_weight(&theme->rules[index]);
-			for (b = a; b > 0 && rvn_rule_weight(&theme->rules[match->part_rules[b - 1]]) > weight; b--) {
-				match->part_rules[b] = match->part_rules[b - 1];
-			}
-			match->part_rules[b] = index;
+		uint32_t at;
+		int weight;
+		if (rule->name || rule->above_count) {
+			if (next == context_count || context[next] != i) continue;
+			next++;
+		} else {
+			if (rule->type && rule->type != type) continue;
+			if (rule->cls && !rvn_classes_have_all(classes, rule->cls)) continue;
 		}
+		weight = rvn_rule_weight(rule);
+		for (at = count; at > 0 && weights[at - 1] > weight; at--) {
+			weights[at] = weights[at - 1];
+			order[at] = order[at - 1];
+		}
+		weights[at] = weight;
+		order[at] = i;
+		count++;
 	}
+	for (i = 0; i < count; i++) {
+		const rvn_style_rule_t* rule = &theme->rules[order[i]];
+		/* (a rule for a state is only about parts) */
+		if (!rule->states) rvn_style_overlay(match, rule);
+		if (!rule->look_mask) continue;
+		match->part_rules = (uint32_t*)rvn_realloc(match->part_rules, sizeof(uint32_t) * (match->part_rule_count + 1));
+		match->part_rules[match->part_rule_count++] = order[i];
+	}
+	rvn_free(order);
+	rvn_free(weights);
 	RVN_ARRAY_RESERVE(theme->matches, theme->match_cap, theme->match_count + 1);
 	theme->matches[theme->match_count++] = match;
 	return (match->style.color_mask || match->style.metric_mask || match->material || match->part_rule_count) ? match : NULL;
@@ -412,9 +588,32 @@ static const rvn_style_match_t* rvn_theme_match(rvn_theme_t* theme, int type, co
 void rvn_widget_restyle(rvn_widget_t* widget) {
 	/* (widgets are painted on several threads at once: the caches of the themes are shared) */
 	rvn_mutex_lock(&g_rvn.style_mutex);
-	widget->match = rvn_theme_match((rvn_theme_t*)(uintptr_t)rvn_widget_theme(widget), (int)widget->cls->type, widget->classes);
+	widget->match = rvn_theme_match((rvn_theme_t*)(uintptr_t)rvn_widget_theme(widget), widget);
 	widget->style_generation = g_rvn.style_generation;
 	rvn_mutex_unlock(&g_rvn.style_mutex);
+}
+
+static void rvn_style_forget(rvn_widget_t* widget) {
+	uint32_t i;
+	widget->style_generation = 0;
+	widget->flags |= RVN_WF_LAYOUT_DIRTY;
+	for (i = 0; i < widget->child_count; i++) rvn_style_forget(widget->children[i]);
+}
+
+void rvn_widget_ancestors_changed(rvn_widget_t* widget) {
+	if (g_rvn.style_contextual & RVN_STYLE_ABOVE) rvn_style_forget(widget);
+}
+
+void rvn_widget_classes_changed(rvn_widget_t* widget) {
+	uint32_t i;
+	widget->style_generation = 0;
+	/* (what it contains may be styled for being inside of that class) */
+	for (i = 0; i < widget->child_count; i++) rvn_widget_ancestors_changed(widget->children[i]);
+	rvn_widget_invalidate_layout(widget);
+}
+
+void rvn_widget_name_changed(rvn_widget_t* widget) {
+	if (g_rvn.style_contextual & RVN_STYLE_NAMES) rvn_widget_classes_changed(widget);
 }
 
 /* The rule of a theme for a type, a class, a part and states, created when missing. `widget` and `cls` may be NULL. */
@@ -434,7 +633,7 @@ static rvn_style_rule_t* rvn_theme_part_rule(rvn_theme_t* theme, const char* wid
 	}
 	for (i = 0; i < theme->rule_count; i++) {
 		rule = &theme->rules[i];
-		if (rule->type != type || rule->part != part || rule->states != states) continue;
+		if (rule->type != type || rule->part != part || rule->states != states || rule->selector) continue;
 		if ((!cls && !rule->cls) || (cls && rule->cls && strcmp(cls, rule->cls) == 0)) {
 			/* (set again, it is the last one set: it goes to the end, where it wins over its equals) */
 			rvn_style_rule_t moved = *rule;
@@ -451,6 +650,22 @@ static rvn_style_rule_t* rvn_theme_part_rule(rvn_theme_t* theme, const char* wid
 	rule->part = part;
 	rule->states = states;
 	return rule;
+}
+
+/* A rule of its own for a selector, after the others. NULL with the reason in `error`. */
+static rvn_style_rule_t* rvn_theme_selector_rule(rvn_theme_t* theme, const char* selector, char* error, size_t error_size) {
+	rvn_style_rule_t rule;
+	uint32_t i;
+	memset(&rule, 0, sizeof(rule));
+	if (!rvn_selector_parse(selector, &rule, error, error_size)) return NULL;
+	if (rule.name) theme->contextual |= RVN_STYLE_NAMES;
+	if (rule.above_count) theme->contextual |= RVN_STYLE_ABOVE;
+	for (i = 0; i < rule.above_count; i++) {
+		if (rule.above[i].name) theme->contextual |= RVN_STYLE_NAMES;
+	}
+	RVN_ARRAY_RESERVE(theme->rules, theme->rule_cap, theme->rule_count + 1);
+	theme->rules[theme->rule_count] = rule;
+	return &theme->rules[theme->rule_count++];
 }
 
 static rvn_style_rule_t* rvn_theme_rule(rvn_theme_t* theme, const char* widget, const char* cls, const char* function) {
@@ -511,20 +726,66 @@ typedef struct rvn_theme_reader_t {
 	rvn_theme_t* theme;
 	const char* source;
 	int problems;
+	/** R_TRUE for a style sheet: the names in the messages are the ones it writes. */
+	int sheet;
+	/** Line of the value being read, or 0: the one of its element. */
+	int line;
+	/** The last thing said: the selectors of a list share their values, and what is wrong in them is said once. */
+	char last[240];
 } rvn_theme_reader_t;
+
+/** A text that is no sheet at all is not told about line by line. */
+#define RVN_THEME_MAX_PROBLEMS 100
 
 /* R_TRUE while theme files are read again for a new look: what was wrong in them was said when they were loaded. */
 static int g_theme_quiet;
 
 static void rvn_theme_problem(rvn_theme_reader_t* reader, const rvn_xml_node_t* node, const char* format, const char* a, const char* b) {
 	char message[200];
+	int line = reader->line ? reader->line : node->line;
 	if (g_theme_quiet) {
 		reader->problems++;
 		return;
 	}
 	snprintf(message, sizeof(message), format, a ? a : "", b ? b : "");
-	rvn_error(R_ERROR_XML, R_SEVERITY_WARNING, "theme %s:%d: %s", reader->source, node->line, message);
+	if (reader->sheet) {
+		char said[240];
+		snprintf(said, sizeof(said), "%d %s", line, message);
+		if (strcmp(said, reader->last) == 0 || reader->problems > RVN_THEME_MAX_PROBLEMS) return;
+		memcpy(reader->last, said, sizeof(said));
+		if (reader->problems == RVN_THEME_MAX_PROBLEMS) snprintf(message, sizeof(message), "too many mistakes: the next ones are not told");
+	}
+	rvn_error(R_ERROR_XML, R_SEVERITY_WARNING, "theme %s:%d: %s", reader->source, line, message);
 	reader->problems++;
+}
+
+/* What the syntax of a sheet has wrong (rvn_css_problem_t). */
+static void rvn_theme_sheet_problem(void* user, int line, const char* message) {
+	rvn_theme_reader_t* reader = (rvn_theme_reader_t*)user;
+	rvn_xml_node_t node;
+	memset(&node, 0, sizeof(node));
+	node.line = line;
+	rvn_theme_problem(reader, &node, "%s%s", message, "");
+}
+
+/* A property no place knows: named as the file writes it ("border-top-color" in a sheet, BorderTopColor in XML). */
+static void rvn_theme_unknown(rvn_theme_reader_t* reader, const rvn_xml_node_t* node, const char* format, const char* sheet_format, const char* name) {
+	char dashed[96];
+	size_t length = 0;
+	if (!reader->sheet) {
+		rvn_theme_problem(reader, node, format, name, "");
+		return;
+	}
+	for (; *name && length + 3 < sizeof(dashed); name++) {
+		if (*name >= 'A' && *name <= 'Z') {
+			if (length > 0) dashed[length++] = '-';
+			dashed[length++] = (char)(*name - 'A' + 'a');
+		} else {
+			dashed[length++] = *name;
+		}
+	}
+	dashed[length] = '\0';
+	rvn_theme_problem(reader, node, sheet_format, dashed, "");
 }
 
 /* "#101020, #3040C0, #C02080": a base color and up to five blobs. */
@@ -602,49 +863,44 @@ static int rvn_theme_read_part_value(rvn_theme_reader_t* reader, const rvn_xml_n
 	return R_TRUE;
 }
 
-/*
- * <Style Widget="Slider" Class="big" Part="Thumb" State="Hovered" Background="#fff"/>
- *
- * Without Part nor State, a style gives colors and metrics to the widgets it
- * names (Accent, CornerRadius...), and properties to the widget itself
- * (Background, Foreground, BorderColor...). With a Part or a State, it only
- * gives properties to that part in those states.
- */
-static void rvn_theme_read_style(rvn_theme_reader_t* reader, const rvn_xml_node_t* node) {
-	const char* widget = rvn_xml_attribute(node, "Widget");
-	const char* cls = rvn_xml_attribute(node, "Class");
-	const char* part_name = rvn_xml_attribute(node, "Part");
-	const char* state_text = rvn_xml_attribute(node, "State");
-	const rvn_xml_attribute_t* attribute;
-	rvn_style_rule_t* rule;
-	int part = RVN_PART_BODY, about_part;
-	uint32_t states = 0;
-	char bad[40];
+/* accent-color: the accent of the rule and the shades that follow from it, as the one of a theme. */
+static void rvn_theme_read_accent(rvn_theme_reader_t* reader, const rvn_xml_node_t* node, rvn_style_t* style, const char* value) {
+	static const RColorRole shades[] = { R_COLOR_ACCENT, R_COLOR_ACCENT_HOVERED, R_COLOR_ACCENT_PRESSED, R_COLOR_ACCENT_TEXT, R_COLOR_SWITCH };
+	rvn_theme_t* probe;
+	rvn_color_t accent;
+	size_t i;
+	if (!rvn_parse_color(value, &accent)) {
+		rvn_theme_problem(reader, node, "'%s' is not a color (%s)", value, reader->sheet ? "accent-color" : "AccentColor");
+		return;
+	}
+	/* (worked out on a copy that owns nothing: only its colors change) */
+	probe = (rvn_theme_t*)rvn_alloc(sizeof(rvn_theme_t));
+	*probe = *reader->theme;
+	probe->colors[RVN_COLOR_INDEX(R_COLOR_SWITCH)] = probe->colors[RVN_COLOR_INDEX(R_COLOR_ACCENT)];
+	rvn_theme_set_accent(probe, accent);
+	for (i = 0; i < RVN_COUNT_OF(shades); i++) {
+		int index = RVN_COLOR_INDEX(shades[i]);
+		style->colors[index] = probe->colors[index];
+		style->color_mask |= (uint64_t)1 << index;
+	}
+	rvn_free(probe);
+}
 
-	if (widget && widget[0] && !rvn_widget_class_by_name(widget)) {
-		rvn_theme_problem(reader, node, "<Style Widget=\"%s\">: no widget has that name%s", widget, "");
-		return;
-	}
-	if (part_name && part_name[0] && !rvn_part_by_name(part_name, &part)) {
-		rvn_theme_problem(reader, node, "<Style Part=\"%s\">: no part has that name%s", part_name, "");
-		return;
-	}
-	if (state_text && !rvn_states_parse(state_text, &states, bad, sizeof(bad))) {
-		rvn_theme_problem(reader, node, "<Style State=\"%s\">: '%s' is not a state", state_text, bad);
-		return;
-	}
-	about_part = part != RVN_PART_BODY || states != 0;
-	rule = rvn_theme_part_rule(reader->theme, widget, cls, part, states, "theme");
-	if (!rule) return;
+/* The values of a <Style>, into its rule. */
+static void rvn_theme_read_style_values(rvn_theme_reader_t* reader, const rvn_xml_node_t* node, rvn_style_rule_t* rule) {
+	const rvn_xml_attribute_t* attribute;
+	int about_part = rule->part != RVN_PART_BODY || rule->states != 0;
 	for (attribute = node->attributes; attribute; attribute = attribute->next) {
 		const char* name = attribute->name;
-		if (rvn_stricmp(name, "Widget") == 0 || rvn_stricmp(name, "Class") == 0 ||
-			rvn_stricmp(name, "Part") == 0 || rvn_stricmp(name, "State") == 0) continue;
+		if (rvn_stricmp(name, "Selector") == 0) continue;
+		if (!rule->selector && (rvn_stricmp(name, "Widget") == 0 || rvn_stricmp(name, "Class") == 0 ||
+			rvn_stricmp(name, "Part") == 0 || rvn_stricmp(name, "State") == 0)) continue;
+		reader->line = attribute->line;
 		if (about_part) {
 			if (!rvn_theme_read_part_value(reader, node, rule, name, attribute->value)) {
-				rvn_theme_problem(reader, node, "<Style Part / State>: '%s' is not a property of a part "
+				rvn_theme_unknown(reader, node, "<Style Part / State>: '%s' is not a property of a part "
 					"(Background, Foreground, BorderColor, BorderTopColor, BorderBottomColor, BorderWidth, BorderBottomWidth, "
-					"CornerRadius, Size, Opacity, ShadowColor, ShadowSize)%s", name, "");
+					"CornerRadius, Size, Opacity, ShadowColor, ShadowSize)%s", "'%s' is not a property of a part or of a state%s", name);
 			}
 			continue;
 		}
@@ -657,11 +913,95 @@ static void rvn_theme_read_style(rvn_theme_reader_t* reader, const rvn_xml_node_
 			}
 			continue;
 		}
+		if (rvn_stricmp(name, "AccentColor") == 0) {
+			rvn_theme_read_accent(reader, node, &rule->style, attribute->value);
+			continue;
+		}
+		if (rule->selector) {
+			/*
+			 * As in CSS, "color", "border-color" and "border-width" are the
+			 * ones of the widget however it draws them: from the roles and the
+			 * metrics (a list, a label and what is inside), or as a part (a button).
+			 */
+			rvn_color_t color;
+			float number;
+			/* (the short name parts know: here too, the corners of the widget however it draws them) */
+			if (rvn_stricmp(name, "Radius") == 0) name = "CornerRadius";
+			if (rvn_stricmp(name, "Background") == 0 && rvn_style_draws_nothing(rule->type)) {
+				rvn_theme_problem(reader, node, "a %s draws no background: it takes the one of the Border it is in%s",
+					rvn_widget_class_by_type((RWidgetType)rule->type)->name, "");
+				continue;
+			}
+			if (rvn_stricmp(name, "Text") == 0 && rvn_parse_color(attribute->value, &color)) {
+				rule->look.foreground = color;
+				rule->look_mask |= RVN_LOOK_FOREGROUND;
+			} else if (rvn_stricmp(name, "BorderColor") == 0 && rvn_parse_color(attribute->value, &color)) {
+				rule->style.colors[RVN_COLOR_INDEX(R_COLOR_BORDER)] = color;
+				rule->style.color_mask |= (uint64_t)1 << RVN_COLOR_INDEX(R_COLOR_BORDER);
+			} else if (rvn_stricmp(name, "BorderWidth") == 0 && rvn_parse_float(attribute->value, &number) && number >= 0.0f) {
+				rule->look.border_width = number;
+				rule->look_mask |= RVN_LOOK_BORDER_WIDTH;
+			}
+		}
 		/* the colors and metrics first ("Border", "CornerRadius" keep their meaning of Raven 0.2) */
 		if (rvn_theme_read_value(reader, node, &rule->style, name, attribute->value, R_TRUE, R_TRUE)) continue;
 		if (rvn_theme_read_part_value(reader, node, rule, name, attribute->value)) continue;
-		rvn_theme_problem(reader, node, "<Style>: '%s' is neither a color, a metric nor a property of a part%s", name, "");
+		rvn_theme_unknown(reader, node, "<Style>: '%s' is neither a color, a metric nor a property of a part%s",
+			"'%s' is not a property of a style sheet%s", name);
 	}
+	reader->line = 0;
+}
+
+/*
+ * <Style Widget="Slider" Class="big" Part="Thumb" State="Hovered" Background="#fff"/>
+ *
+ * Without Part nor State, a style gives colors and metrics to the widgets it
+ * names (Accent, CornerRadius...), and properties to the widget itself
+ * (Background, Foreground, BorderColor...). With a Part or a State, it only
+ * gives properties to that part in those states.
+ *
+ * <Style Selector="Toolbar > Button.big:hover" Background="#fff"/>
+ *
+ * says the same as a rule of a style sheet: what it applies to is a selector.
+ */
+static void rvn_theme_read_style(rvn_theme_reader_t* reader, const rvn_xml_node_t* node) {
+	const char* widget = rvn_xml_attribute(node, "Widget");
+	const char* cls = rvn_xml_attribute(node, "Class");
+	const char* part_name = rvn_xml_attribute(node, "Part");
+	const char* state_text = rvn_xml_attribute(node, "State");
+	const char* selector = rvn_xml_attribute(node, "Selector");
+	rvn_style_rule_t* rule;
+	int part = RVN_PART_BODY;
+	uint32_t states = 0;
+	char bad[40];
+
+	if (selector) {
+		char error[160];
+		rule = rvn_theme_selector_rule(reader->theme, selector, error, sizeof(error));
+		if (!rule) {
+			char shown[64];
+			snprintf(shown, sizeof(shown), "%.60s", selector);
+			rvn_theme_problem(reader, node, "'%s': %s", shown, error);
+			return;
+		}
+		rvn_theme_read_style_values(reader, node, rule);
+		return;
+	}
+	if (widget && widget[0] && !rvn_widget_class_by_name(widget)) {
+		rvn_theme_problem(reader, node, "<Style Widget=\"%s\">: no widget has that name%s", widget, "");
+		return;
+	}
+	if (part_name && part_name[0] && !rvn_part_by_name(part_name, &part)) {
+		rvn_theme_problem(reader, node, "<Style Part=\"%s\">: no part has that name%s", part_name, "");
+		return;
+	}
+	if (state_text && !rvn_states_parse(state_text, &states, bad, sizeof(bad))) {
+		rvn_theme_problem(reader, node, "<Style State=\"%s\">: '%s' is not a state", state_text, bad);
+		return;
+	}
+	rule = rvn_theme_part_rule(reader->theme, widget, cls, part, states, "theme");
+	if (!rule) return;
+	rvn_theme_read_style_values(reader, node, rule);
 }
 
 static void rvn_theme_read_glass(rvn_theme_reader_t* reader, const rvn_xml_node_t* node) {
@@ -691,6 +1031,7 @@ static void rvn_theme_read_syntax(rvn_theme_reader_t* reader, const rvn_xml_node
 	for (attribute = node->attributes; attribute; attribute = attribute->next) {
 		rvn_token_t token;
 		rvn_color_t color;
+		reader->line = attribute->line;
 		if (!rvn_token_by_name(attribute->name, &token)) {
 			rvn_theme_problem(reader, node, "<Syntax>: unknown kind of token '%s'%s", attribute->name, "");
 		} else if (!rvn_parse_color(attribute->value, &color)) {
@@ -700,6 +1041,12 @@ static void rvn_theme_read_syntax(rvn_theme_reader_t* reader, const rvn_xml_node
 			reader->theme->token_mask |= 1u << token;
 		}
 	}
+	reader->line = 0;
+}
+
+static int rvn_theme_path_is(const char* path, const char* extension) {
+	size_t length = path ? strlen(path) : 0, size = strlen(extension);
+	return length > size && rvn_stricmp(path + length - size, extension) == 0;
 }
 
 /*
@@ -718,10 +1065,12 @@ static int rvn_theme_read(rvn_theme_t* theme, const char* text, size_t size, con
 	int has_accent = R_FALSE, has_dark = R_FALSE, flag;
 	char* previous_dir = NULL;
 
+	memset(&reader, 0, sizeof(reader));
 	reader.theme = theme;
 	reader.source = path ? path : "(memory)";
-	reader.problems = 0;
-	if (!rvn_xml_parse(&document, text, size)) {
+	/* (a damaged XML file stays one) */
+	reader.sheet = rvn_css_is_sheet(text, size) && !rvn_theme_path_is(path, ".xml");
+	if (reader.sheet ? !rvn_css_parse(&document, text, size, rvn_theme_sheet_problem, &reader) : !rvn_xml_parse(&document, text, size)) {
 		rvn_error(R_ERROR_XML, R_SEVERITY_ERROR, "theme %s:%d:%d: %s", reader.source, document.error_line, document.error_column, document.error);
 		rvn_xml_free(&document);
 		return R_FALSE;
@@ -787,6 +1136,7 @@ static int rvn_theme_read(rvn_theme_t* theme, const char* text, size_t size, con
 	for (attribute = root->attributes; attribute; attribute = attribute->next) {
 		const char* name = attribute->name;
 		value = attribute->value;
+		reader.line = attribute->line;
 		if (rvn_stricmp(name, "Name") == 0 || rvn_stricmp(name, "Base") == 0 || rvn_stricmp(name, "Look") == 0) {
 			continue;
 		} else if (rvn_stricmp(name, "Material") == 0) {
@@ -831,9 +1181,10 @@ static int rvn_theme_read(rvn_theme_t* theme, const char* text, size_t size, con
 				if (theme->wallpaper == R_INVALID_ID) rvn_theme_problem(&reader, root, "Wallpaper=\"%s\": cannot load this image%s", value, "");
 			}
 		} else if (!rvn_theme_read_value(&reader, root, &direct, name, value, R_TRUE, R_TRUE)) {
-			rvn_theme_problem(&reader, root, "<Theme>: unknown attribute '%s'%s", name, "");
+			rvn_theme_unknown(&reader, root, "<Theme>: unknown attribute '%s'%s", "'%s' is not a property of :root%s", name);
 		}
 	}
+	reader.line = 0;
 	if (path) rvn_xml_pop_file_dir(previous_dir);
 
 	/* the accent first: a shade given by the file replaces the one worked out from it */
@@ -1005,13 +1356,17 @@ static int rvn_theme_watch(const char* path, void* user) {
 	RVN_UNUSED(user);
 	/* a file caught half written: quietly tried again before saying anything */
 	if (rvn_watch_quiet()) {
-		rvn_xml_document_t document;
 		size_t size = 0;
 		char* text = rvn_read_file(path, &size);
 		int parsed;
 		if (!text) return R_FALSE;
-		parsed = rvn_xml_parse(&document, text, size);
-		rvn_xml_free(&document);
+		if (rvn_css_is_sheet(text, size) && !rvn_theme_path_is(path, ".xml")) {
+			parsed = rvn_css_is_complete(text, size);
+		} else {
+			rvn_xml_document_t document;
+			parsed = rvn_xml_parse(&document, text, size);
+			rvn_xml_free(&document);
+		}
 		rvn_free(text);
 		if (!parsed) return R_FALSE;
 	}
@@ -1080,6 +1435,8 @@ static void rvn_theme_write_look(rvn_text_t* out, const rvn_style_rule_t* rule) 
 		if (rule->look_mask & (1u << i)) rvn_theme_write_color(out, rvn_part_property_name(1u << i), colors[i]);
 	}
 	for (i = 0; i < 6; i++) {
+		/* (the border-width of a selector is the metric too, already written: an attribute is there once) */
+		if (rule->selector && !rule->states && (1u << (i + 6)) == RVN_LOOK_BORDER_WIDTH && (rule->style.metric_mask & (1u << RVN_METRIC_INDEX(R_METRIC_BORDER_WIDTH)))) continue;
 		if (rule->look_mask & (1u << (i + 6))) rvn_text_printf(out, " %s=\"%g\"", rvn_part_property_name(1u << (i + 6)), (double)numbers[i]);
 	}
 	if (rule->look_mask & RVN_LOOK_SHAPE) rvn_text_printf(out, " Shape=\"%s\"", rvn_shape_name(look->shape));
@@ -1096,7 +1453,7 @@ static const char* rvn_material_name(RMaterial material) {
 	}
 }
 
-static void rvn_theme_write(const rvn_theme_t* theme, const char* name, rvn_text_t* out) {
+void rvn_theme_write(const rvn_theme_t* theme, const char* name, rvn_text_t* out) {
 	rvn_style_t all;
 	uint32_t i;
 	size_t k;
@@ -1134,10 +1491,16 @@ static void rvn_theme_write(const rvn_theme_t* theme, const char* name, rvn_text
 		const rvn_widget_class_t* cls = rule->type ? rvn_widget_class_by_type((RWidgetType)rule->type) : NULL;
 		if (!rule->style.color_mask && !rule->style.metric_mask && !rule->material && !rule->look_mask) continue;
 		rvn_text_add(out, "\t<Style");
-		if (cls) rvn_text_printf(out, " Widget=\"%s\"", cls->name);
-		if (rule->cls) rvn_text_printf(out, " Class=\"%s\"", rule->cls);
-		if (rule->part) rvn_text_printf(out, " Part=\"%s\"", rvn_part_name(rule->part));
-		if (rule->states) {
+		if (rule->selector) {
+			rvn_text_add(out, " Selector=\"");
+			rvn_selector_write(rule, out);
+			rvn_text_add(out, "\"");
+		} else if (cls) {
+			rvn_text_printf(out, " Widget=\"%s\"", cls->name);
+		}
+		if (rule->cls && !rule->selector) rvn_text_printf(out, " Class=\"%s\"", rule->cls);
+		if (rule->part && !rule->selector) rvn_text_printf(out, " Part=\"%s\"", rvn_part_name(rule->part));
+		if (rule->states && !rule->selector) {
 			rvn_text_add(out, " State=\"");
 			rvn_states_write(rule->states, out);
 			rvn_text_add(out, "\"");
@@ -1339,6 +1702,14 @@ const char* Rtheme_get_name_at(int index) {
 	return g_rvn.themes[index]->name;
 }
 
+int Rtheme_get_style_sheet_count(void) {
+	return rvn_style_sheet_count;
+}
+
+const char* Rtheme_get_style_sheet_name(int index) {
+	return index >= 0 && index < rvn_style_sheet_count ? rvn_style_sheets[index].name : NULL;
+}
+
 int Rtheme_save(const char* path, const char* name) {
 	rvn_text_t out;
 	int ok;
@@ -1355,11 +1726,6 @@ int Rtheme_save(const char* path, const char* name) {
 }
 
 /* ---- widgets ---- */
-
-static void rvn_widget_classes_changed(rvn_widget_t* widget) {
-	widget->style_generation = 0;
-	rvn_widget_invalidate_layout(widget);
-}
 
 void Rwidget_set_class(Rid id, const char* classes) {
 	RVN_WIDGET_VOID(widget, id, 0);

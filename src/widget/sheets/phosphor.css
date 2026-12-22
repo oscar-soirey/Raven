@@ -1,0 +1,84 @@
+/*
+ * Phosphor: green light on black glass, in a fixed-width font when it is
+ * the theme of the application. Nothing is filled but what is chosen: lines
+ * draw the controls.
+ */
+:root {
+	name: "Phosphor";
+	look: raven-dark;
+	motion: smooth;
+	font: monospace;
+	--glass: #060A07;
+	--dim: #1F5A38;
+	--light: #6BF29B;
+	--quiet: #3D9A62;
+
+	accent: var(--light);
+	accent-text: var(--glass);
+	window: var(--glass);
+	panel: #0A110C;
+	border: var(--dim);
+	text: var(--light);
+	text-disabled: #2A6142;
+	text-placeholder: #2F7A4D;
+	control: transparent;
+	control-hovered: #10301D;
+	control-pressed: #1A4A2D;
+	control-border: var(--quiet);
+	input: #040705;
+	selection: #17472B;
+	row-hovered: #0E2617;
+	track: #12321F;
+	handle: var(--quiet);
+	handle-hovered: var(--light);
+	separator: var(--dim);
+	header: #0A110C;
+	header-hovered: #10301D;
+	tab-active: #10301D;
+	popup: #08100B;
+	popup-border: var(--quiet);
+	tooltip: #10301D;
+	tooltip-text: var(--light);
+	switch: #2B8A52;
+	success: var(--light);
+	warning: #F2D16B;
+	danger: #FF7A5C;
+	link: #7FE6FF;
+	code: #040705;
+
+	font-size: 13px;
+	border-radius: 0;
+	control-height: 26px;
+	row-height: 22px;
+	padding-x: 10px;
+	padding-y: 4px;
+	spacing: 7px;
+	check-size: 14px;
+	scrollbar-size: 9px;
+	popup-radius: 0;
+
+	syntax-comment: #3D9A62;
+	syntax-string: #F2D16B;
+	syntax-number: #F2D16B;
+	syntax-keyword: #FFFFFF;
+	syntax-type: #7FE6FF;
+	syntax-function: #A8FFC6;
+	syntax-heading: #FFFFFF;
+}
+
+.window { background: var(--glass); }
+.sidebar { background: #08100B; border: 1px solid var(--dim); }
+.toolbar { background: #08100B; border: 1px solid var(--dim); }
+.card { background: transparent; border: 1px solid var(--dim); }
+.title { font-size: 15px; color: #C9FFDB; }
+.muted { color: var(--quiet); }
+.danger { accent-color: #FF7A5C; }
+
+/* under the pointer, a button is turned inside out */
+Button:hover { background: var(--light); color: var(--glass); }
+Button:active { background: #A8FFC6; color: var(--glass); }
+Button.danger { border-color: #FF7A5C; color: #FF7A5C; }
+Button.danger:primary { color: var(--glass); }
+Button.danger:hover { background: #FF7A5C; color: var(--glass); }
+
+.sidebar ListView, .sidebar TreeView { background: transparent; border-width: 0; }

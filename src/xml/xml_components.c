@@ -134,6 +134,7 @@ static void rvn_xc_set_attribute(rvn_arena_t* arena, rvn_xml_node_t* node, const
 	attribute = (rvn_xml_attribute_t*)rvn_arena_alloc(arena, sizeof(rvn_xml_attribute_t));
 	attribute->name = rvn_arena_strndup(arena, name, strlen(name));
 	attribute->value = value;
+	attribute->line = 0;
 	attribute->next = NULL;
 	if (last) last->next = attribute;
 	else node->attributes = attribute;
@@ -158,6 +159,7 @@ static rvn_xml_node_t* rvn_xc_copy(rvn_arena_t* arena, const rvn_xml_node_t* sou
 		rvn_xml_attribute_t* copy = (rvn_xml_attribute_t*)rvn_arena_alloc(arena, sizeof(rvn_xml_attribute_t));
 		copy->name = rvn_arena_strndup(arena, attribute->name, strlen(attribute->name));
 		copy->value = rvn_arena_strndup(arena, attribute->value, strlen(attribute->value));
+		copy->line = attribute->line;
 		copy->next = NULL;
 		if (last) last->next = copy;
 		else node->attributes = copy;

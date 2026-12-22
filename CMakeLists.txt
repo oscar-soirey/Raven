@@ -240,6 +240,9 @@ set(RAVEN_WIDGET_SOURCES
 	src/widget/registry.c
 	src/widget/style.c
 	src/widget/theme.c
+	src/widget/css.c
+	src/widget/css.h
+	src/widget/style_sheets.c
 	src/widget/look.c
 	src/widgets/platform_looks.c
 	src/widget/widget.c

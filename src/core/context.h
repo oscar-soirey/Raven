@@ -72,12 +72,34 @@ typedef struct rvn_part_look_t {
 /** Number of the RVN_LOOK_ bits. */
 #define RVN_LOOK_COUNT         15
 
+/** What an ancestor must be for a rule to apply ("Toolbar > Button": the parent is a Toolbar). */
+typedef struct rvn_style_step_t {
+	/** As in rvn_style_rule_t. */
+	int type;
+	char* cls;
+	char* name;
+	/** R_TRUE: the parent of the element under it ('>'); R_FALSE: any of its ancestors. */
+	int child;
+} rvn_style_step_t;
+
 /** A style of a theme: values for the widgets of a type and / or of a class; or for a part of them, in some states. */
 typedef struct rvn_style_rule_t {
 	/** RWidgetType, or 0 for every type. */
 	int type;
-	/** One class, or NULL for the widgets of the type whatever their classes. */
+	/** One class, or NULL for the widgets of the type whatever their classes; several separated by spaces: all of them. */
 	char* cls;
+	/** The Name of the widget, or NULL (selectors only: "#save"). */
+	char* name;
+	/** The elements above the widget, the nearest first (selectors only: "Toolbar > Button"). */
+	rvn_style_step_t* above;
+	uint32_t above_count;
+	/**
+	 * R_TRUE for a rule given by a selector (a style sheet, or <Style
+	 * Selector="...">): it is a rule of its own, never put together with
+	 * another one, and its background is the one the widget draws, whatever
+	 * the role it takes it from (rvn_style_overlay).
+	 */
+	int selector;
 	rvn_style_t style;
 	/** 0 = not given. */
 	RMaterial material;
@@ -94,12 +116,19 @@ typedef struct rvn_style_rule_t {
 typedef struct rvn_style_match_t {
 	int type;
 	char* classes;
+	/** The rules about names and ancestors that apply (rvn_theme_t::contextual): widgets that differ by them have matches of their own. */
+	uint32_t* context;
+	uint32_t context_count;
 	rvn_style_t style;
 	RMaterial material;
 	/** The rules for parts and states that apply, from the least to the most specific (indices in the rules of the theme). */
 	uint32_t* part_rules;
 	uint32_t part_rule_count;
 } rvn_style_match_t;
+
+/** A rule of the theme looks at the ancestors of a widget; at the name of a widget (rvn_theme_t::contextual). */
+#define RVN_STYLE_ABOVE (1u << 0)
+#define RVN_STYLE_NAMES (1u << 1)
 
 /** How the widgets of a theme are drawn (rvn_theme_t::family): the shapes of Raven, or the ones of a platform. */
 #define RVN_FAMILY_RAVEN   0
@@ -152,6 +181,8 @@ typedef struct rvn_theme_t {
 	rvn_style_rule_t* rules;
 	uint32_t rule_count;
 	uint32_t rule_cap;
+	/** RVN_STYLE_...: what the rules look at besides the type and the classes of a widget; 0 for most themes. */
+	uint32_t contextual;
 	/** Cache: what the rules give to each (type, classes) met so far. Emptied when a style changes. */
 	rvn_style_match_t** matches;
 	uint32_t match_count;
@@ -298,6 +329,8 @@ typedef struct rvn_context_t {
 	 * styles that apply to it (rvn_widget_restyle).
 	 */
 	uint32_t style_generation;
+	/** RVN_STYLE_... of all the themes together: whether a new name or a new parent can change the styles of a widget. */
+	uint32_t style_contextual;
 	rvn_mutex_t style_mutex;
 	/** The built-in wallpapers, created on first use: dark, light. */
 	Rid wallpapers[2];
