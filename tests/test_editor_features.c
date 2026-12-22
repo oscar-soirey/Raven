@@ -203,6 +203,7 @@ static void drag_state(Rid widget, char* out, size_t size) {
 		case R_WIDGET_TEXT_EDITOR: snprintf(out, size, "%s", Rtext_editor_get_selected_text(widget)); break;
 		case R_WIDGET_DIFF_VIEW: snprintf(out, size, "%s", Rdiff_view_get_selected_text(widget)); break;
 		case R_WIDGET_LABEL: snprintf(out, size, "%s", Rlabel_get_selected_text(widget)); break;
+		case R_WIDGET_RICH_TEXT_EDITOR: snprintf(out, size, "%s", Rrich_text_editor_get_selected_text(widget)); break;
 		case R_WIDGET_BLOCK_EDITOR:
 			Rblock_editor_get_view(widget, &x, &y, &zoom);
 			snprintf(out, size, "%.1f %.1f", x, y);
@@ -220,6 +221,8 @@ static void test_lost_release_drags(void) {
 		{ "<SpinBox Name=\"w\" Min=\"0\" Max=\"1000\" Value=\"500\"/>", 200.0f, 200.0f, 60.0f, 0.0f },
 		{ "<TextEditor Name=\"w\">one two three four five six seven eight</TextEditor>", 60.0f, 12.0f, 60.0f, 0.0f },
 		{ "<Label Name=\"w\" Selectable=\"true\">one two three four five six seven eight</Label>", 10.0f, 10.0f, 60.0f, 0.0f },
+		{ "<RichTextEditor Name=\"w\" Toolbar=\"false\">one two three four five six seven eight</RichTextEditor>", 30.0f, 20.0f, 60.0f, 0.0f },
+		{ "<DiffView Name=\"w\"/>", 200.0f, 30.0f, 40.0f, 20.0f },
 		{ "<BlockEditor Name=\"w\"/>", 400.0f, 200.0f, 60.0f, 20.0f },
 	};
 	size_t i;
@@ -233,6 +236,10 @@ static void test_lost_release_drags(void) {
 			window = Rwindow_create_from_xml(xml, strlen(xml));
 			widget = Rwidget_find(window, "w");
 			CHECK(widget != R_INVALID_ID);
+			if (Rwidget_get_type(widget) == R_WIDGET_DIFF_VIEW) {
+				Rdiff_view_set_texts(widget, "a long line of text, the first\nanother long line of text\na third line of text, long too\n",
+					"a long line of text, the first\nanother long line of a text\na third line of text, long too\n");
+			}
 			Rdraw_frame();
 			Rwindow_set_event_hook(window, on_hook, NULL);
 			g_hook_consume = R_FALSE;
