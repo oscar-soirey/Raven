@@ -1526,12 +1526,25 @@ const _symbols = {
 	Rnode_graph_get_link_output: { args: ["u32", "i32"], returns: "i32" },
 	Rnode_graph_get_link_input: { args: ["u32", "i32"], returns: "i32" },
 	Rnode_graph_get_input_link: { args: ["u32", "i32"], returns: "i32" },
+	Rnode_graph_add_group: { args: ["u32", "ptr", "f32", "f32", "f32", "f32"], returns: "i32" },
+	Rnode_graph_remove_group: { args: ["u32", "i32"], returns: "void" },
+	Rnode_graph_get_group_count: { args: ["u32"], returns: "i32" },
+	Rnode_graph_get_group: { args: ["u32", "i32"], returns: "i32" },
+	Rnode_graph_set_group_title: { args: ["u32", "i32", "ptr"], returns: "void" },
+	Rnode_graph_get_group_title: { args: ["u32", "i32"], returns: "cstring" },
+	Rnode_graph_set_group_rect: { args: ["u32", "i32", "f32", "f32", "f32", "f32"], returns: "void" },
+	Rnode_graph_get_group_rect: { args: ["u32", "i32", "ptr", "ptr", "ptr", "ptr"], returns: "void" },
+	Rnode_graph_set_group_color: { args: ["u32", "i32", "f32", "f32", "f32"], returns: "void" },
+	Rnode_graph_is_group_selected: { args: ["u32", "i32"], returns: "i32" },
+	Rnode_graph_get_group_at: { args: ["u32", "f32", "f32"], returns: "i32" },
 	Rnode_graph_set_view: { args: ["u32", "f32", "f32", "f32"], returns: "void" },
 	Rnode_graph_get_view: { args: ["u32", "ptr", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_to_canvas: { args: ["u32", "f32", "f32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_from_canvas: { args: ["u32", "f32", "f32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_frame_all: { args: ["u32"], returns: "void" },
 	Rnode_graph_set_grid_visible: { args: ["u32", "i32"], returns: "void" },
+	Rnode_graph_set_minimap: { args: ["u32", "i32"], returns: "void" },
+	Rnode_graph_get_minimap: { args: ["u32"], returns: "i32" },
 	Rnode_graph_set_flow_visible: { args: ["u32", "i32"], returns: "void" },
 	Rnode_graph_set_read_only: { args: ["u32", "i32"], returns: "void" },
 	Rnode_graph_set_preset: { args: ["u32", "i32"], returns: "void" },
@@ -1547,6 +1560,8 @@ const _symbols = {
 	Rnode_graph_set_moved_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_set_selection_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_set_removed_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rnode_graph_set_group_changed_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rnode_graph_set_group_removed_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_set_activated_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_set_context_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rnode_graph_set_canvas_activated_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
@@ -17570,6 +17585,66 @@ export function Rnode_graph_get_input_link(graph: Rid, input_pin: number): numbe
 	return _lib.Rnode_graph_get_input_link(graph, input_pin);
 }
 
+/**
+ * Adds a group: a titled frame behind the nodes, to say what a part
+ * of the graph is for. Dragged by its title, it takes along the nodes and
+ * the groups that are whole inside it; its corner resizes it. x, y: its
+ * top-left corner on the canvas. Returns its number (never that of a
+ * node), or 0.
+ */
+export function Rnode_graph_add_group(graph: Rid, title: string | null, x: number, y: number, width: number, height: number): number {
+	return _lib.Rnode_graph_add_group(graph, _s(title), x, y, width, height);
+}
+
+/** Removes a group; what it holds stays. */
+export function Rnode_graph_remove_group(graph: Rid, group: number): void {
+	_lib.Rnode_graph_remove_group(graph, group);
+}
+
+export function Rnode_graph_get_group_count(graph: Rid): number {
+	return _lib.Rnode_graph_get_group_count(graph);
+}
+
+export function Rnode_graph_get_group(graph: Rid, index: number): number {
+	return _lib.Rnode_graph_get_group(graph, index);
+}
+
+export function Rnode_graph_set_group_title(graph: Rid, group: number, title: string | null): void {
+	_lib.Rnode_graph_set_group_title(graph, group, _s(title));
+}
+
+export function Rnode_graph_get_group_title(graph: Rid, group: number): string | null {
+	return _lib.Rnode_graph_get_group_title(graph, group);
+}
+
+/** Moves or resizes a group alone: the nodes stay where they are. */
+export function Rnode_graph_set_group_rect(graph: Rid, group: number, x: number, y: number, width: number, height: number): void {
+	_lib.Rnode_graph_set_group_rect(graph, group, x, y, width, height);
+}
+
+export function Rnode_graph_get_group_rect(graph: Rid, group: number): [x: number, y: number, width: number, height: number] {
+	const x_ = new Float32Array(1);
+	const y_ = new Float32Array(1);
+	const width_ = new Float32Array(1);
+	const height_ = new Float32Array(1);
+	_lib.Rnode_graph_get_group_rect(graph, group, x_, y_, width_, height_);
+	return [x_[0]!, y_[0]!, width_[0]!, height_[0]!];
+}
+
+/** Color of the frame and of its title; a negative component restores the color of the look. */
+export function Rnode_graph_set_group_color(graph: Rid, group: number, r: number, g: number, b: number): void {
+	_lib.Rnode_graph_set_group_color(graph, group, r, g, b);
+}
+
+export function Rnode_graph_is_group_selected(graph: Rid, group: number): number {
+	return _lib.Rnode_graph_is_group_selected(graph, group);
+}
+
+/** The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group). */
+export function Rnode_graph_get_group_at(graph: Rid, x: number, y: number): number {
+	return _lib.Rnode_graph_get_group_at(graph, x, y);
+}
+
 /** What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit). */
 export function Rnode_graph_set_view(graph: Rid, center_x: number, center_y: number, zoom: number): void {
 	_lib.Rnode_graph_set_view(graph, center_x, center_y, zoom);
@@ -17606,6 +17681,20 @@ export function Rnode_graph_frame_all(graph: Rid): void {
 /** R_FALSE hides the grid of dots (shown by default). */
 export function Rnode_graph_set_grid_visible(graph: Rid, visible: number): void {
 	_lib.Rnode_graph_set_grid_visible(graph, visible);
+}
+
+/**
+ * R_TRUE shows the whole graph, small, in the bottom right corner
+ * (Minimap="true" in XML; hidden by default): its nodes in their colors,
+ * and a frame around what the widget shows. A press there brings the
+ * view, a drag moves it. A graph too small for it does not show it.
+ */
+export function Rnode_graph_set_minimap(graph: Rid, visible: number): void {
+	_lib.Rnode_graph_set_minimap(graph, visible);
+}
+
+export function Rnode_graph_get_minimap(graph: Rid): number {
+	return _lib.Rnode_graph_get_minimap(graph);
 }
 
 /**
@@ -17682,6 +17771,20 @@ export function Rnode_graph_set_selection_callback(graph: Rid, callback: RNodeGr
  */
 export function Rnode_graph_set_removed_callback(graph: Rid, callback: RNodeGraphItemCallback | Pointer | null, user_data: RPointer = null): void {
 	_lib.Rnode_graph_set_removed_callback(graph, _adapt_RNodeGraphItemCallback(callback), user_data);
+}
+
+/** Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual. */
+export function Rnode_graph_set_group_changed_callback(graph: Rid, callback: RNodeGraphItemCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rnode_graph_set_group_changed_callback(graph, _adapt_RNodeGraphItemCallback(callback), user_data);
+}
+
+/**
+ * Called when the user deletes a selected group (the Delete key),
+ * before it is removed. Without this callback the Delete key leaves the
+ * groups.
+ */
+export function Rnode_graph_set_group_removed_callback(graph: Rid, callback: RNodeGraphItemCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rnode_graph_set_group_removed_callback(graph, _adapt_RNodeGraphItemCallback(callback), user_data);
 }
 
 /** Called when the user double-clicks a node (to open what it stands for). */

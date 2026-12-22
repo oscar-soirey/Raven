@@ -185,6 +185,16 @@ static void test_errors(void) {
 	}
 	/* nothing leaked from the failed documents: no widget is left */
 	CHECK(Rerror_get_last(NULL, NULL) == R_NO_ERROR);
+	/* a number beyond the range of a float is not a value: reported, not infinity */
+	{
+		Rid box;
+		EXPECT_ERRORS_BEGIN();
+		box = widget_from("<VBox><Label Text=\"big\" FontSize=\"1e999\"/>"
+		                  "<Label Text=\"long\" FontSize=\"88888888888888888888888888888888888888888\"/></VBox>");
+		EXPECT_ERRORS_END(2);
+		CHECK(Rwidget_is_valid(box));
+		Rwidget_destroy(box);
+	}
 }
 
 /* ---------------------------------------------------------------------------

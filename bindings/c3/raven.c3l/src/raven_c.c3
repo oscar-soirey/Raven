@@ -8149,6 +8149,39 @@ extern fn CInt r_node_graph_get_link_input(Rid graph, CInt link) @cname("Rnode_g
 <* Returns The link that arrives at an input pin, or 0. *>
 extern fn CInt r_node_graph_get_input_link(Rid graph, CInt input_pin) @cname("Rnode_graph_get_input_link");
 
+<*
+ Adds a group: a titled frame behind the nodes, to say what a part
+ of the graph is for. Dragged by its title, it takes along the nodes and
+ the groups that are whole inside it; its corner resizes it. x, y: its
+ top-left corner on the canvas. Returns its number (never that of a
+ node), or 0.
+*>
+extern fn CInt r_node_graph_add_group(Rid graph, char* title, float x, float y, float width, float height) @cname("Rnode_graph_add_group");
+
+<* Removes a group; what it holds stays. *>
+extern fn void r_node_graph_remove_group(Rid graph, CInt group) @cname("Rnode_graph_remove_group");
+
+extern fn CInt r_node_graph_get_group_count(Rid graph) @cname("Rnode_graph_get_group_count");
+
+extern fn CInt r_node_graph_get_group(Rid graph, CInt index) @cname("Rnode_graph_get_group");
+
+extern fn void r_node_graph_set_group_title(Rid graph, CInt group, char* title) @cname("Rnode_graph_set_group_title");
+
+extern fn char* r_node_graph_get_group_title(Rid graph, CInt group) @cname("Rnode_graph_get_group_title");
+
+<* Moves or resizes a group alone: the nodes stay where they are. *>
+extern fn void r_node_graph_set_group_rect(Rid graph, CInt group, float x, float y, float width, float height) @cname("Rnode_graph_set_group_rect");
+
+extern fn void r_node_graph_get_group_rect(Rid graph, CInt group, float* x, float* y, float* width, float* height) @cname("Rnode_graph_get_group_rect");
+
+<* Color of the frame and of its title; a negative component restores the color of the look. *>
+extern fn void r_node_graph_set_group_color(Rid graph, CInt group, float r, float g, float b) @cname("Rnode_graph_set_group_color");
+
+extern fn CInt r_node_graph_is_group_selected(Rid graph, CInt group) @cname("Rnode_graph_is_group_selected");
+
+<* The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group). *>
+extern fn CInt r_node_graph_get_group_at(Rid graph, float x, float y) @cname("Rnode_graph_get_group_at");
+
 <* What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit). *>
 extern fn void r_node_graph_set_view(Rid graph, float center_x, float center_y, float zoom) @cname("Rnode_graph_set_view");
 
@@ -8164,6 +8197,16 @@ extern fn void r_node_graph_frame_all(Rid graph) @cname("Rnode_graph_frame_all")
 
 <* R_FALSE hides the grid of dots (shown by default). *>
 extern fn void r_node_graph_set_grid_visible(Rid graph, CInt visible) @cname("Rnode_graph_set_grid_visible");
+
+<*
+ R_TRUE shows the whole graph, small, in the bottom right corner
+ (Minimap="true" in XML; hidden by default): its nodes in their colors,
+ and a frame around what the widget shows. A press there brings the
+ view, a drag moves it. A graph too small for it does not show it.
+*>
+extern fn void r_node_graph_set_minimap(Rid graph, CInt visible) @cname("Rnode_graph_set_minimap");
+
+extern fn CInt r_node_graph_get_minimap(Rid graph) @cname("Rnode_graph_get_minimap");
 
 <*
  The pulses of light that run along the links, from output to
@@ -8210,6 +8253,16 @@ extern fn void r_node_graph_set_selection_callback(Rid graph, RNodeGraphItemCall
  links: the application decides whether nodes can be deleted.
 *>
 extern fn void r_node_graph_set_removed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data) @cname("Rnode_graph_set_removed_callback");
+
+<* Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual. *>
+extern fn void r_node_graph_set_group_changed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data) @cname("Rnode_graph_set_group_changed_callback");
+
+<*
+ Called when the user deletes a selected group (the Delete key),
+ before it is removed. Without this callback the Delete key leaves the
+ groups.
+*>
+extern fn void r_node_graph_set_group_removed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data) @cname("Rnode_graph_set_group_removed_callback");
 
 <* Called when the user double-clicks a node (to open what it stands for). *>
 extern fn void r_node_graph_set_activated_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data) @cname("Rnode_graph_set_activated_callback");

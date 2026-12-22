@@ -1558,6 +1558,22 @@ static void rvn_plot_hover(rvn_widget_t* widget, float x, float y) {
 	rvn_widget_invalidate_paint(widget);
 }
 
+/* Escape, or a release that went elsewhere: the drag ends, and the view a pan moved comes back. */
+static void rvn_plot_cancel_drag(rvn_widget_t* widget) {
+	rvn_plot_t* plot = (rvn_plot_t*)widget;
+	int drag = plot->drag, a;
+	plot->drag = RVN_PLOT_DRAG_NONE;
+	plot->drag_line = -1;
+	plot->pressed_legend = -1;
+	rvn_widget_release_mouse(widget);
+	if (drag == RVN_PLOT_DRAG_PAN) {
+		for (a = 0; a < RVN_PLOT_AXES; a++) rvn_plot_set_view(&plot->axes[a], plot->press_min[a], plot->press_max[a]);
+		rvn_plot_view_changed(widget);
+		if (!rvn_widget_alive(widget)) return;
+	}
+	rvn_plot_refresh(widget);
+}
+
 static int rvn_plot_event(rvn_widget_t* widget, const REvent* event) {
 	rvn_plot_t* plot = (rvn_plot_t*)widget;
 	float x = event->local_x, y = event->local_y;
@@ -1566,6 +1582,10 @@ static int rvn_plot_event(rvn_widget_t* widget, const REvent* event) {
 
 	switch (event->type) {
 		case R_EVENT_MOUSE_MOVE:
+			if (plot->drag != RVN_PLOT_DRAG_NONE && !rvn_widget_has_mouse(widget)) {
+				rvn_plot_cancel_drag(widget);
+				if (!rvn_widget_alive(widget)) return R_TRUE;
+			}
 			if (plot->drag == RVN_PLOT_DRAG_PAN) {
 				plot->mouse_x = x;
 				plot->mouse_y = y;
@@ -1697,15 +1717,7 @@ static int rvn_plot_event(rvn_widget_t* widget, const REvent* event) {
 			switch (event->key) {
 				case R_KEY_ESCAPE:
 					if (plot->drag == RVN_PLOT_DRAG_NONE) return R_FALSE;
-					if (plot->drag == RVN_PLOT_DRAG_PAN) {
-						int a;
-						for (a = 0; a < RVN_PLOT_AXES; a++) rvn_plot_set_view(&plot->axes[a], plot->press_min[a], plot->press_max[a]);
-						rvn_plot_view_changed(widget);
-					}
-					plot->drag = RVN_PLOT_DRAG_NONE;
-					plot->drag_line = -1;
-					rvn_widget_release_mouse(widget);
-					rvn_plot_refresh(widget);
+					rvn_plot_cancel_drag(widget);
 					return R_TRUE;
 				case R_KEY_LEFT:
 				case R_KEY_RIGHT:

@@ -604,14 +604,20 @@ static void* compositor_thread(void* unused) {
 
 /* Runs a function on the compositor thread and waits for it, while Raven keeps answering. */
 static void compositor_do(void (*command)(void*), void* argument) {
-	int done = 0, i;
+	int done = 0;
+	struct timespec start, now;
+	clock_gettime(CLOCK_MONOTONIC, &start);
+	now = start;
 	pthread_mutex_lock(&g_lock);
 	C.command = command;
 	C.argument = argument;
 	C.command_done = 0;
 	pthread_mutex_unlock(&g_lock);
-	for (i = 0; i < 400 && !done; i++) {
+	/* (by the clock: while something coasts Rwait_frame does not wait, and a count of frames went by before
+	 * the compositor had its turn; the next command then took the place of this one) */
+	while (!done && now.tv_sec - start.tv_sec < 10) {
 		Rwait_frame(0.005);
+		clock_gettime(CLOCK_MONOTONIC, &now);
 		pthread_mutex_lock(&g_lock);
 		done = C.command_done;
 		pthread_mutex_unlock(&g_lock);

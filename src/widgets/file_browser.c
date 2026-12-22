@@ -941,6 +941,8 @@ static int rvn_file_browser_event(rvn_widget_t* widget, const REvent* event) {
 	switch (event->type) {
 		case R_EVENT_MOUSE_MOVE: {
 			int nav = own ? rvn_fb_nav_at(widget, event->local_x, event->local_y) : -1;
+			/* (the release went elsewhere) */
+			if (browser->nav_down >= 0 && !rvn_widget_has_mouse(widget)) browser->nav_down = -1;
 			row = own ? rvn_fb_row_at(widget, event->local_x, event->local_y) : -1;
 			if (row != browser->hot || nav != browser->nav_hot) {
 				browser->hot = row;

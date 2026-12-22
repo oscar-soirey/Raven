@@ -79,16 +79,19 @@ is a plan, not a promise: issues and pull requests can change the order.
   tables, maps, text fields, buttons and check boxes let go
   (`rvn_widget_has_mouse`), and the designer no longer drags an element when
   the scrollbar of its palette or of its tree is pressed.
-- [ ] The same check in the widgets with drags of their own: timeline, node
-  graph, plot, carousel, block editor, text editor, rich text, diff view, spin
-  box, the selection rectangle of the tile view, dock area.
+- [x] The same check in the widgets with drags of their own: timeline, node
+  graph, plot (as Escape: the drag is undone), carousel, block editor, text
+  editor, rich text, diff view, spin box, tile view, dock area, file browser,
+  header bar, label. No test of their own yet: carousel, tile view, dock area,
+  file browser, header bar.
 - [ ] **Merges that lose code.** `main` did not build from 19 to 22 December
   2026: a conflict of #329 was resolved with one side only. The branch
   `ci/merge-queue` has a check (`tools/check_merges.py`) and the merge queue
   (#274): merge it, and protect `main` with the CI.
-- [ ] **Vulkan: swapchains and semaphores destroyed while in use** (#328):
-  reproduce with the validation layers, then wait for the presentation too.
-- [ ] **A font size beyond a float** (#324): fixed by #325, to be merged.
+- [x] **Vulkan: semaphores destroyed while a presentation used them** (#328):
+  the queue is waited for before a swapchain or a window goes. Not yet: a test
+  that runs with the validation layers in CI.
+- [x] **A font size beyond a float** (#324): refused in XML, clamped when drawn (#325).
 - [ ] **Win32 event queue.** The queue of events gathered while Windows runs
   its modal loops (moving, resizing) has a fixed size; make it grow, and
   test it with injected bursts.
@@ -164,7 +167,11 @@ is a plan, not a promise: issues and pull requests can change the order.
   back, replacing a notification, an icon (`Rnotification_show_desc`,
   `Rnotification_close`, `Rnotification_set_callback`, the fallback toast).
   Not yet: buttons on Windows (WinRT toasts), xdg-activation on Wayland.
-- [ ] Node graph: knots on links, groups and comments, minimap, undo.
+- [x] Node graph: a minimap (`Minimap="true"`, `Rnode_graph_set_minimap`) and
+  groups (`<Group>`, `Rnode_graph_add_group`): titled frames that take along
+  what is inside, resized by their corner.
+- [ ] Node graph: knots on links, the title of a group typed in place, undo (to
+  design with the application, which owns what the nodes stand for).
 - [ ] Timeline: nested tracks, curves between keys.
 - [x] Markdown: Mermaid diagrams drawn natively (flowchart, sequence, state,
   pie) in ```mermaid blocks and in a `MermaidView`, with a layered layout,

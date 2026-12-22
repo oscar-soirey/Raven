@@ -8550,6 +8550,72 @@ func NodeGraphGetInputLink(graph ID, input_pin int) int {
 	return int(C.Rnode_graph_get_input_link(C.Rid(graph), C.int(input_pin)))
 }
 
+// NodeGraphAddGroup: Adds a group: a titled frame behind the nodes, to say what a part of the graph is for.
+// Dragged by its title, it takes along the nodes and the groups that are whole inside it; its corner resizes
+// it. x, y: its top-left corner on the canvas. Returns its number (never that of a node), or 0.
+func NodeGraphAddGroup(graph ID, title string, x float32, y float32, width float32, height float32) int {
+	title_ := C.CString(title)
+	defer C.free(unsafe.Pointer(title_))
+	return int(C.Rnode_graph_add_group(C.Rid(graph), title_, C.float(x), C.float(y), C.float(width), C.float(height)))
+}
+
+// NodeGraphRemoveGroup: Removes a group; what it holds stays.
+func NodeGraphRemoveGroup(graph ID, group int) {
+	C.Rnode_graph_remove_group(C.Rid(graph), C.int(group))
+}
+
+func NodeGraphGetGroupCount(graph ID) int {
+	return int(C.Rnode_graph_get_group_count(C.Rid(graph)))
+}
+
+func NodeGraphGetGroup(graph ID, index int) int {
+	return int(C.Rnode_graph_get_group(C.Rid(graph), C.int(index)))
+}
+
+func NodeGraphSetGroupTitle(graph ID, group int, title string) {
+	title_ := C.CString(title)
+	defer C.free(unsafe.Pointer(title_))
+	C.Rnode_graph_set_group_title(C.Rid(graph), C.int(group), title_)
+}
+
+func NodeGraphGetGroupTitle(graph ID, group int) string {
+	return C.GoString(C.Rnode_graph_get_group_title(C.Rid(graph), C.int(group)))
+}
+
+// NodeGraphSetGroupRect: Moves or resizes a group alone: the nodes stay where they are.
+func NodeGraphSetGroupRect(graph ID, group int, x float32, y float32, width float32, height float32) {
+	C.Rnode_graph_set_group_rect(C.Rid(graph), C.int(group), C.float(x), C.float(y), C.float(width), C.float(height))
+}
+
+func NodeGraphGetGroupRect(graph ID, group int) (x float32, y float32, width float32, height float32) {
+	var x_ C.float
+	var y_ C.float
+	var width_ C.float
+	var height_ C.float
+	C.Rnode_graph_get_group_rect(C.Rid(graph), C.int(group), &x_, &y_, &width_, &height_)
+	x = float32(x_)
+	y = float32(y_)
+	width = float32(width_)
+	height = float32(height_)
+	return
+}
+
+// NodeGraphSetGroupColor: Color of the frame and of its title; a negative component restores the color of the
+// look.
+func NodeGraphSetGroupColor(graph ID, group int, r float32, g float32, b float32) {
+	C.Rnode_graph_set_group_color(C.Rid(graph), C.int(group), C.float(r), C.float(g), C.float(b))
+}
+
+func NodeGraphIsGroupSelected(graph ID, group int) int {
+	return int(C.Rnode_graph_is_group_selected(C.Rid(graph), C.int(group)))
+}
+
+// NodeGraphGetGroupAt: The group under a point of the widget (x, y as in the events), the smallest of
+// several, or 0 (a menu for a group).
+func NodeGraphGetGroupAt(graph ID, x float32, y float32) int {
+	return int(C.Rnode_graph_get_group_at(C.Rid(graph), C.float(x), C.float(y)))
+}
+
 // NodeGraphSetView: What the middle of the widget shows: a point of the canvas, and how large (1 = one unit
 // per logical unit).
 func NodeGraphSetView(graph ID, center_x float32, center_y float32, zoom float32) {
@@ -8595,6 +8661,17 @@ func NodeGraphFrameAll(graph ID) {
 // NodeGraphSetGridVisible: R_FALSE hides the grid of dots (shown by default).
 func NodeGraphSetGridVisible(graph ID, visible int) {
 	C.Rnode_graph_set_grid_visible(C.Rid(graph), C.int(visible))
+}
+
+// NodeGraphSetMinimap: R_TRUE shows the whole graph, small, in the bottom right corner (Minimap="true" in
+// XML; hidden by default): its nodes in their colors, and a frame around what the widget shows. A press there
+// brings the view, a drag moves it. A graph too small for it does not show it.
+func NodeGraphSetMinimap(graph ID, visible int) {
+	C.Rnode_graph_set_minimap(C.Rid(graph), C.int(visible))
+}
+
+func NodeGraphGetMinimap(graph ID) int {
+	return int(C.Rnode_graph_get_minimap(C.Rid(graph)))
 }
 
 // NodeGraphSetFlowVisible: The pulses of light that run along the links, from output to input. By default
@@ -10698,24 +10775,26 @@ func TestGetScriptError() string {
 // Rtimeline_set_selection_callback, Rtimeline_set_activated_callback, Rtimeline_set_removed_callback
 // Rnode_graph_set_node_user_data, Rnode_graph_get_node_user_data, Rnode_graph_set_connect_callback
 // Rnode_graph_set_linked_callback, Rnode_graph_set_unlinked_callback, Rnode_graph_set_moved_callback
-// Rnode_graph_set_selection_callback, Rnode_graph_set_removed_callback, Rnode_graph_set_activated_callback
-// Rnode_graph_set_context_callback, Rnode_graph_set_canvas_activated_callback
-// Rnode_graph_set_wire_dropped_callback, Rnode_graph_set_pin_clicked_callback
-// Rblock_editor_set_changed_callback, Rblock_editor_set_clicked_callback, Rblock_editor_set_context_callback
-// Rdiff_unified, Rdiff_view_set_line_clicked_callback, Rmermaid_view_get_node, Rmermaid_view_get_edge
-// Rmermaid_view_to_svg, Rmermaid_check_message, Rdialog_open, Rpopup_open, Rfile_dialog_open
-// Rfile_dialog_save, Rfile_dialog_select_folder, Rfile_read, Rfile_browser_set_filters
-// Rfile_browser_set_accepted_callback, Rfile_browser_set_cancelled_callback
-// Rfile_browser_set_selection_changed_callback, Rnotification_set_fallback
-// Rnotification_set_clicked_callback, Rnotification_show_desc, Rnotification_set_callback
-// Rpermission_request, Rfile_open_async, Rfile_save_async, Rfile_export_async, Rfile_select_folder_async
-// Rcamera_take_photo, Rphoto_pick, Rshare_show, Rdevice_set_restored_callback, Rviewport_set_draw_callback
-// Rviewport_get_native_handle, Rviewport_set_resize_callback, Rcustom_set_paint_callback
-// Rcustom_set_measure_callback, Rdraw_rect, Rdraw_shadow, Rdraw_rect_outline, Rdraw_circle, Rdraw_line
-// Rdraw_curve, Rdraw_triangle, Rdraw_image, Rdraw_text, Rdraw_glass, Rdraw_spring, Rspring_kick, Rspring_set
-// Rdraw_push_clip_rect, Rdraw_pop_clip_rect, Reffect_get_defaults, Rshader_look_init, Rshader_look_defaults
-// Rdraw_shader, Rborder_set_effect, Rxml_set_reload_callback, Rxml_register_tag, Rxml_document_parse
-// Rxml_get_attribute_info, Rscript_set_log_callback, Rscript_set_diagnostic_callback
-// Rlocale_set_changed_callback, Rtr_format, Raccessibility_get_system_settings
-// Rwidget_set_accessible_action, Rhost_platform_register, Rhost_window_set_insets, Rhost_service_complete
-// Rhost_service_restored, Rtest_expect_golden, Rtest_compare_pixels
+// Rnode_graph_set_selection_callback, Rnode_graph_set_removed_callback
+// Rnode_graph_set_group_changed_callback, Rnode_graph_set_group_removed_callback
+// Rnode_graph_set_activated_callback, Rnode_graph_set_context_callback
+// Rnode_graph_set_canvas_activated_callback, Rnode_graph_set_wire_dropped_callback
+// Rnode_graph_set_pin_clicked_callback, Rblock_editor_set_changed_callback
+// Rblock_editor_set_clicked_callback, Rblock_editor_set_context_callback, Rdiff_unified
+// Rdiff_view_set_line_clicked_callback, Rmermaid_view_get_node, Rmermaid_view_get_edge, Rmermaid_view_to_svg
+// Rmermaid_check_message, Rdialog_open, Rpopup_open, Rfile_dialog_open, Rfile_dialog_save
+// Rfile_dialog_select_folder, Rfile_read, Rfile_browser_set_filters, Rfile_browser_set_accepted_callback
+// Rfile_browser_set_cancelled_callback, Rfile_browser_set_selection_changed_callback
+// Rnotification_set_fallback, Rnotification_set_clicked_callback, Rnotification_show_desc
+// Rnotification_set_callback, Rpermission_request, Rfile_open_async, Rfile_save_async, Rfile_export_async
+// Rfile_select_folder_async, Rcamera_take_photo, Rphoto_pick, Rshare_show, Rdevice_set_restored_callback
+// Rviewport_set_draw_callback, Rviewport_get_native_handle, Rviewport_set_resize_callback
+// Rcustom_set_paint_callback, Rcustom_set_measure_callback, Rdraw_rect, Rdraw_shadow, Rdraw_rect_outline
+// Rdraw_circle, Rdraw_line, Rdraw_curve, Rdraw_triangle, Rdraw_image, Rdraw_text, Rdraw_glass, Rdraw_spring
+// Rspring_kick, Rspring_set, Rdraw_push_clip_rect, Rdraw_pop_clip_rect, Reffect_get_defaults
+// Rshader_look_init, Rshader_look_defaults, Rdraw_shader, Rborder_set_effect, Rxml_set_reload_callback
+// Rxml_register_tag, Rxml_document_parse, Rxml_get_attribute_info, Rscript_set_log_callback
+// Rscript_set_diagnostic_callback, Rlocale_set_changed_callback, Rtr_format
+// Raccessibility_get_system_settings, Rwidget_set_accessible_action, Rhost_platform_register
+// Rhost_window_set_insets, Rhost_service_complete, Rhost_service_restored, Rtest_expect_golden
+// Rtest_compare_pixels

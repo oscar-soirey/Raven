@@ -6133,6 +6133,26 @@ int Rnode_graph_get_link_output(Rid graph, int link);
 int Rnode_graph_get_link_input(Rid graph, int link);
 /// Returns: The link that arrives at an input pin, or 0.
 int Rnode_graph_get_input_link(Rid graph, int input_pin);
+/// Adds a group: a titled frame behind the nodes, to say what a part
+/// of the graph is for. Dragged by its title, it takes along the nodes and
+/// the groups that are whole inside it; its corner resizes it. x, y: its
+/// top-left corner on the canvas. Returns its number (never that of a
+/// node), or 0.
+int Rnode_graph_add_group(Rid graph, const(char)* title, float x, float y, float width, float height);
+/// Removes a group; what it holds stays.
+void Rnode_graph_remove_group(Rid graph, int group);
+int Rnode_graph_get_group_count(Rid graph);
+int Rnode_graph_get_group(Rid graph, int index);
+void Rnode_graph_set_group_title(Rid graph, int group, const(char)* title);
+const(char)* Rnode_graph_get_group_title(Rid graph, int group);
+/// Moves or resizes a group alone: the nodes stay where they are.
+void Rnode_graph_set_group_rect(Rid graph, int group, float x, float y, float width, float height);
+void Rnode_graph_get_group_rect(Rid graph, int group, float* x, float* y, float* width, float* height);
+/// Color of the frame and of its title; a negative component restores the color of the look.
+void Rnode_graph_set_group_color(Rid graph, int group, float r, float g, float b);
+int Rnode_graph_is_group_selected(Rid graph, int group);
+/// The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group).
+int Rnode_graph_get_group_at(Rid graph, float x, float y);
 /// What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit).
 void Rnode_graph_set_view(Rid graph, float center_x, float center_y, float zoom);
 void Rnode_graph_get_view(Rid graph, float* center_x, float* center_y, float* zoom);
@@ -6143,6 +6163,12 @@ void Rnode_graph_from_canvas(Rid graph, float canvas_x, float canvas_y, float* x
 void Rnode_graph_frame_all(Rid graph);
 /// R_FALSE hides the grid of dots (shown by default).
 void Rnode_graph_set_grid_visible(Rid graph, int visible);
+/// R_TRUE shows the whole graph, small, in the bottom right corner
+/// (Minimap="true" in XML; hidden by default): its nodes in their colors,
+/// and a frame around what the widget shows. A press there brings the
+/// view, a drag moves it. A graph too small for it does not show it.
+void Rnode_graph_set_minimap(Rid graph, int visible);
+int Rnode_graph_get_minimap(Rid graph);
 /// The pulses of light that run along the links, from output to
 /// input. By default they run while the pointer is over the graph, and
 /// the window rests the rest of the time. R_TRUE makes them run all the
@@ -6170,6 +6196,12 @@ void Rnode_graph_set_selection_callback(Rid graph, RNodeGraphItemCallback callba
 /// it is removed. Without this callback the Delete key only removes
 /// links: the application decides whether nodes can be deleted.
 void Rnode_graph_set_removed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
+/// Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual.
+void Rnode_graph_set_group_changed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
+/// Called when the user deletes a selected group (the Delete key),
+/// before it is removed. Without this callback the Delete key leaves the
+/// groups.
+void Rnode_graph_set_group_removed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
 /// Called when the user double-clicks a node (to open what it stands for).
 void Rnode_graph_set_activated_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
 void Rnode_graph_set_context_callback(Rid graph, RNodeGraphContextCallback callback, void* user_data);

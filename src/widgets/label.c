@@ -620,6 +620,12 @@ static int rvn_label_select_event(rvn_widget_t* widget, const REvent* event) {
 static int rvn_label_event(rvn_widget_t* widget, const REvent* event) {
 	rvn_label_t* label = (rvn_label_t*)widget;
 	int link, copy;
+	if (event->type == R_EVENT_MOUSE_MOVE && (label->selecting || label->pressed_copy >= 0) && !rvn_widget_has_mouse(widget)) {
+		/* (the release went elsewhere) */
+		label->selecting = R_FALSE;
+		label->pressed_copy = -1;
+		rvn_widget_invalidate_paint(widget);
+	}
 	if (label->markdown && label->md) {
 		float mx = event->local_x - rvn_label_md_origin_x(label);
 		float my = event->local_y;

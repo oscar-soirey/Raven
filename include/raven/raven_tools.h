@@ -457,6 +457,31 @@ extern "C" {
 	/** @return The link that arrives at an input pin, or 0. */
 	RAVEN_API int Rnode_graph_get_input_link(Rid graph, int input_pin);
 
+	/* ---- groups ---- */
+
+	/**
+	 * @brief Adds a group: a titled frame behind the nodes, to say what a part
+	 * of the graph is for. Dragged by its title, it takes along the nodes and
+	 * the groups that are whole inside it; its corner resizes it. x, y: its
+	 * top-left corner on the canvas. Returns its number (never that of a
+	 * node), or 0.
+	 */
+	RAVEN_API int Rnode_graph_add_group(Rid graph, const char* title, float x, float y, float width, float height);
+	/** @brief Removes a group; what it holds stays. */
+	RAVEN_API void Rnode_graph_remove_group(Rid graph, int group);
+	RAVEN_API int Rnode_graph_get_group_count(Rid graph);
+	RAVEN_API int Rnode_graph_get_group(Rid graph, int index);
+	RAVEN_API void Rnode_graph_set_group_title(Rid graph, int group, const char* title);
+	RAVEN_API const char* Rnode_graph_get_group_title(Rid graph, int group);
+	/** @brief Moves or resizes a group alone: the nodes stay where they are. */
+	RAVEN_API void Rnode_graph_set_group_rect(Rid graph, int group, float x, float y, float width, float height);
+	RAVEN_API void Rnode_graph_get_group_rect(Rid graph, int group, float* x, float* y, float* width, float* height);
+	/** @brief Color of the frame and of its title; a negative component restores the color of the look. */
+	RAVEN_API void Rnode_graph_set_group_color(Rid graph, int group, float r, float g, float b);
+	RAVEN_API int Rnode_graph_is_group_selected(Rid graph, int group);
+	/** @brief The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group). */
+	RAVEN_API int Rnode_graph_get_group_at(Rid graph, float x, float y);
+
 	/* ---- view and selection ---- */
 
 	/** @brief What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit). */
@@ -469,6 +494,14 @@ extern "C" {
 	RAVEN_API void Rnode_graph_frame_all(Rid graph);
 	/** @brief R_FALSE hides the grid of dots (shown by default). */
 	RAVEN_API void Rnode_graph_set_grid_visible(Rid graph, int visible);
+	/**
+	 * @brief R_TRUE shows the whole graph, small, in the bottom right corner
+	 * (Minimap="true" in XML; hidden by default): its nodes in their colors,
+	 * and a frame around what the widget shows. A press there brings the
+	 * view, a drag moves it. A graph too small for it does not show it.
+	 */
+	RAVEN_API void Rnode_graph_set_minimap(Rid graph, int visible);
+	RAVEN_API int Rnode_graph_get_minimap(Rid graph);
 	/**
 	 * @brief The pulses of light that run along the links, from output to
 	 * input. By default they run while the pointer is over the graph, and
@@ -511,6 +544,14 @@ extern "C" {
 	 * links: the application decides whether nodes can be deleted.
 	 */
 	RAVEN_API void Rnode_graph_set_removed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
+	/** @brief Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual. */
+	RAVEN_API void Rnode_graph_set_group_changed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
+	/**
+	 * @brief Called when the user deletes a selected group (the Delete key),
+	 * before it is removed. Without this callback the Delete key leaves the
+	 * groups.
+	 */
+	RAVEN_API void Rnode_graph_set_group_removed_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
 	/** @brief Called when the user double-clicks a node (to open what it stands for). */
 	RAVEN_API void Rnode_graph_set_activated_callback(Rid graph, RNodeGraphItemCallback callback, void* user_data);
 	/**

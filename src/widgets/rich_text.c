@@ -2227,6 +2227,9 @@ static int rvn_rt_mouse(rvn_rich_text_t* rt, const REvent* event) {
 				(event->modifiers & R_MOD_SHIFT) != 0);
 			rt->link_selecting = R_TRUE;
 			rvn_widget_capture_mouse(widget);
+		} else if (event->type == R_EVENT_MOUSE_MOVE && rt->link_selecting && !rvn_widget_has_mouse(widget)) {
+			/* (the release went elsewhere) */
+			rt->link_selecting = R_FALSE;
 		} else if (event->type == R_EVENT_MOUSE_MOVE && rt->link_selecting) {
 			rvn_textedit_mouse_drag(&rt->link_edit, widget, R_INVALID_ID, m.size, event->local_x - (frame.x + 6.0f));
 		} else if (event->type == R_EVENT_MOUSE_UP && rt->link_selecting) {
@@ -2276,6 +2279,8 @@ static int rvn_rt_mouse(rvn_rich_text_t* rt, const REvent* event) {
 			return R_TRUE;
 		}
 		case R_EVENT_MOUSE_MOVE:
+			/* (the release went elsewhere) */
+			if (rt->selecting && !rvn_widget_has_mouse(widget)) rt->selecting = R_FALSE;
 			if (rt->selecting) {
 				rvn_rt_pos_t pos;
 				/* past the top or the bottom: the text comes to the pointer */

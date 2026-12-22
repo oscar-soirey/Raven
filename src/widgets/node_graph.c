@@ -34,6 +34,11 @@
 #define RVN_NG_PIN       5.0f
 #define RVN_NG_MIN_WIDTH 148.0f
 #define RVN_NG_GRID      24.0f
+/** A group: the height of its title, its corner that is pulled, and the least it can be. */
+#define RVN_NG_GROUP_TITLE 28.0f
+#define RVN_NG_GROUP_CORNER 16.0f
+#define RVN_NG_GROUP_MIN_W 80.0f
+#define RVN_NG_GROUP_MIN_H 56.0f
 #define RVN_NG_ZOOM_MIN  0.2f
 #define RVN_NG_ZOOM_MAX  2.0f
 /** Below this zoom the widgets inside the nodes are too small to be used: clicks go to the node. */
@@ -47,7 +52,12 @@ typedef enum rvn_ng_drag_t {
 	RVN_NG_DRAG_LINK,
 	/** A selection rectangle. */
 	RVN_NG_DRAG_BOX,
-	RVN_NG_DRAG_PAN
+	RVN_NG_DRAG_PAN,
+	/** Moving the view by the minimap. */
+	RVN_NG_DRAG_MINIMAP,
+	/** Moving a group by its title, with what it holds; pulling its corner. */
+	RVN_NG_DRAG_GROUP,
+	RVN_NG_DRAG_GROUP_SIZE
 } rvn_ng_drag_t;
 
 typedef enum rvn_ng_flow_t {
@@ -118,6 +128,8 @@ typedef struct rvn_ng_node_t {
 	/* where it was when the gesture started */
 	float from_x, from_y;
 	int from_selected;
+	/** Inside the group that is moved. */
+	int carried;
 	RSpring lift;
 	RSpring appear;
 	RSpring glow;
@@ -141,6 +153,19 @@ typedef struct rvn_ng_node_t {
 	/** R_FALSE: the icon is the application's (Rnode_graph_set_node_icon), not deleted with the node. */
 	int icon_owned;
 } rvn_ng_node_t;
+
+/** A titled frame behind the nodes (Rnode_graph_add_group): what is inside moves with it. */
+typedef struct rvn_ng_group_t {
+	int id;
+	char* title;
+	float x, y, w, h;
+	rvn_color_t color;
+	int has_color;
+	int selected;
+	/* as it was when the gesture started, and whether the group that is moved holds it */
+	rvn_rect_t from;
+	int carried;
+} rvn_ng_group_t;
 
 typedef struct rvn_ng_link_t {
 	int id;
@@ -184,6 +209,8 @@ typedef struct rvn_node_graph_t {
 	uint32_t pin_count, pin_cap;
 	rvn_ng_link_t* links;
 	uint32_t link_count, link_cap;
+	rvn_ng_group_t* groups;
+	uint32_t group_count, group_cap;
 	rvn_ng_type_t* types;
 	uint32_t type_count, type_cap;
 	rvn_ng_ghost_t* ghosts;
@@ -206,6 +233,12 @@ typedef struct rvn_node_graph_t {
 	int frame_pending;
 
 	int grid_hidden;
+	/** Rnode_graph_set_minimap: the whole graph, small, in the bottom right corner. */
+	int minimap;
+	/** While the view is dragged on it: what it showed when the button went down (it does not slide under the hand). */
+	rvn_rect_t minimap_held;
+	/** From the middle of the view to the point it is held by, on the canvas. */
+	float minimap_grab_x, minimap_grab_y;
 	/** RVisualPreset (0: AUTO); what was given to the parts of the graph (attributes), allocated on first use. */
 	int preset;
 	rvn_look_overrides_t* over;
@@ -225,6 +258,7 @@ typedef struct rvn_node_graph_t {
 	rvn_ng_drag_t drag;
 	int drag_moved;
 	int drag_node;
+	int drag_group;
 	/** Where the button went down: in the widget, and on the canvas. */
 	float press_x, press_y;
 	float press_cx, press_cy;
@@ -275,6 +309,10 @@ typedef struct rvn_node_graph_t {
 	void* wire_dropped_user;
 	RNodeGraphPointCallback pin_clicked_callback;
 	void* pin_clicked_user;
+	RNodeGraphItemCallback group_changed_callback;
+	void* group_changed_user;
+	RNodeGraphItemCallback group_removed_callback;
+	void* group_removed_user;
 	/** Clock of the breathing ring of the active nodes. */
 	float active_time;
 } rvn_node_graph_t;
@@ -300,6 +338,15 @@ static rvn_ng_node_t* rvn_ng_node(const rvn_node_graph_t* graph, int id) {
 	if (id <= 0) return NULL;
 	for (i = 0; i < graph->node_count; i++) {
 		if (graph->nodes[i].id == id) return &graph->nodes[i];
+	}
+	return NULL;
+}
+
+static rvn_ng_group_t* rvn_ng_group(const rvn_node_graph_t* graph, int id) {
+	uint32_t i;
+	if (id <= 0) return NULL;
+	for (i = 0; i < graph->group_count; i++) {
+		if (graph->groups[i].id == id) return &graph->groups[i];
 	}
 	return NULL;
 }
@@ -456,7 +503,24 @@ static void rvn_ng_remove_node(rvn_node_graph_t* graph, int id) {
 	rvn_ng_changed(graph);
 }
 
+static void rvn_ng_remove_group(rvn_node_graph_t* graph, int id) {
+	rvn_ng_group_t* group = rvn_ng_group(graph, id);
+	uint32_t index;
+	if (!group) return;
+	if (graph->drag_group == id && (graph->drag == RVN_NG_DRAG_GROUP || graph->drag == RVN_NG_DRAG_GROUP_SIZE)) {
+		graph->drag = RVN_NG_DRAG_NONE;
+		rvn_widget_release_mouse(&graph->base);
+	}
+	if (graph->drag_group == id) graph->drag_group = 0;
+	index = (uint32_t)(group - graph->groups);
+	rvn_free(group->title);
+	memmove(group, group + 1, (graph->group_count - index - 1) * sizeof(*group));
+	graph->group_count--;
+	rvn_widget_invalidate_paint(&graph->base);
+}
+
 static void rvn_ng_clear(rvn_node_graph_t* graph) {
+	while (graph->group_count > 0) rvn_ng_remove_group(graph, graph->groups[graph->group_count - 1].id);
 	while (graph->node_count > 0) rvn_ng_remove_node(graph, graph->nodes[graph->node_count - 1].id);
 	graph->ghost_count = 0;
 }
@@ -635,31 +699,120 @@ static void rvn_ng_zoom_at(rvn_node_graph_t* graph, float x, float y, float zoom
 	rvn_ng_set_view(graph, under_x - (x - half_x) / zoom, under_y - (y - half_y) / zoom, zoom, R_TRUE);
 }
 
+/* The part of the canvas the nodes and the groups take; R_FALSE with none. */
+static int rvn_ng_bounds(const rvn_node_graph_t* graph, float* x0, float* y0, float* x1, float* y1) {
+	uint32_t i, count = graph->node_count + graph->group_count;
+	*x0 = *y0 = *x1 = *y1 = 0.0f;
+	for (i = 0; i < count; i++) {
+		const rvn_ng_node_t* node = i < graph->node_count ? &graph->nodes[i] : NULL;
+		const rvn_ng_group_t* group = node ? NULL : &graph->groups[i - graph->node_count];
+		rvn_rect_t rect = node ? rvn_rect(node->x, node->y, node->w, node->h) : rvn_rect(group->x, group->y, group->w, group->h);
+		if (i == 0 || rect.x < *x0) *x0 = rect.x;
+		if (i == 0 || rect.y < *y0) *y0 = rect.y;
+		if (i == 0 || rect.x + rect.w > *x1) *x1 = rect.x + rect.w;
+		if (i == 0 || rect.y + rect.h > *y1) *y1 = rect.y + rect.h;
+	}
+	return count > 0;
+}
+
 static void rvn_ng_frame_all(rvn_node_graph_t* graph, int animate) {
 	rvn_widget_t* widget = &graph->base;
-	float x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f, zoom;
-	uint32_t i;
+	float x0, y0, x1, y1, zoom;
 	if (widget->rect.w <= 1.0f || widget->rect.h <= 1.0f) {
 		graph->frame_pending = R_TRUE;
 		return;
 	}
 	graph->frame_pending = R_FALSE;
 	rvn_ng_geometry(graph);
-	if (graph->node_count == 0) {
+	if (!rvn_ng_bounds(graph, &x0, &y0, &x1, &y1)) {
 		rvn_ng_set_view(graph, 0.0f, 0.0f, 1.0f, animate);
 		return;
-	}
-	for (i = 0; i < graph->node_count; i++) {
-		const rvn_ng_node_t* node = &graph->nodes[i];
-		if (i == 0 || node->x < x0) x0 = node->x;
-		if (i == 0 || node->y < y0) y0 = node->y;
-		if (i == 0 || node->x + node->w > x1) x1 = node->x + node->w;
-		if (i == 0 || node->y + node->h > y1) y1 = node->y + node->h;
 	}
 	zoom = rvn_minf(widget->rect.w / (x1 - x0 + 96.0f), widget->rect.h / (y1 - y0 + 96.0f));
 	/* never larger than life, and on a round value: text is sharp there */
 	zoom = rvn_clampf(floorf(zoom * 20.0f) / 20.0f, RVN_NG_ZOOM_MIN, 1.0f);
 	rvn_ng_set_view(graph, (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zoom, animate);
+}
+
+/* ---------------------------------------------------------------------------
+ *  Minimap
+ * ------------------------------------------------------------------------- */
+
+#define RVN_NG_MAP_WIDTH  180.0f
+#define RVN_NG_MAP_HEIGHT 120.0f
+#define RVN_NG_MAP_MARGIN 12.0f
+
+/* Where the minimap is in the widget; R_FALSE when it does not show (off, no node, a widget too small for it). */
+static int rvn_ng_minimap_rect(const rvn_node_graph_t* graph, rvn_rect_t* map) {
+	const rvn_widget_t* widget = &graph->base;
+	float w = rvn_minf(RVN_NG_MAP_WIDTH, widget->rect.w * 0.35f), h = rvn_minf(RVN_NG_MAP_HEIGHT, widget->rect.h * 0.35f);
+	if (!graph->minimap || graph->node_count + graph->group_count == 0 || w < 60.0f || h < 40.0f) return R_FALSE;
+	*map = rvn_rect(floorf(widget->rect.w - w - RVN_NG_MAP_MARGIN), floorf(widget->rect.h - h - RVN_NG_MAP_MARGIN), floorf(w), floorf(h));
+	return R_TRUE;
+}
+
+static int rvn_ng_on_minimap(const rvn_node_graph_t* graph, float x, float y) {
+	rvn_rect_t map;
+	return rvn_ng_minimap_rect(graph, &map) && rvn_rect_contains(map, x, y);
+}
+
+/* The part of the canvas the widget shows. */
+static rvn_rect_t rvn_ng_seen(const rvn_node_graph_t* graph) {
+	rvn_vec2_t corner = rvn_ng_to_canvas(graph, 0.0f, 0.0f);
+	return rvn_rect(corner.x, corner.y, graph->base.rect.w / graph->draw_zoom, graph->base.rect.h / graph->draw_zoom);
+}
+
+/* The part of the canvas the minimap shows, in its proportions: every node, and what the widget shows. */
+static rvn_rect_t rvn_ng_minimap_canvas(const rvn_node_graph_t* graph, rvn_rect_t map) {
+	rvn_rect_t seen = rvn_ng_seen(graph);
+	float x0, y0, x1, y1, w, h, ratio = map.w / map.h;
+	if (graph->drag == RVN_NG_DRAG_MINIMAP) return graph->minimap_held;
+	rvn_ng_bounds(graph, &x0, &y0, &x1, &y1);
+	x0 = rvn_minf(x0, seen.x);
+	y0 = rvn_minf(y0, seen.y);
+	x1 = rvn_maxf(x1, seen.x + seen.w);
+	y1 = rvn_maxf(y1, seen.y + seen.h);
+	w = (x1 - x0) * 1.08f;
+	h = (y1 - y0) * 1.08f;
+	if (w < h * ratio) w = h * ratio;
+	else h = w / ratio;
+	return rvn_rect((x0 + x1 - w) * 0.5f, (y0 + y1 - h) * 0.5f, w, h);
+}
+
+/* The view under the hand, at a point of the widget. */
+static void rvn_ng_minimap_to(rvn_node_graph_t* graph, float x, float y) {
+	rvn_rect_t map, canvas;
+	if (!rvn_ng_minimap_rect(graph, &map)) return;
+	canvas = rvn_ng_minimap_canvas(graph, map);
+	/* (not lost far from the nodes) */
+	x = rvn_clampf(x, map.x, map.x + map.w);
+	y = rvn_clampf(y, map.y, map.y + map.h);
+	rvn_ng_set_view(graph, canvas.x + (x - map.x) * canvas.w / map.w - graph->minimap_grab_x,
+		canvas.y + (y - map.y) * canvas.h / map.h - graph->minimap_grab_y, graph->zoom, R_FALSE);
+}
+
+/* A press on the minimap: the view is taken where it is, or comes under the pointer first. */
+static void rvn_ng_minimap_press(rvn_node_graph_t* graph, float x, float y) {
+	rvn_rect_t map, canvas, seen;
+	float cx, cy;
+	if (!rvn_ng_minimap_rect(graph, &map)) return;
+	rvn_ng_unpin(graph);
+	/* (a view still gliding stops where it is shown) */
+	seen = rvn_ng_seen(graph);
+	canvas = rvn_ng_minimap_canvas(graph, map);
+	graph->pan_from_x = graph->center_x;
+	graph->pan_from_y = graph->center_y;
+	graph->minimap_held = canvas;
+	graph->drag = RVN_NG_DRAG_MINIMAP;
+	cx = canvas.x + (x - map.x) * canvas.w / map.w;
+	cy = canvas.y + (y - map.y) * canvas.h / map.h;
+	graph->minimap_grab_x = graph->minimap_grab_y = 0.0f;
+	if (rvn_rect_contains(seen, cx, cy)) {
+		graph->minimap_grab_x = cx - (seen.x + seen.w * 0.5f);
+		graph->minimap_grab_y = cy - (seen.y + seen.h * 0.5f);
+	}
+	rvn_ng_minimap_to(graph, x, y);
+	rvn_widget_capture_mouse(&graph->base);
 }
 
 /* ---------------------------------------------------------------------------
@@ -907,6 +1060,30 @@ static int rvn_ng_node_at(const rvn_node_graph_t* graph, float cx, float cy) {
 	return 0;
 }
 
+/* The group at a point of the canvas: of several, the smallest (the one inside the others). 0: none. */
+static int rvn_ng_group_at(const rvn_node_graph_t* graph, float cx, float cy) {
+	const rvn_ng_group_t* found = NULL;
+	uint32_t i;
+	for (i = 0; i < graph->group_count; i++) {
+		const rvn_ng_group_t* group = &graph->groups[i];
+		if (!rvn_rect_contains(rvn_rect(group->x, group->y, group->w, group->h), cx, cy)) continue;
+		if (!found || group->w * group->h <= found->w * found->h) found = group;
+	}
+	return found ? found->id : 0;
+}
+
+/* The group the pointer can take at a point of the canvas: by its corner (`corner`), or by its title. 0: none. */
+static int rvn_ng_group_grip(const rvn_node_graph_t* graph, float cx, float cy, int* corner) {
+	const rvn_ng_group_t* group = rvn_ng_group(graph, rvn_ng_group_at(graph, cx, cy));
+	*corner = R_FALSE;
+	if (!group) return 0;
+	if (cx >= group->x + group->w - RVN_NG_GROUP_CORNER && cy >= group->y + group->h - RVN_NG_GROUP_CORNER) {
+		*corner = R_TRUE;
+		return group->id;
+	}
+	return cy < group->y + RVN_NG_GROUP_TITLE ? group->id : 0;
+}
+
 static int rvn_ng_pin_near(const rvn_node_graph_t* graph, float cx, float cy) {
 	/* easy to catch, also when the graph is seen a little smaller; from far, the nodes come first */
 	float reach = rvn_minf(rvn_maxf(RVN_NG_PIN + 6.0f, 9.0f / graph->draw_zoom), 16.0f), best = reach * reach;
@@ -995,7 +1172,7 @@ static int rvn_ng_tag_at(const rvn_node_graph_t* graph, float cx, float cy) {
 static void rvn_ng_update_hot(rvn_widget_t* widget, float x, float y) {
 	rvn_node_graph_t* graph = (rvn_node_graph_t*)widget;
 	rvn_vec2_t at = rvn_ng_to_canvas(graph, x, y);
-	int inside = graph->mouse_in && x >= 0.0f && y >= 0.0f && x < widget->rect.w && y < widget->rect.h;
+	int inside = graph->mouse_in && x >= 0.0f && y >= 0.0f && x < widget->rect.w && y < widget->rect.h && !rvn_ng_on_minimap(graph, x, y);
 	int pin = inside ? rvn_ng_pin_near(graph, at.x, at.y) : 0;
 	int node = inside && !pin ? rvn_ng_node_at(graph, at.x, at.y) : 0;
 	int link = inside && !pin && !node ? rvn_ng_link_at(graph, at.x, at.y) : 0;
@@ -1006,6 +1183,10 @@ static void rvn_ng_update_hot(rvn_widget_t* widget, float x, float y) {
 		rvn_widget_invalidate_paint(widget);
 	}
 	widget->cursor = (pin && !graph->read_only) || link ? R_CURSOR_HAND : (RCursor)0;
+	if (inside && !pin && !node && !link && !graph->read_only) {
+		int corner;
+		if (rvn_ng_group_grip(graph, at.x, at.y, &corner)) widget->cursor = corner ? R_CURSOR_RESIZE_NWSE : R_CURSOR_MOVE;
+	}
 }
 
 /* ---------------------------------------------------------------------------
@@ -1035,6 +1216,8 @@ static void rvn_node_graph_destroy(rvn_widget_t* widget) {
 	}
 	for (i = 0; i < graph->pin_count; i++) rvn_ng_free_pin(&graph->pins[i]);
 	for (i = 0; i < graph->type_count; i++) rvn_free(graph->types[i].name);
+	for (i = 0; i < graph->group_count; i++) rvn_free(graph->groups[i].title);
+	rvn_free(graph->groups);
 	rvn_free(graph->nodes);
 	rvn_free(graph->pins);
 	rvn_free(graph->links);
@@ -1079,7 +1262,7 @@ static int rvn_node_graph_child_at(rvn_widget_t* widget, rvn_widget_t* child, fl
 	rvn_node_graph_t* graph = (rvn_node_graph_t*)widget;
 	rvn_vec2_t at = rvn_ng_to_canvas(graph, x, y);
 	const rvn_ng_node_t* node;
-	if (graph->drag != RVN_NG_DRAG_NONE || graph->draw_zoom < RVN_NG_ZOOM_USABLE) return R_FALSE;
+	if (graph->drag != RVN_NG_DRAG_NONE || graph->draw_zoom < RVN_NG_ZOOM_USABLE || rvn_ng_on_minimap(graph, x, y)) return R_FALSE;
 	if (rvn_ng_pin_near(graph, at.x, at.y)) return R_FALSE;
 	node = rvn_ng_node(graph, rvn_ng_node_at(graph, at.x, at.y));
 	return node && node->content == child;
@@ -1695,6 +1878,24 @@ static void rvn_ng_paint_grid(rvn_node_graph_t* graph, RPainter* painter, const 
 	}
 }
 
+static rvn_color_t rvn_ng_group_color(const rvn_ng_group_t* group, const rvn_ng_look_t* look) {
+	return group->has_color ? group->color : rvn_color_mix(look->accent, look->text, 0.5f);
+}
+
+static void rvn_ng_paint_group(const RPainter* layer, const rvn_ng_look_t* look, const rvn_ng_group_t* group) {
+	RPainter canvas = *layer;
+	rvn_rect_t frame = rvn_rect(group->x, group->y, group->w, group->h);
+	rvn_color_t color = rvn_ng_group_color(group, look);
+	if (!rvn_box_overlaps(rvn_paint_snap(&canvas, frame), canvas.clip)) return;
+	rvn_paint_box(&canvas, frame, 8.0f, rvn_color_fade(color, 0.12f), group->selected ? 2.0f : 1.0f,
+		group->selected ? look->accent : rvn_color_fade(color, 0.55f));
+	rvn_paint_box(&canvas, rvn_rect(group->x + 1.0f, group->y + 1.0f, group->w - 2.0f, RVN_NG_GROUP_TITLE - 1.0f), 7.0f, rvn_color_fade(color, 0.22f), 0.0f, 0);
+	rvn_paint_text_in(&canvas, look->title_font, look->size, rvn_rect(group->x + 10.0f, group->y, rvn_maxf(0.0f, group->w - 20.0f), RVN_NG_GROUP_TITLE),
+		0.0f, group->title, -1, look->text);
+	/* the corner that is pulled */
+	rvn_paint_box(&canvas, rvn_rect(group->x + group->w - 11.0f, group->y + group->h - 11.0f, 7.0f, 7.0f), 2.0f, rvn_color_fade(color, 0.7f), 0.0f, 0);
+}
+
 static void rvn_node_graph_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_node_graph_t* graph = (rvn_node_graph_t*)widget;
 	rvn_ng_look_t look;
@@ -1753,6 +1954,9 @@ static void rvn_node_graph_paint(rvn_widget_t* widget, RPainter* painter) {
 	canvas.oy += graph->pan_y / zoom;
 	first_instance = painter->list->instance_count;
 	first_command = painter->list->command_count;
+
+	/* the groups are behind everything, see-through: one inside another shows */
+	for (i = 0; i < graph->group_count; i++) rvn_ng_paint_group(&canvas, &look, &graph->groups[i]);
 
 	for (i = 0; i < graph->pin_count; i++) graph->pins[i].linked = R_FALSE;
 	for (i = 0; i < graph->link_count; i++) {
@@ -1871,7 +2075,40 @@ static void rvn_node_graph_paint(rvn_widget_t* widget, RPainter* painter) {
 	graph->painted = R_TRUE;
 }
 
+/* Over the nodes and the widgets inside them. */
+static void rvn_ng_paint_minimap(rvn_node_graph_t* graph, RPainter* painter) {
+	rvn_rect_t map, canvas, seen;
+	rvn_ng_look_t look;
+	rvn_color_t back;
+	float scale;
+	uint32_t i;
+	if (!rvn_ng_minimap_rect(graph, &map)) return;
+	rvn_ng_resolve(graph, painter, &look);
+	canvas = rvn_ng_minimap_canvas(graph, map);
+	seen = rvn_ng_seen(graph);
+	scale = map.w / canvas.w;
+	back = rvn_color_a(look.body.background) ? look.body.background : rvn_widget_color(&graph->base, R_COLOR_PANEL);
+	rvn_paint_box(painter, map, 6.0f, rvn_color_fade(back, 0.97f), 1.0f, rvn_color_fade(look.text, 0.22f));
+	rvn_paint_push_clip(painter, rvn_rect(map.x + 1.0f, map.y + 1.0f, map.w - 2.0f, map.h - 2.0f));
+	for (i = 0; i < graph->group_count; i++) {
+		const rvn_ng_group_t* group = &graph->groups[i];
+		rvn_paint_box(painter, rvn_rect(map.x + (group->x - canvas.x) * scale, map.y + (group->y - canvas.y) * scale, group->w * scale, group->h * scale),
+			1.5f, rvn_color_fade(rvn_ng_group_color(group, &look), 0.35f), 0.0f, 0);
+	}
+	for (i = 0; i < graph->node_count; i++) {
+		const rvn_ng_node_t* node = &graph->nodes[i];
+		rvn_color_t color = node->selected ? look.accent : (node->has_color ? node->color : rvn_color_fade(look.text, 0.45f));
+		/* (a node is never too small to be seen) */
+		rvn_paint_box(painter, rvn_rect(map.x + (node->x - canvas.x) * scale, map.y + (node->y - canvas.y) * scale,
+			rvn_maxf(node->w * scale, 2.0f), rvn_maxf(node->h * scale, 2.0f)), 1.5f, color, 0.0f, 0);
+	}
+	rvn_paint_box(painter, rvn_rect(map.x + (seen.x - canvas.x) * scale, map.y + (seen.y - canvas.y) * scale, seen.w * scale, seen.h * scale),
+		3.0f, rvn_color_fade(look.accent, graph->drag == RVN_NG_DRAG_MINIMAP ? 0.20f : 0.10f), 1.0f, rvn_color_fade(look.accent, 0.9f));
+	rvn_paint_pop_clip(painter);
+}
+
 static void rvn_node_graph_paint_overlay(rvn_widget_t* widget, RPainter* painter) {
+	rvn_ng_paint_minimap((rvn_node_graph_t*)widget, painter);
 	rvn_paint_focus(widget, painter, rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS));
 }
 
@@ -1896,6 +2133,10 @@ static int rvn_ng_select_only(rvn_node_graph_t* graph, int node_id, int link_id)
 		int selected = graph->links[i].id == link_id;
 		changed = changed || selected != graph->links[i].selected;
 		graph->links[i].selected = selected;
+	}
+	for (i = 0; i < graph->group_count; i++) {
+		changed = changed || graph->groups[i].selected;
+		graph->groups[i].selected = R_FALSE;
 	}
 	if (changed) rvn_widget_invalidate_paint(&graph->base);
 	return changed;
@@ -1969,6 +2210,19 @@ static void rvn_ng_remove_selected(rvn_widget_t* widget) {
 		any = R_TRUE;
 		i = (uint32_t)-1;
 	}
+	/* a group goes alone: what it holds stays */
+	if (graph->group_removed_callback) {
+		for (i = 0; i < graph->group_count; i++) {
+			int id = graph->groups[i].id;
+			if (!graph->groups[i].selected) continue;
+			graph->groups[i].selected = R_FALSE;
+			rvn_ng_notify(widget, graph->group_removed_callback, graph->group_removed_user, id);
+			if (!rvn_widget_alive(widget)) return;
+			rvn_ng_remove_group(graph, id);
+			any = R_TRUE;
+			i = (uint32_t)-1;
+		}
+	}
 	/* nodes only go when the application listens: it holds what they stand for */
 	if (graph->removed_callback) {
 		for (i = 0; i < graph->node_count; i++) {
@@ -2039,6 +2293,74 @@ static void rvn_ng_wire_ghost(rvn_node_graph_t* graph) {
 		rvn_ng_path_reverse(&back, &path);
 	}
 	rvn_ng_add_ghost(graph, &path, color, color);
+}
+
+/* A group is taken by its title: what it holds whole goes with it (as it is now, not later along the way). */
+static void rvn_ng_begin_group(rvn_node_graph_t* graph, int id, int corner) {
+	rvn_ng_group_t* held = rvn_ng_group(graph, id);
+	uint32_t i;
+	for (i = 0; i < graph->group_count; i++) {
+		rvn_ng_group_t* group = &graph->groups[i];
+		group->from = rvn_rect(group->x, group->y, group->w, group->h);
+		group->carried = group == held || (!corner && group->x >= held->x && group->y >= held->y &&
+			group->x + group->w <= held->x + held->w && group->y + group->h <= held->y + held->h);
+	}
+	for (i = 0; i < graph->node_count; i++) {
+		rvn_ng_node_t* node = &graph->nodes[i];
+		node->from_x = node->x;
+		node->from_y = node->y;
+		node->carried = !corner && node->x >= held->x && node->y >= held->y &&
+			node->x + node->w <= held->x + held->w && node->y + node->h <= held->y + held->h;
+	}
+	graph->drag = corner ? RVN_NG_DRAG_GROUP_SIZE : RVN_NG_DRAG_GROUP;
+	graph->drag_group = id;
+	rvn_widget_capture_mouse(&graph->base);
+}
+
+/* The end of a move or of a resize: each thing that changed is told once. */
+static void rvn_ng_end_group(rvn_widget_t* widget, int cancel) {
+	rvn_node_graph_t* graph = (rvn_node_graph_t*)widget;
+	int any = R_FALSE;
+	uint32_t i;
+	if (cancel) {
+		for (i = 0; i < graph->group_count; i++) {
+			rvn_ng_group_t* group = &graph->groups[i];
+			if (!group->carried) continue;
+			group->x = group->from.x;
+			group->y = group->from.y;
+			group->w = group->from.w;
+			group->h = group->from.h;
+		}
+		for (i = 0; i < graph->node_count; i++) {
+			if (!graph->nodes[i].carried) continue;
+			graph->nodes[i].x = graph->nodes[i].from_x;
+			graph->nodes[i].y = graph->nodes[i].from_y;
+		}
+		rvn_ng_place_contents(graph);
+		return;
+	}
+	for (i = 0; i < graph->group_count; i++) {
+		rvn_ng_group_t* group = &graph->groups[i];
+		if (!group->carried) continue;
+		group->carried = R_FALSE;
+		if (group->x == group->from.x && group->y == group->from.y && group->w == group->from.w && group->h == group->from.h) continue;
+		any = R_TRUE;
+		rvn_ng_notify(widget, graph->group_changed_callback, graph->group_changed_user, group->id);
+		if (!rvn_widget_alive(widget)) return;
+		/* (the callback may add or remove some) */
+		i = (uint32_t)-1;
+	}
+	for (i = 0; i < graph->node_count; i++) {
+		rvn_ng_node_t* node = &graph->nodes[i];
+		if (!node->carried) continue;
+		node->carried = R_FALSE;
+		if (node->x == node->from_x && node->y == node->from_y) continue;
+		any = R_TRUE;
+		rvn_ng_notify(widget, graph->moved_callback, graph->moved_user, node->id);
+		if (!rvn_widget_alive(widget)) return;
+		i = (uint32_t)-1;
+	}
+	if (any) rvn_widget_fire_action(widget);
 }
 
 static void rvn_ng_end_drag(rvn_widget_t* widget, int cancel) {
@@ -2114,6 +2436,10 @@ static void rvn_ng_end_drag(rvn_widget_t* widget, int cancel) {
 				changed = changed || graph->links[i].selected;
 				graph->links[i].selected = R_FALSE;
 			}
+			for (i = 0; i < graph->group_count; i++) {
+				changed = changed || graph->groups[i].selected;
+				graph->groups[i].selected = R_FALSE;
+			}
 		}
 		for (i = 0; i < graph->node_count; i++) changed = changed || graph->nodes[i].selected != graph->nodes[i].from_selected;
 		if (changed) rvn_ng_notify(widget, graph->selection_callback, graph->selection_user, 0);
@@ -2123,6 +2449,10 @@ static void rvn_ng_end_drag(rvn_widget_t* widget, int cancel) {
 			graph->center_x -= rvn_clampf(graph->pan_speed_x * 0.14f, -400.0f, 400.0f) / graph->zoom;
 			graph->center_y -= rvn_clampf(graph->pan_speed_y * 0.14f, -400.0f, 400.0f) / graph->zoom;
 		}
+	} else if (drag == RVN_NG_DRAG_GROUP || drag == RVN_NG_DRAG_GROUP_SIZE) {
+		rvn_ng_end_group(widget, cancel);
+	} else if (drag == RVN_NG_DRAG_MINIMAP) {
+		if (cancel) rvn_ng_set_view(graph, graph->pan_from_x, graph->pan_from_y, graph->zoom, R_TRUE);
 	}
 }
 
@@ -2177,6 +2507,30 @@ static void rvn_ng_drag_to(rvn_widget_t* widget, float x, float y) {
 			rvn_ng_sync(graph, NULL);
 			break;
 		}
+		case RVN_NG_DRAG_GROUP:
+			if (!graph->drag_moved) return;
+			for (i = 0; i < graph->group_count; i++) {
+				if (!graph->groups[i].carried) continue;
+				graph->groups[i].x = graph->groups[i].from.x + (at.x - graph->press_cx);
+				graph->groups[i].y = graph->groups[i].from.y + (at.y - graph->press_cy);
+			}
+			for (i = 0; i < graph->node_count; i++) {
+				if (!graph->nodes[i].carried) continue;
+				graph->nodes[i].x = graph->nodes[i].from_x + (at.x - graph->press_cx);
+				graph->nodes[i].y = graph->nodes[i].from_y + (at.y - graph->press_cy);
+			}
+			rvn_ng_place_contents(graph);
+			break;
+		case RVN_NG_DRAG_GROUP_SIZE: {
+			rvn_ng_group_t* group = rvn_ng_group(graph, graph->drag_group);
+			if (!graph->drag_moved || !group) return;
+			group->w = rvn_maxf(RVN_NG_GROUP_MIN_W, group->from.w + (at.x - graph->press_cx));
+			group->h = rvn_maxf(RVN_NG_GROUP_MIN_H, group->from.h + (at.y - graph->press_cy));
+			break;
+		}
+		case RVN_NG_DRAG_MINIMAP:
+			rvn_ng_minimap_to(graph, x, y);
+			break;
 		default:
 			break;
 	}
@@ -2221,6 +2575,11 @@ static int rvn_node_graph_event(rvn_widget_t* widget, const REvent* event) {
 			return R_FALSE;
 		case R_EVENT_MOUSE_MOVE:
 			graph->mouse_in = R_TRUE;
+			if (graph->drag != RVN_NG_DRAG_NONE && !rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere: as Escape) */
+				rvn_ng_end_drag(widget, R_TRUE);
+				if (!rvn_widget_alive(widget)) return R_TRUE;
+			}
 			if (graph->drag != RVN_NG_DRAG_NONE) {
 				rvn_ng_drag_to(widget, x, y);
 				return R_TRUE;
@@ -2230,6 +2589,11 @@ static int rvn_node_graph_event(rvn_widget_t* widget, const REvent* event) {
 		case R_EVENT_MOUSE_WHEEL: {
 			float amount = event->wheel_y;
 			if (graph->drag != RVN_NG_DRAG_NONE && graph->drag != RVN_NG_DRAG_LINK) return R_TRUE;
+			if (rvn_ng_on_minimap(graph, x, y)) {
+				/* what the minimap covers is not what is looked at: the middle of the view stays */
+				x = widget->rect.w * 0.5f;
+				y = widget->rect.h * 0.5f;
+			}
 			if (event->wheel_precise) {
 				/* a trackpad: two fingers pan the canvas (they pinch to zoom); with Ctrl they zoom smoothly */
 				if (event->modifiers & R_MOD_CTRL) {
@@ -2265,6 +2629,10 @@ static int rvn_node_graph_event(rvn_widget_t* widget, const REvent* event) {
 			graph->press_cx = at.x;
 			graph->press_cy = at.y;
 			graph->drag_moved = R_FALSE;
+			if (rvn_ng_on_minimap(graph, x, y)) {
+				if (event->button == R_MOUSE_LEFT) rvn_ng_minimap_press(graph, x, y);
+				return R_TRUE;
+			}
 			if (event->button == R_MOUSE_MIDDLE || (event->button == R_MOUSE_LEFT && ((event->modifiers & R_MOD_ALT) || graph->space_down))) {
 				rvn_ng_unpin(graph);
 				graph->drag = RVN_NG_DRAG_PAN;
@@ -2336,6 +2704,26 @@ static int rvn_node_graph_event(rvn_widget_t* widget, const REvent* event) {
 				rvn_widget_invalidate_paint(widget);
 				if (changed) rvn_ng_notify(widget, graph->selection_callback, graph->selection_user, 0);
 				return R_TRUE;
+			}
+			{
+				int corner, group_id = rvn_ng_group_grip(graph, at.x, at.y, &corner);
+				if (group_id) {
+					rvn_ng_group_t* group = rvn_ng_group(graph, group_id);
+					int changed = R_TRUE;
+					if (add) {
+						group->selected = !group->selected;
+					} else if (!group->selected) {
+						rvn_ng_select_only(graph, 0, 0);
+						group->selected = R_TRUE;
+					} else {
+						changed = R_FALSE;
+					}
+					rvn_widget_invalidate_paint(widget);
+					if (changed) rvn_ng_notify(widget, graph->selection_callback, graph->selection_user, 0);
+					if (!rvn_widget_alive(widget)) return R_TRUE;
+					if (!graph->read_only && rvn_ng_group(graph, group_id)) rvn_ng_begin_group(graph, group_id, corner);
+					return R_TRUE;
+				}
 			}
 			if (event->clicks >= 2) {
 				if (graph->canvas_activated_callback) {
@@ -2682,6 +3070,29 @@ static int rvn_node_graph_xml_child(rvn_widget_t* widget, const rvn_xml_node_t* 
 		}
 		return R_TRUE;
 	}
+	if (rvn_stricmp(element->name, "Group") == 0) {
+		static const char* const names[] = { "X", "Y", "Width", "Height" };
+		float values[4] = { 0.0f, 0.0f, 240.0f, 160.0f };
+		const rvn_xml_attribute_t* attribute;
+		rvn_ng_group_t* group;
+		int i;
+		for (i = 0; i < 4; i++) {
+			text = rvn_xml_attribute(element, names[i]);
+			if (text && !rvn_parse_float(text, &values[i])) rvn_ng_xml_bad(element, names[i], text, R_FALSE);
+		}
+		text = rvn_xml_attribute(element, "Title");
+		group = rvn_ng_group(graph, Rnode_graph_add_group(widget->id, text ? text : "", values[0], values[1], values[2], values[3]));
+		for (attribute = element->attributes; attribute && group; attribute = attribute->next) {
+			if (rvn_ng_xml_skip(attribute->name, "X|Y|Width|Height|Title")) continue;
+			if (rvn_stricmp(attribute->name, "Color") == 0 && rvn_parse_color(attribute->value, &color)) {
+				group->color = color | 0xFF000000u;
+				group->has_color = R_TRUE;
+			} else {
+				rvn_ng_xml_bad(element, attribute->name, attribute->value, R_FALSE);
+			}
+		}
+		return R_TRUE;
+	}
 	if (rvn_stricmp(element->name, "Node") == 0) {
 		rvn_ng_node_t* node;
 		rvn_widget_t* content = NULL;
@@ -2778,6 +3189,9 @@ static int rvn_node_graph_set_attribute(rvn_widget_t* widget, const char* name, 
 	} else if (RVN_ATTR("Grid")) {
 		if (!rvn_parse_bool(value, &flag)) return R_FALSE;
 		graph->grid_hidden = !flag;
+	} else if (RVN_ATTR("Minimap")) {
+		if (!rvn_parse_bool(value, &flag)) return R_FALSE;
+		graph->minimap = flag;
 	} else if (RVN_ATTR("Flow")) {
 		if (rvn_stricmp(value, "Auto") == 0) graph->flow_mode = RVN_NG_FLOW_AUTO;
 		else if (rvn_parse_bool(value, &flag)) graph->flow_mode = flag ? RVN_NG_FLOW_ALWAYS : RVN_NG_FLOW_NEVER;
@@ -2823,7 +3237,8 @@ static int rvn_node_graph_zoom(rvn_widget_t* widget, float factor, float x, floa
 static int rvn_node_graph_touch_drags(rvn_widget_t* widget, float x, float y) {
 	rvn_node_graph_t* graph = (rvn_node_graph_t*)widget;
 	rvn_vec2_t at = rvn_ng_to_canvas(graph, x, y);
-	return rvn_ng_node_at(graph, at.x, at.y) != 0 || rvn_ng_pin_near(graph, at.x, at.y) != 0;
+	int corner;
+	return rvn_ng_on_minimap(graph, x, y) || rvn_ng_group_grip(graph, at.x, at.y, &corner) != 0 || rvn_ng_node_at(graph, at.x, at.y) != 0 || rvn_ng_pin_near(graph, at.x, at.y) != 0;
 }
 
 const rvn_widget_class_t rvn_class_node_graph = {
@@ -2896,6 +3311,128 @@ int Rnode_graph_add_node(Rid id, const char* title, float x, float y) {
 	if (!graph->painted) rvn_spring_set(&node->appear, 1.0f);
 	rvn_ng_changed(graph);
 	return node->id;
+}
+
+static rvn_ng_group_t* rvn_ng_group_checked(rvn_node_graph_t* graph, int id, const char* function) {
+	rvn_ng_group_t* group = rvn_ng_group(graph, id);
+	if (!group) rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "%s: no group %d", function, id);
+	return group;
+}
+
+int Rnode_graph_add_group(Rid id, const char* title, float x, float y, float width, float height) {
+	rvn_ng_group_t* group;
+	uint32_t at;
+	RVN_NODE_GRAPH(graph, id, 0);
+	RVN_ARRAY_RESERVE(graph->groups, graph->group_cap, graph->group_count + 1);
+	width = rvn_maxf(width, RVN_NG_GROUP_MIN_W);
+	height = rvn_maxf(height, RVN_NG_GROUP_MIN_H);
+	at = graph->group_count++;
+	group = &graph->groups[at];
+	memset(group, 0, sizeof(*group));
+	group->id = graph->next_id++;
+	group->title = rvn_strdup(title ? title : "");
+	group->x = x;
+	group->y = y;
+	group->w = width;
+	group->h = height;
+	rvn_widget_invalidate_paint(&graph->base);
+	return group->id;
+}
+
+void Rnode_graph_remove_group(Rid id, int group) {
+	RVN_NODE_GRAPH_VOID(graph, id);
+	if (rvn_ng_group_checked(graph, group, __func__)) rvn_ng_remove_group(graph, group);
+}
+
+int Rnode_graph_get_group_count(Rid id) {
+	RVN_NODE_GRAPH(graph, id, 0);
+	return (int)graph->group_count;
+}
+
+int Rnode_graph_get_group(Rid id, int index) {
+	RVN_NODE_GRAPH(graph, id, 0);
+	return index >= 0 && (uint32_t)index < graph->group_count ? graph->groups[index].id : 0;
+}
+
+void Rnode_graph_set_group_title(Rid id, int group_id, const char* title) {
+	rvn_ng_group_t* group;
+	RVN_NODE_GRAPH_VOID(graph, id);
+	group = rvn_ng_group_checked(graph, group_id, __func__);
+	if (!group) return;
+	rvn_str_set(&group->title, title ? title : "");
+	rvn_widget_invalidate_paint(&graph->base);
+}
+
+const char* Rnode_graph_get_group_title(Rid id, int group_id) {
+	const rvn_ng_group_t* group;
+	RVN_NODE_GRAPH(graph, id, "");
+	group = rvn_ng_group_checked(graph, group_id, __func__);
+	return group && group->title ? group->title : "";
+}
+
+void Rnode_graph_set_group_rect(Rid id, int group_id, float x, float y, float width, float height) {
+	rvn_ng_group_t* group;
+	RVN_NODE_GRAPH_VOID(graph, id);
+	group = rvn_ng_group_checked(graph, group_id, __func__);
+	if (!group) return;
+	group->x = x;
+	group->y = y;
+	group->w = rvn_maxf(width, RVN_NG_GROUP_MIN_W);
+	group->h = rvn_maxf(height, RVN_NG_GROUP_MIN_H);
+	rvn_widget_invalidate_paint(&graph->base);
+}
+
+void Rnode_graph_get_group_rect(Rid id, int group_id, float* x, float* y, float* width, float* height) {
+	const rvn_ng_group_t* group;
+	if (x) *x = 0.0f;
+	if (y) *y = 0.0f;
+	if (width) *width = 0.0f;
+	if (height) *height = 0.0f;
+	{
+		RVN_NODE_GRAPH_VOID(graph, id);
+		group = rvn_ng_group_checked(graph, group_id, __func__);
+	}
+	if (!group) return;
+	if (x) *x = group->x;
+	if (y) *y = group->y;
+	if (width) *width = group->w;
+	if (height) *height = group->h;
+}
+
+void Rnode_graph_set_group_color(Rid id, int group_id, float r, float g, float b) {
+	rvn_ng_group_t* group;
+	RVN_NODE_GRAPH_VOID(graph, id);
+	group = rvn_ng_group_checked(graph, group_id, __func__);
+	if (!group) return;
+	group->has_color = r >= 0.0f && g >= 0.0f && b >= 0.0f;
+	group->color = rvn_rgba(r, g, b, 1.0f);
+	rvn_widget_invalidate_paint(&graph->base);
+}
+
+int Rnode_graph_is_group_selected(Rid id, int group_id) {
+	const rvn_ng_group_t* group;
+	RVN_NODE_GRAPH(graph, id, R_FALSE);
+	group = rvn_ng_group_checked(graph, group_id, __func__);
+	return group ? group->selected : R_FALSE;
+}
+
+int Rnode_graph_get_group_at(Rid id, float x, float y) {
+	rvn_vec2_t at;
+	RVN_NODE_GRAPH(graph, id, 0);
+	at = rvn_ng_to_canvas(graph, x, y);
+	return rvn_ng_group_at(graph, at.x, at.y);
+}
+
+void Rnode_graph_set_group_changed_callback(Rid id, RNodeGraphItemCallback callback, void* user_data) {
+	RVN_NODE_GRAPH_VOID(graph, id);
+	graph->group_changed_callback = callback;
+	graph->group_changed_user = user_data;
+}
+
+void Rnode_graph_set_group_removed_callback(Rid id, RNodeGraphItemCallback callback, void* user_data) {
+	RVN_NODE_GRAPH_VOID(graph, id);
+	graph->group_removed_callback = callback;
+	graph->group_removed_user = user_data;
 }
 
 void Rnode_graph_remove_node(Rid id, int node) {
@@ -3322,6 +3859,20 @@ void Rnode_graph_set_grid_visible(Rid id, int visible) {
 	RVN_NODE_GRAPH_VOID(graph, id);
 	graph->grid_hidden = !visible;
 	rvn_widget_invalidate_paint(&graph->base);
+}
+
+void Rnode_graph_set_minimap(Rid id, int visible) {
+	RVN_NODE_GRAPH_VOID(graph, id);
+	visible = visible != 0;
+	if (graph->minimap == visible) return;
+	if (graph->drag == RVN_NG_DRAG_MINIMAP) rvn_ng_end_drag(&graph->base, R_FALSE);
+	graph->minimap = visible;
+	rvn_widget_invalidate_paint(&graph->base);
+}
+
+int Rnode_graph_get_minimap(Rid id) {
+	RVN_NODE_GRAPH(graph, id, R_FALSE);
+	return graph->minimap;
 }
 
 void Rnode_graph_set_flow_visible(Rid id, int visible) {

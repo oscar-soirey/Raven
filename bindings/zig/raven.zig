@@ -5780,6 +5780,26 @@ pub extern fn Rnode_graph_get_link_output(graph: Rid, link: c_int) c_int;
 pub extern fn Rnode_graph_get_link_input(graph: Rid, link: c_int) c_int;
 /// Returns: The link that arrives at an input pin, or 0.
 pub extern fn Rnode_graph_get_input_link(graph: Rid, input_pin: c_int) c_int;
+/// Adds a group: a titled frame behind the nodes, to say what a part
+/// of the graph is for. Dragged by its title, it takes along the nodes and
+/// the groups that are whole inside it; its corner resizes it. x, y: its
+/// top-left corner on the canvas. Returns its number (never that of a
+/// node), or 0.
+pub extern fn Rnode_graph_add_group(graph: Rid, title: ?[*:0]const u8, x: f32, y: f32, width: f32, height: f32) c_int;
+/// Removes a group; what it holds stays.
+pub extern fn Rnode_graph_remove_group(graph: Rid, group: c_int) void;
+pub extern fn Rnode_graph_get_group_count(graph: Rid) c_int;
+pub extern fn Rnode_graph_get_group(graph: Rid, index: c_int) c_int;
+pub extern fn Rnode_graph_set_group_title(graph: Rid, group: c_int, title: ?[*:0]const u8) void;
+pub extern fn Rnode_graph_get_group_title(graph: Rid, group: c_int) ?[*:0]const u8;
+/// Moves or resizes a group alone: the nodes stay where they are.
+pub extern fn Rnode_graph_set_group_rect(graph: Rid, group: c_int, x: f32, y: f32, width: f32, height: f32) void;
+pub extern fn Rnode_graph_get_group_rect(graph: Rid, group: c_int, x: ?*f32, y: ?*f32, width: ?*f32, height: ?*f32) void;
+/// Color of the frame and of its title; a negative component restores the color of the look.
+pub extern fn Rnode_graph_set_group_color(graph: Rid, group: c_int, r: f32, g: f32, b: f32) void;
+pub extern fn Rnode_graph_is_group_selected(graph: Rid, group: c_int) c_int;
+/// The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group).
+pub extern fn Rnode_graph_get_group_at(graph: Rid, x: f32, y: f32) c_int;
 /// What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit).
 pub extern fn Rnode_graph_set_view(graph: Rid, center_x: f32, center_y: f32, zoom: f32) void;
 pub extern fn Rnode_graph_get_view(graph: Rid, center_x: ?*f32, center_y: ?*f32, zoom: ?*f32) void;
@@ -5790,6 +5810,12 @@ pub extern fn Rnode_graph_from_canvas(graph: Rid, canvas_x: f32, canvas_y: f32, 
 pub extern fn Rnode_graph_frame_all(graph: Rid) void;
 /// R_FALSE hides the grid of dots (shown by default).
 pub extern fn Rnode_graph_set_grid_visible(graph: Rid, visible: c_int) void;
+/// R_TRUE shows the whole graph, small, in the bottom right corner
+/// (Minimap="true" in XML; hidden by default): its nodes in their colors,
+/// and a frame around what the widget shows. A press there brings the
+/// view, a drag moves it. A graph too small for it does not show it.
+pub extern fn Rnode_graph_set_minimap(graph: Rid, visible: c_int) void;
+pub extern fn Rnode_graph_get_minimap(graph: Rid) c_int;
 /// The pulses of light that run along the links, from output to
 /// input. By default they run while the pointer is over the graph, and
 /// the window rests the rest of the time. R_TRUE makes them run all the
@@ -5817,6 +5843,12 @@ pub extern fn Rnode_graph_set_selection_callback(graph: Rid, callback: RNodeGrap
 /// it is removed. Without this callback the Delete key only removes
 /// links: the application decides whether nodes can be deleted.
 pub extern fn Rnode_graph_set_removed_callback(graph: Rid, callback: RNodeGraphItemCallback, user_data: ?*anyopaque) void;
+/// Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual.
+pub extern fn Rnode_graph_set_group_changed_callback(graph: Rid, callback: RNodeGraphItemCallback, user_data: ?*anyopaque) void;
+/// Called when the user deletes a selected group (the Delete key),
+/// before it is removed. Without this callback the Delete key leaves the
+/// groups.
+pub extern fn Rnode_graph_set_group_removed_callback(graph: Rid, callback: RNodeGraphItemCallback, user_data: ?*anyopaque) void;
 /// Called when the user double-clicks a node (to open what it stands for).
 pub extern fn Rnode_graph_set_activated_callback(graph: Rid, callback: RNodeGraphItemCallback, user_data: ?*anyopaque) void;
 pub extern fn Rnode_graph_set_context_callback(graph: Rid, callback: RNodeGraphContextCallback, user_data: ?*anyopaque) void;

@@ -9669,6 +9669,37 @@ foreign import ccall safe "Rnode_graph_get_link_input" rnode_graph_get_link_inpu
 -- | Returns: The link that arrives at an input pin, or 0.
 foreign import ccall safe "Rnode_graph_get_input_link" rnode_graph_get_input_link :: Rid -> CInt -> IO CInt
 
+-- | Adds a group: a titled frame behind the nodes, to say what a part
+-- of the graph is for. Dragged by its title, it takes along the nodes and
+-- the groups that are whole inside it; its corner resizes it. x, y: its
+-- top-left corner on the canvas. Returns its number (never that of a
+-- node), or 0.
+foreign import ccall safe "Rnode_graph_add_group" rnode_graph_add_group :: Rid -> CString -> CFloat -> CFloat -> CFloat -> CFloat -> IO CInt
+
+-- | Removes a group; what it holds stays.
+foreign import ccall safe "Rnode_graph_remove_group" rnode_graph_remove_group :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rnode_graph_get_group_count" rnode_graph_get_group_count :: Rid -> IO CInt
+
+foreign import ccall safe "Rnode_graph_get_group" rnode_graph_get_group :: Rid -> CInt -> IO CInt
+
+foreign import ccall safe "Rnode_graph_set_group_title" rnode_graph_set_group_title :: Rid -> CInt -> CString -> IO ()
+
+foreign import ccall safe "Rnode_graph_get_group_title" rnode_graph_get_group_title :: Rid -> CInt -> IO CString
+
+-- | Moves or resizes a group alone: the nodes stay where they are.
+foreign import ccall safe "Rnode_graph_set_group_rect" rnode_graph_set_group_rect :: Rid -> CInt -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
+
+foreign import ccall safe "Rnode_graph_get_group_rect" rnode_graph_get_group_rect :: Rid -> CInt -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> IO ()
+
+-- | Color of the frame and of its title; a negative component restores the color of the look.
+foreign import ccall safe "Rnode_graph_set_group_color" rnode_graph_set_group_color :: Rid -> CInt -> CFloat -> CFloat -> CFloat -> IO ()
+
+foreign import ccall safe "Rnode_graph_is_group_selected" rnode_graph_is_group_selected :: Rid -> CInt -> IO CInt
+
+-- | The group under a point of the widget (x, y as in the events), the smallest of several, or 0 (a menu for a group).
+foreign import ccall safe "Rnode_graph_get_group_at" rnode_graph_get_group_at :: Rid -> CFloat -> CFloat -> IO CInt
+
 -- | What the middle of the widget shows: a point of the canvas, and how large (1 = one unit per logical unit).
 foreign import ccall safe "Rnode_graph_set_view" rnode_graph_set_view :: Rid -> CFloat -> CFloat -> CFloat -> IO ()
 
@@ -9684,6 +9715,14 @@ foreign import ccall safe "Rnode_graph_frame_all" rnode_graph_frame_all :: Rid -
 
 -- | R_FALSE hides the grid of dots (shown by default).
 foreign import ccall safe "Rnode_graph_set_grid_visible" rnode_graph_set_grid_visible :: Rid -> CInt -> IO ()
+
+-- | R_TRUE shows the whole graph, small, in the bottom right corner
+-- (Minimap="true" in XML; hidden by default): its nodes in their colors,
+-- and a frame around what the widget shows. A press there brings the
+-- view, a drag moves it. A graph too small for it does not show it.
+foreign import ccall safe "Rnode_graph_set_minimap" rnode_graph_set_minimap :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rnode_graph_get_minimap" rnode_graph_get_minimap :: Rid -> IO CInt
 
 -- | The pulses of light that run along the links, from output to
 -- input. By default they run while the pointer is over the graph, and
@@ -9726,6 +9765,14 @@ foreign import ccall safe "Rnode_graph_set_selection_callback" rnode_graph_set_s
 -- it is removed. Without this callback the Delete key only removes
 -- links: the application decides whether nodes can be deleted.
 foreign import ccall safe "Rnode_graph_set_removed_callback" rnode_graph_set_removed_callback :: Rid -> RNodeGraphItemCallback -> Ptr () -> IO ()
+
+-- | Called for each group the user moved or resized, when the button is released; the nodes that moved with it are told as usual.
+foreign import ccall safe "Rnode_graph_set_group_changed_callback" rnode_graph_set_group_changed_callback :: Rid -> RNodeGraphItemCallback -> Ptr () -> IO ()
+
+-- | Called when the user deletes a selected group (the Delete key),
+-- before it is removed. Without this callback the Delete key leaves the
+-- groups.
+foreign import ccall safe "Rnode_graph_set_group_removed_callback" rnode_graph_set_group_removed_callback :: Rid -> RNodeGraphItemCallback -> Ptr () -> IO ()
 
 -- | Called when the user double-clicks a node (to open what it stands for).
 foreign import ccall safe "Rnode_graph_set_activated_callback" rnode_graph_set_activated_callback :: Rid -> RNodeGraphItemCallback -> Ptr () -> IO ()

@@ -1448,12 +1448,25 @@ typedef struct rl_table {
 	int (*Rnode_graph_get_link_output)(Rid, int);
 	int (*Rnode_graph_get_link_input)(Rid, int);
 	int (*Rnode_graph_get_input_link)(Rid, int);
+	int (*Rnode_graph_add_group)(Rid, const char*, float, float, float, float);
+	void (*Rnode_graph_remove_group)(Rid, int);
+	int (*Rnode_graph_get_group_count)(Rid);
+	int (*Rnode_graph_get_group)(Rid, int);
+	void (*Rnode_graph_set_group_title)(Rid, int, const char*);
+	const char* (*Rnode_graph_get_group_title)(Rid, int);
+	void (*Rnode_graph_set_group_rect)(Rid, int, float, float, float, float);
+	void (*Rnode_graph_get_group_rect)(Rid, int, float*, float*, float*, float*);
+	void (*Rnode_graph_set_group_color)(Rid, int, float, float, float);
+	int (*Rnode_graph_is_group_selected)(Rid, int);
+	int (*Rnode_graph_get_group_at)(Rid, float, float);
 	void (*Rnode_graph_set_view)(Rid, float, float, float);
 	void (*Rnode_graph_get_view)(Rid, float*, float*, float*);
 	void (*Rnode_graph_to_canvas)(Rid, float, float, float*, float*);
 	void (*Rnode_graph_from_canvas)(Rid, float, float, float*, float*);
 	void (*Rnode_graph_frame_all)(Rid);
 	void (*Rnode_graph_set_grid_visible)(Rid, int);
+	void (*Rnode_graph_set_minimap)(Rid, int);
+	int (*Rnode_graph_get_minimap)(Rid);
 	void (*Rnode_graph_set_flow_visible)(Rid, int);
 	void (*Rnode_graph_set_read_only)(Rid, int);
 	void (*Rnode_graph_set_preset)(Rid, RVisualPreset);
@@ -1469,6 +1482,8 @@ typedef struct rl_table {
 	void (*Rnode_graph_set_moved_callback)(Rid, RNodeGraphItemCallback, void*);
 	void (*Rnode_graph_set_selection_callback)(Rid, RNodeGraphItemCallback, void*);
 	void (*Rnode_graph_set_removed_callback)(Rid, RNodeGraphItemCallback, void*);
+	void (*Rnode_graph_set_group_changed_callback)(Rid, RNodeGraphItemCallback, void*);
+	void (*Rnode_graph_set_group_removed_callback)(Rid, RNodeGraphItemCallback, void*);
 	void (*Rnode_graph_set_activated_callback)(Rid, RNodeGraphItemCallback, void*);
 	void (*Rnode_graph_set_context_callback)(Rid, RNodeGraphContextCallback, void*);
 	void (*Rnode_graph_set_canvas_activated_callback)(Rid, RNodeGraphPointCallback, void*);
@@ -3246,12 +3261,25 @@ static const struct {
 	{"Rnode_graph_get_link_output", offsetof(rl_table, Rnode_graph_get_link_output)},
 	{"Rnode_graph_get_link_input", offsetof(rl_table, Rnode_graph_get_link_input)},
 	{"Rnode_graph_get_input_link", offsetof(rl_table, Rnode_graph_get_input_link)},
+	{"Rnode_graph_add_group", offsetof(rl_table, Rnode_graph_add_group)},
+	{"Rnode_graph_remove_group", offsetof(rl_table, Rnode_graph_remove_group)},
+	{"Rnode_graph_get_group_count", offsetof(rl_table, Rnode_graph_get_group_count)},
+	{"Rnode_graph_get_group", offsetof(rl_table, Rnode_graph_get_group)},
+	{"Rnode_graph_set_group_title", offsetof(rl_table, Rnode_graph_set_group_title)},
+	{"Rnode_graph_get_group_title", offsetof(rl_table, Rnode_graph_get_group_title)},
+	{"Rnode_graph_set_group_rect", offsetof(rl_table, Rnode_graph_set_group_rect)},
+	{"Rnode_graph_get_group_rect", offsetof(rl_table, Rnode_graph_get_group_rect)},
+	{"Rnode_graph_set_group_color", offsetof(rl_table, Rnode_graph_set_group_color)},
+	{"Rnode_graph_is_group_selected", offsetof(rl_table, Rnode_graph_is_group_selected)},
+	{"Rnode_graph_get_group_at", offsetof(rl_table, Rnode_graph_get_group_at)},
 	{"Rnode_graph_set_view", offsetof(rl_table, Rnode_graph_set_view)},
 	{"Rnode_graph_get_view", offsetof(rl_table, Rnode_graph_get_view)},
 	{"Rnode_graph_to_canvas", offsetof(rl_table, Rnode_graph_to_canvas)},
 	{"Rnode_graph_from_canvas", offsetof(rl_table, Rnode_graph_from_canvas)},
 	{"Rnode_graph_frame_all", offsetof(rl_table, Rnode_graph_frame_all)},
 	{"Rnode_graph_set_grid_visible", offsetof(rl_table, Rnode_graph_set_grid_visible)},
+	{"Rnode_graph_set_minimap", offsetof(rl_table, Rnode_graph_set_minimap)},
+	{"Rnode_graph_get_minimap", offsetof(rl_table, Rnode_graph_get_minimap)},
 	{"Rnode_graph_set_flow_visible", offsetof(rl_table, Rnode_graph_set_flow_visible)},
 	{"Rnode_graph_set_read_only", offsetof(rl_table, Rnode_graph_set_read_only)},
 	{"Rnode_graph_set_preset", offsetof(rl_table, Rnode_graph_set_preset)},
@@ -3267,6 +3295,8 @@ static const struct {
 	{"Rnode_graph_set_moved_callback", offsetof(rl_table, Rnode_graph_set_moved_callback)},
 	{"Rnode_graph_set_selection_callback", offsetof(rl_table, Rnode_graph_set_selection_callback)},
 	{"Rnode_graph_set_removed_callback", offsetof(rl_table, Rnode_graph_set_removed_callback)},
+	{"Rnode_graph_set_group_changed_callback", offsetof(rl_table, Rnode_graph_set_group_changed_callback)},
+	{"Rnode_graph_set_group_removed_callback", offsetof(rl_table, Rnode_graph_set_group_removed_callback)},
 	{"Rnode_graph_set_activated_callback", offsetof(rl_table, Rnode_graph_set_activated_callback)},
 	{"Rnode_graph_set_context_callback", offsetof(rl_table, Rnode_graph_set_context_callback)},
 	{"Rnode_graph_set_canvas_activated_callback", offsetof(rl_table, Rnode_graph_set_canvas_activated_callback)},
@@ -29990,6 +30020,203 @@ static int rl_w_Rnode_graph_get_input_link(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rnode_graph_add_group(lua_State* L) {
+	uint32_t a0;
+	const char* a1;
+	float a2;
+	float a3;
+	float a4;
+	float a5;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 6);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_str(L, 2, NULL);
+	a2 = (float)rl_number(L, 3, NULL);
+	a3 = (float)rl_number(L, 4, NULL);
+	a4 = (float)rl_number(L, 5, NULL);
+	a5 = (float)rl_number(L, 6, NULL);
+	{
+		int value_ = RL(Rnode_graph_add_group)((Rid)a0, a1, (float)a2, (float)a3, (float)a4, (float)a5);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rnode_graph_remove_group(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	RL(Rnode_graph_remove_group)((Rid)a0, (int)a1);
+	return results_;
+}
+
+static int rl_w_Rnode_graph_get_group_count(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		int value_ = RL(Rnode_graph_get_group_count)((Rid)a0);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rnode_graph_get_group(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	{
+		int value_ = RL(Rnode_graph_get_group)((Rid)a0, (int)a1);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rnode_graph_set_group_title(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	const char* a2;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	a2 = rl_str(L, 3, NULL);
+	RL(Rnode_graph_set_group_title)((Rid)a0, (int)a1, a2);
+	return results_;
+}
+
+static int rl_w_Rnode_graph_get_group_title(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	{
+		const char* value_ = RL(Rnode_graph_get_group_title)((Rid)a0, (int)a1);
+		rl_push_text(L, value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rnode_graph_set_group_rect(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	float a2;
+	float a3;
+	float a4;
+	float a5;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 6);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	a2 = (float)rl_number(L, 3, NULL);
+	a3 = (float)rl_number(L, 4, NULL);
+	a4 = (float)rl_number(L, 5, NULL);
+	a5 = (float)rl_number(L, 6, NULL);
+	RL(Rnode_graph_set_group_rect)((Rid)a0, (int)a1, (float)a2, (float)a3, (float)a4, (float)a5);
+	return results_;
+}
+
+static int rl_w_Rnode_graph_get_group_rect(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	float a2;
+	float a3;
+	float a4;
+	float a5;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	memset(&a2, 0, sizeof(a2));
+	memset(&a3, 0, sizeof(a3));
+	memset(&a4, 0, sizeof(a4));
+	memset(&a5, 0, sizeof(a5));
+	RL(Rnode_graph_get_group_rect)((Rid)a0, (int)a1, &a2, &a3, &a4, &a5);
+	luaL_checkstack(L, 6, "raven");
+	lua_pushnumber(L, (lua_Number)a2);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a3);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a4);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a5);
+	results_++;
+	return results_;
+}
+
+static int rl_w_Rnode_graph_set_group_color(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	float a2;
+	float a3;
+	float a4;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 5);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	a2 = (float)rl_number(L, 3, NULL);
+	a3 = (float)rl_number(L, 4, NULL);
+	a4 = (float)rl_number(L, 5, NULL);
+	RL(Rnode_graph_set_group_color)((Rid)a0, (int)a1, (float)a2, (float)a3, (float)a4);
+	return results_;
+}
+
+static int rl_w_Rnode_graph_is_group_selected(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	{
+		int value_ = RL(Rnode_graph_is_group_selected)((Rid)a0, (int)a1);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rnode_graph_get_group_at(lua_State* L) {
+	uint32_t a0;
+	float a1;
+	float a2;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = (float)rl_number(L, 2, NULL);
+	a2 = (float)rl_number(L, 3, NULL);
+	{
+		int value_ = RL(Rnode_graph_get_group_at)((Rid)a0, (float)a1, (float)a2);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
 static int rl_w_Rnode_graph_set_view(lua_State* L) {
 	uint32_t a0;
 	float a1;
@@ -30094,6 +30321,32 @@ static int rl_w_Rnode_graph_set_grid_visible(lua_State* L) {
 	a0 = rl_u32(L, 1, NULL);
 	a1 = rl_int(L, 2, NULL);
 	RL(Rnode_graph_set_grid_visible)((Rid)a0, (int)a1);
+	return results_;
+}
+
+static int rl_w_Rnode_graph_set_minimap(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	RL(Rnode_graph_set_minimap)((Rid)a0, (int)a1);
+	return results_;
+}
+
+static int rl_w_Rnode_graph_get_minimap(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		int value_ = RL(Rnode_graph_get_minimap)((Rid)a0);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
 	return results_;
 }
 
@@ -30337,6 +30590,46 @@ static int rl_w_Rnode_graph_set_removed_callback(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rnode_graph_set_group_changed_callback(lua_State* L) {
+	uint32_t a0;
+	void* a2;
+	rl_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	k0_ = rl_callback_arg(L, 2, &n0_);
+	a2 = lua_touserdata(L, 3);
+	if ((k0_ == RL_CALLBACK_FUNCTION) && RL(Rwidget_is_valid)(a0)) {
+		cb_ = rl_cb_new(L, 2, 0, 3);
+	}
+	RL(Rnode_graph_set_group_changed_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RNodeGraphItemCallback)rl_t_RNodeGraphItemCallback : (RNodeGraphItemCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rl_bind(a0, RL_OWNER_WIDGET, 109, NULL, cb_);
+	return results_;
+}
+
+static int rl_w_Rnode_graph_set_group_removed_callback(lua_State* L) {
+	uint32_t a0;
+	void* a2;
+	rl_cb* cb_ = NULL;
+	void* n0_;
+	int k0_;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	k0_ = rl_callback_arg(L, 2, &n0_);
+	a2 = lua_touserdata(L, 3);
+	if ((k0_ == RL_CALLBACK_FUNCTION) && RL(Rwidget_is_valid)(a0)) {
+		cb_ = rl_cb_new(L, 2, 0, 3);
+	}
+	RL(Rnode_graph_set_group_removed_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RNodeGraphItemCallback)rl_t_RNodeGraphItemCallback : (RNodeGraphItemCallback)n0_, cb_ ? (void*)cb_ : a2);
+	rl_bind(a0, RL_OWNER_WIDGET, 110, NULL, cb_);
+	return results_;
+}
+
 static int rl_w_Rnode_graph_set_activated_callback(lua_State* L) {
 	uint32_t a0;
 	void* a2;
@@ -30353,7 +30646,7 @@ static int rl_w_Rnode_graph_set_activated_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rnode_graph_set_activated_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RNodeGraphItemCallback)rl_t_RNodeGraphItemCallback : (RNodeGraphItemCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 109, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 111, NULL, cb_);
 	return results_;
 }
 
@@ -30373,7 +30666,7 @@ static int rl_w_Rnode_graph_set_context_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rnode_graph_set_context_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RNodeGraphContextCallback)rl_t_RNodeGraphContextCallback : (RNodeGraphContextCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 110, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 112, NULL, cb_);
 	return results_;
 }
 
@@ -30393,7 +30686,7 @@ static int rl_w_Rnode_graph_set_canvas_activated_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rnode_graph_set_canvas_activated_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RNodeGraphPointCallback)rl_t_RNodeGraphPointCallback : (RNodeGraphPointCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 111, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 113, NULL, cb_);
 	return results_;
 }
 
@@ -30413,7 +30706,7 @@ static int rl_w_Rnode_graph_set_wire_dropped_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rnode_graph_set_wire_dropped_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RNodeGraphPointCallback)rl_t_RNodeGraphPointCallback : (RNodeGraphPointCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 112, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 114, NULL, cb_);
 	return results_;
 }
 
@@ -30433,7 +30726,7 @@ static int rl_w_Rnode_graph_set_pin_clicked_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rnode_graph_set_pin_clicked_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RNodeGraphPointCallback)rl_t_RNodeGraphPointCallback : (RNodeGraphPointCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 113, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 115, NULL, cb_);
 	return results_;
 }
 
@@ -31134,7 +31427,7 @@ static int rl_w_Rblock_editor_set_changed_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rblock_editor_set_changed_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RBlockEditorCallback)rl_t_RBlockEditorCallback : (RBlockEditorCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 114, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 116, NULL, cb_);
 	return results_;
 }
 
@@ -31154,7 +31447,7 @@ static int rl_w_Rblock_editor_set_clicked_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rblock_editor_set_clicked_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RBlockEditorCallback)rl_t_RBlockEditorCallback : (RBlockEditorCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 115, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 117, NULL, cb_);
 	return results_;
 }
 
@@ -31174,7 +31467,7 @@ static int rl_w_Rblock_editor_set_context_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rblock_editor_set_context_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RBlockEditorContextCallback)rl_t_RBlockEditorContextCallback : (RBlockEditorContextCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 116, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 118, NULL, cb_);
 	return results_;
 }
 
@@ -31815,7 +32108,7 @@ static int rl_w_Rdiff_view_set_line_clicked_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rdiff_view_set_line_clicked_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RDiffViewLineCallback)rl_t_RDiffViewLineCallback : (RDiffViewLineCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 117, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 119, NULL, cb_);
 	return results_;
 }
 
@@ -32218,13 +32511,13 @@ static int rl_w_Rdialog_open(lua_State* L) {
 	a1 = rl_u32(L, 2, NULL);
 	k0_ = rl_callback_arg(L, 3, &n0_);
 	a3 = lua_touserdata(L, 4);
-	if ((k0_ == RL_CALLBACK_FUNCTION) && RL(Rwindow_is_valid)(a0) && RL(Rwidget_is_valid)(a1) && !rl_dialog_pending(a1, 118)) {
+	if ((k0_ == RL_CALLBACK_FUNCTION) && RL(Rwindow_is_valid)(a0) && RL(Rwidget_is_valid)(a1) && !rl_dialog_pending(a1, 120)) {
 		cb_ = rl_cb_new(L, 3, 0, 4);
 	}
 	RL(Rdialog_open)((Rid)a0, (Rid)a1, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RDialogClosedCallback)rl_t_RDialogClosedCallback : (RDialogClosedCallback)n0_, cb_ ? (void*)cb_ : a3);
 	if (cb_) {
 		cb_->once = 1;
-		rl_bind(a1, RL_OWNER_WIDGET, 118, NULL, cb_);
+		rl_bind(a1, RL_OWNER_WIDGET, 120, NULL, cb_);
 	}
 	return results_;
 }
@@ -32279,7 +32572,7 @@ static int rl_w_Rpopup_open(lua_State* L) {
 		cb_ = rl_cb_new(L, 5, 0, 6);
 	}
 	RL(Rpopup_open)((Rid)a0, (Rid)a1, (float)a2, (float)a3, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RDialogClosedCallback)rl_t_RDialogClosedCallback : (RDialogClosedCallback)n0_, cb_ ? (void*)cb_ : a5);
-	rl_bind(a0, RL_OWNER_WIDGET, 119, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 121, NULL, cb_);
 	return results_;
 }
 
@@ -32729,7 +33022,7 @@ static int rl_w_Rfile_browser_set_accepted_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rfile_browser_set_accepted_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RFileBrowserCallback)rl_t_RFileBrowserCallback : (RFileBrowserCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 120, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 122, NULL, cb_);
 	return results_;
 }
 
@@ -32749,7 +33042,7 @@ static int rl_w_Rfile_browser_set_cancelled_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rfile_browser_set_cancelled_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RFileBrowserCallback)rl_t_RFileBrowserCallback : (RFileBrowserCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 121, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 123, NULL, cb_);
 	return results_;
 }
 
@@ -32769,7 +33062,7 @@ static int rl_w_Rfile_browser_set_selection_changed_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rfile_browser_set_selection_changed_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RFileBrowserCallback)rl_t_RFileBrowserCallback : (RFileBrowserCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 122, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 124, NULL, cb_);
 	return results_;
 }
 
@@ -32816,7 +33109,7 @@ static int rl_w_Rnotification_set_fallback(lua_State* L) {
 		cb_ = rl_cb_new(L, 1, 0, 2);
 	}
 	RL(Rnotification_set_fallback)(cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RNotificationFallback)rl_t_RNotificationFallback : (RNotificationFallback)n0_, cb_ ? (void*)cb_ : a1);
-	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 123, NULL, cb_);
+	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 125, NULL, cb_);
 	return results_;
 }
 
@@ -32834,7 +33127,7 @@ static int rl_w_Rnotification_set_clicked_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 1, 0, 2);
 	}
 	RL(Rnotification_set_clicked_callback)(cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RNotificationClickedCallback)rl_t_RNotificationClickedCallback : (RNotificationClickedCallback)n0_, cb_ ? (void*)cb_ : a1);
-	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 124, NULL, cb_);
+	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 126, NULL, cb_);
 	return results_;
 }
 
@@ -32882,7 +33175,7 @@ static int rl_w_Rnotification_set_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 1, 0, 2);
 	}
 	RL(Rnotification_set_callback)(cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RNotificationCallback)rl_t_RNotificationCallback : (RNotificationCallback)n0_, cb_ ? (void*)cb_ : a1);
-	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 125, NULL, cb_);
+	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 127, NULL, cb_);
 	return results_;
 }
 
@@ -33241,7 +33534,7 @@ static int rl_w_Rdevice_set_restored_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 1, 0, 2);
 	}
 	RL(Rdevice_set_restored_callback)(cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RDeviceRestoredCallback)rl_t_RDeviceRestoredCallback : (RDeviceRestoredCallback)n0_, cb_ ? (void*)cb_ : a1);
-	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 134, NULL, cb_);
+	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 136, NULL, cb_);
 	return results_;
 }
 
@@ -33372,7 +33665,7 @@ static int rl_w_Rviewport_set_resize_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rviewport_set_resize_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RViewportResizeCallback)rl_t_RViewportResizeCallback : (RViewportResizeCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 135, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 137, NULL, cb_);
 	return results_;
 }
 
@@ -33404,7 +33697,7 @@ static int rl_w_Rcustom_set_paint_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rcustom_set_paint_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RPaintCallback)rl_t_RPaintCallback : (RPaintCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 136, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 138, NULL, cb_);
 	return results_;
 }
 
@@ -33424,7 +33717,7 @@ static int rl_w_Rcustom_set_measure_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rcustom_set_measure_callback)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RMeasureCallback)rl_t_RMeasureCallback : (RMeasureCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 137, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 139, NULL, cb_);
 	return results_;
 }
 
@@ -34186,7 +34479,7 @@ static int rl_w_Rxml_set_reload_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 1, 0, 2);
 	}
 	RL(Rxml_set_reload_callback)(cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RXmlReloadCallback)rl_t_RXmlReloadCallback : (RXmlReloadCallback)n0_, cb_ ? (void*)cb_ : a1);
-	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 138, NULL, cb_);
+	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 140, NULL, cb_);
 	return results_;
 }
 
@@ -34307,7 +34600,7 @@ static int rl_w_Rxml_register_tag(lua_State* L) {
 			rl_cb_release(cb_);
 			cb_ = NULL;
 		}
-		if (a0 && a0[0]) rl_bind(rl_name_key(a0), RL_OWNER_PLAIN, 139, a0, cb_);
+		if (a0 && a0[0]) rl_bind(rl_name_key(a0), RL_OWNER_PLAIN, 141, a0, cb_);
 		lua_pushinteger(L, (lua_Integer)value_);
 		results_++;
 	}
@@ -34321,7 +34614,7 @@ static int rl_w_Rxml_unregister_tag(lua_State* L) {
 	lua_settop(L, 1);
 	a0 = rl_str(L, 1, NULL);
 	RL(Rxml_unregister_tag)(a0);
-	if (a0 && a0[0]) rl_bind(rl_name_key(a0), RL_OWNER_PLAIN, 139, a0, NULL);
+	if (a0 && a0[0]) rl_bind(rl_name_key(a0), RL_OWNER_PLAIN, 141, a0, NULL);
 	return results_;
 }
 
@@ -35152,7 +35445,7 @@ static int rl_w_Rscript_set_log_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 1, 0, 2);
 	}
 	RL(Rscript_set_log_callback)(cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RScriptLogCallback)rl_t_RScriptLogCallback : (RScriptLogCallback)n0_, cb_ ? (void*)cb_ : a1);
-	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 140, NULL, cb_);
+	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 142, NULL, cb_);
 	return results_;
 }
 
@@ -35170,7 +35463,7 @@ static int rl_w_Rscript_set_diagnostic_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 1, 0, 2);
 	}
 	RL(Rscript_set_diagnostic_callback)(cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RScriptDiagnosticCallback)rl_t_RScriptDiagnosticCallback : (RScriptDiagnosticCallback)n0_, cb_ ? (void*)cb_ : a1);
-	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 141, NULL, cb_);
+	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 143, NULL, cb_);
 	return results_;
 }
 
@@ -35321,7 +35614,7 @@ static int rl_w_Rlocale_set_changed_callback(lua_State* L) {
 		cb_ = rl_cb_new(L, 1, 0, 2);
 	}
 	RL(Rlocale_set_changed_callback)(cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RLocaleChangedCallback)rl_t_RLocaleChangedCallback : (RLocaleChangedCallback)n0_, cb_ ? (void*)cb_ : a1);
-	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 142, NULL, cb_);
+	rl_bind(RL_KEY_APPLICATION, RL_OWNER_PLAIN, 144, NULL, cb_);
 	return results_;
 }
 
@@ -35911,7 +36204,7 @@ static int rl_w_Rwidget_set_accessible_action(lua_State* L) {
 		cb_ = rl_cb_new(L, 2, 0, 3);
 	}
 	RL(Rwidget_set_accessible_action)((Rid)a0, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RAccessiblePressCallback)rl_t_RAccessiblePressCallback : (RAccessiblePressCallback)n0_, cb_ ? (void*)cb_ : a2);
-	rl_bind(a0, RL_OWNER_WIDGET, 143, NULL, cb_);
+	rl_bind(a0, RL_OWNER_WIDGET, 145, NULL, cb_);
 	return results_;
 }
 
@@ -38103,12 +38396,25 @@ static const luaL_Reg rl_functions[] = {
 	{"Rnode_graph_get_link_output", rl_w_Rnode_graph_get_link_output},
 	{"Rnode_graph_get_link_input", rl_w_Rnode_graph_get_link_input},
 	{"Rnode_graph_get_input_link", rl_w_Rnode_graph_get_input_link},
+	{"Rnode_graph_add_group", rl_w_Rnode_graph_add_group},
+	{"Rnode_graph_remove_group", rl_w_Rnode_graph_remove_group},
+	{"Rnode_graph_get_group_count", rl_w_Rnode_graph_get_group_count},
+	{"Rnode_graph_get_group", rl_w_Rnode_graph_get_group},
+	{"Rnode_graph_set_group_title", rl_w_Rnode_graph_set_group_title},
+	{"Rnode_graph_get_group_title", rl_w_Rnode_graph_get_group_title},
+	{"Rnode_graph_set_group_rect", rl_w_Rnode_graph_set_group_rect},
+	{"Rnode_graph_get_group_rect", rl_w_Rnode_graph_get_group_rect},
+	{"Rnode_graph_set_group_color", rl_w_Rnode_graph_set_group_color},
+	{"Rnode_graph_is_group_selected", rl_w_Rnode_graph_is_group_selected},
+	{"Rnode_graph_get_group_at", rl_w_Rnode_graph_get_group_at},
 	{"Rnode_graph_set_view", rl_w_Rnode_graph_set_view},
 	{"Rnode_graph_get_view", rl_w_Rnode_graph_get_view},
 	{"Rnode_graph_to_canvas", rl_w_Rnode_graph_to_canvas},
 	{"Rnode_graph_from_canvas", rl_w_Rnode_graph_from_canvas},
 	{"Rnode_graph_frame_all", rl_w_Rnode_graph_frame_all},
 	{"Rnode_graph_set_grid_visible", rl_w_Rnode_graph_set_grid_visible},
+	{"Rnode_graph_set_minimap", rl_w_Rnode_graph_set_minimap},
+	{"Rnode_graph_get_minimap", rl_w_Rnode_graph_get_minimap},
 	{"Rnode_graph_set_flow_visible", rl_w_Rnode_graph_set_flow_visible},
 	{"Rnode_graph_set_read_only", rl_w_Rnode_graph_set_read_only},
 	{"Rnode_graph_set_preset", rl_w_Rnode_graph_set_preset},
@@ -38124,6 +38430,8 @@ static const luaL_Reg rl_functions[] = {
 	{"Rnode_graph_set_moved_callback", rl_w_Rnode_graph_set_moved_callback},
 	{"Rnode_graph_set_selection_callback", rl_w_Rnode_graph_set_selection_callback},
 	{"Rnode_graph_set_removed_callback", rl_w_Rnode_graph_set_removed_callback},
+	{"Rnode_graph_set_group_changed_callback", rl_w_Rnode_graph_set_group_changed_callback},
+	{"Rnode_graph_set_group_removed_callback", rl_w_Rnode_graph_set_group_removed_callback},
 	{"Rnode_graph_set_activated_callback", rl_w_Rnode_graph_set_activated_callback},
 	{"Rnode_graph_set_context_callback", rl_w_Rnode_graph_set_context_callback},
 	{"Rnode_graph_set_canvas_activated_callback", rl_w_Rnode_graph_set_canvas_activated_callback},
