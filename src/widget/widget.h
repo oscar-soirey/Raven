@@ -41,6 +41,7 @@ struct rvn_xml_node_t;
 #define RVN_WF_WINDOW_DRAG   (1u << 12) /* part of the title bar of a window with a custom header */
 #define RVN_WF_NO_TAB        (1u << 13) /* focusable with a click, but Tab passes it by (a selectable label) */
 #define RVN_WF_FLOAT_LAYER   (1u << 14) /* logical child painted/hit-tested by its window above the content */
+#define RVN_WF_FILTERED      (1u << 15) /* left out by the search of the container it is in (widgets/search.c): as if collapsed */
 #define RVN_WF_LAYOUT_DIRTY  (RVN_WF_MEASURE_DIRTY | RVN_WF_ARRANGE_DIRTY)
 
 /* class traits (rvn_widget_class_t::flags) */
@@ -231,6 +232,8 @@ typedef struct rvn_widget_class_t {
 	int  (*touch_drags)(rvn_widget_t* widget, float x, float y);
 	/** Text whose selection a finger takes (handles, the edit menu of the system); NULL: none. */
 	const rvn_text_touch_ops_t* text_touch;
+	/** What a search bar filters of the widget (widgets/search.c); NULL: it cannot be searched. */
+	const struct rvn_search_ops_t* search;
 } rvn_widget_class_t;
 
 /** What a widget was told about fingers and pens (widget/touch.c), allocated on first use. */
@@ -336,6 +339,8 @@ struct rvn_widget_t {
 	rvn_fx_t* fx;
 	/** Fingers and pens, allocated on first use (widget/touch.c). */
 	rvn_widget_touch_t* touch;
+	/** The search of the widget (Rwidget_set_searchable), allocated on first use (widgets/search.c). */
+	struct rvn_search_t* search;
 
 	/** Number of widgets in the subtree, this one included. */
 	uint32_t subtree_count;
@@ -379,6 +384,8 @@ void rvn_widget_destroy(rvn_widget_t* widget);
 /** @param index Position among the children, or -1 to append. */
 /** R_FALSE when the destroy callbacks of the child replaced (single-child containers) destroyed the parent or the child. */
 int rvn_widget_add_child(rvn_widget_t* parent, rvn_widget_t* child, int index);
+/** Makes a widget a part of another one that is not among its children (its search field): it has its window, its theme, its font. */
+void rvn_widget_adopt(rvn_widget_t* owner, rvn_widget_t* part);
 /** Removes the widget from its parent without destroying it. */
 void rvn_widget_detach(rvn_widget_t* widget);
 /** A widget whose paint must run on the UI thread from now on (+1) or no longer (-1): RVN_CF_UI_PAINT for one widget. */
@@ -422,7 +429,9 @@ rvn_vec2_t rvn_widget_measure_slot(rvn_widget_t* child);
 void rvn_widget_arrange(rvn_widget_t* widget, float x, float y, float width, float height);
 /** Places a child inside `area` according to its slot padding and alignment. */
 void rvn_widget_arrange_slot(rvn_widget_t* child, rvn_rect_t area);
-RVN_INLINE int rvn_widget_collapsed(const rvn_widget_t* widget) { return widget->visibility == R_COLLAPSED; }
+RVN_INLINE int rvn_widget_collapsed(const rvn_widget_t* widget) {
+	return widget->visibility == R_COLLAPSED || (widget->flags & RVN_WF_FILTERED) != 0;
+}
 
 /* ---------------------------------------------------------------------------
  *  Style (widget/style.c)

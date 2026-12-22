@@ -10,6 +10,7 @@
  */
 
 #include "common.h"
+#include "search.h"
 
 static int rvn_box_is_vertical(const rvn_widget_t* widget) {
 	return widget->cls->type == R_WIDGET_VBOX;
@@ -102,7 +103,8 @@ const rvn_widget_class_t rvn_class_vbox = {
 	.flags = RVN_CF_NO_HIT,
 	.measure = rvn_box_measure,
 	.arrange = rvn_box_arrange,
-	.set_attribute = rvn_box_set_attribute
+	.set_attribute = rvn_box_set_attribute,
+	.search = &rvn_search_children
 };
 
 const rvn_widget_class_t rvn_class_hbox = {
@@ -112,7 +114,8 @@ const rvn_widget_class_t rvn_class_hbox = {
 	.flags = RVN_CF_NO_HIT,
 	.measure = rvn_box_measure,
 	.arrange = rvn_box_arrange,
-	.set_attribute = rvn_box_set_attribute
+	.set_attribute = rvn_box_set_attribute,
+	.search = &rvn_search_children
 };
 
 /* ---------------------------------------------------------------------------

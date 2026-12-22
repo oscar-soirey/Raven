@@ -9,6 +9,7 @@
 #include "../widget/widget.h"
 #include "../widgets/common.h"
 #include "../platform/platform.h"
+#include "../widgets/search.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -352,7 +353,7 @@ static int rvn_a11y_is_leaf(RAccessibleRole role) {
 }
 
 static int rvn_a11y_visible(const rvn_widget_t* widget) {
-	return widget->visibility == R_VISIBLE && !(widget->a11y && widget->a11y->hidden);
+	return widget->visibility == R_VISIBLE && !(widget->flags & RVN_WF_FILTERED) && !(widget->a11y && widget->a11y->hidden);
 }
 
 /* A widget that is a node: shown, not hidden, not inside a leaf, with a role. */
@@ -369,6 +370,11 @@ static int rvn_a11y_exposed(const rvn_widget_t* widget) {
 /* The exposed children of a widget, the layout widgets flattened. Returns the count; fills out[0..max). */
 static int rvn_a11y_collect(const rvn_widget_t* widget, rvn_widget_t** out, int max, int count) {
 	uint32_t i;
+	/* its search field first, which is not among its children */
+	if (widget->search && rvn_search_field(widget)) {
+		if (out && count < max) out[count] = rvn_search_field(widget);
+		count++;
+	}
 	for (i = 0; i < widget->child_count; i++) {
 		rvn_widget_t* child = widget->children[i];
 		if (!rvn_a11y_visible(child) || (child->flags & RVN_WF_DEAD)) continue;
@@ -403,16 +409,26 @@ static int rvn_a11y_item_count(const rvn_widget_t* widget) {
 	}
 }
 
+/* Those of them that are shown: a search leaves the others out, and they keep their index. */
+static int rvn_a11y_item_shown(const rvn_widget_t* widget) {
+	return rvn_search_shown(widget, rvn_a11y_item_count(widget));
+}
+
 static int rvn_a11y_widget_child_count(const rvn_widget_t* widget) {
 	if (rvn_a11y_is_leaf(rvn_a11y_role_of(widget))) return 0;
-	return rvn_a11y_item_count(widget) + rvn_a11y_collect(widget, NULL, 0, 0);
+	return rvn_a11y_item_shown(widget) + rvn_a11y_collect(widget, NULL, 0, 0);
 }
 
 static rvn_a11y_id_t rvn_a11y_widget_child(const rvn_widget_t* widget, int index) {
-	int items = rvn_a11y_item_count(widget), count;
+	int items = rvn_a11y_item_shown(widget), count;
 	rvn_widget_t* found[1];
 	if (index < 0) return 0;
-	if (index < items) return rvn_a11y_make_item(widget->id, index);
+	/* (the search field is read before the rows it filters) */
+	if (items > 0 && rvn_search_field(widget)) {
+		if (index == 0) return rvn_search_field(widget)->id;
+		if (index <= items) index--;
+	}
+	if (index < items) return rvn_a11y_make_item(widget->id, rvn_search_row(widget, index));
 	index -= items;
 	/* (the children before the one asked for are counted, not kept) */
 	{
@@ -504,7 +520,10 @@ int rvn_a11y_exists(rvn_a11y_id_t id) {
 	if (rvn_a11y_as_window(id)) return R_TRUE;
 	widget = rvn_a11y_as_widget(id);
 	if (!widget || !widget->window) return R_FALSE;
-	if (rvn_a11y_item(id) >= 0) return rvn_a11y_item(id) < rvn_a11y_item_count(widget);
+	if (rvn_a11y_item(id) >= 0) {
+		int item = rvn_a11y_item(id);
+		return item < rvn_a11y_item_count(widget) && rvn_search_is_shown(widget, item);
+	}
 	return rvn_a11y_exposed(widget);
 }
 
@@ -558,6 +577,10 @@ int rvn_a11y_index_in_parent(rvn_a11y_id_t id) {
 static rvn_widget_t* rvn_a11y_deepest(rvn_widget_t* widget, float x, float y) {
 	uint32_t i;
 	if (!rvn_a11y_visible(widget)) return NULL;
+	if (widget->search && y < 0.0f && rvn_search_field(widget)) {
+		rvn_widget_t* field = rvn_search_field(widget);
+		return rvn_a11y_deepest(field, x - field->rect.x, y - field->rect.y);
+	}
 	if (x < 0.0f || y < 0.0f || x > widget->rect.w || y > widget->rect.h) return NULL;
 	for (i = widget->child_count; i > 0; i--) {
 		rvn_widget_t* child = widget->children[i - 1];
@@ -604,11 +627,11 @@ rvn_a11y_id_t rvn_a11y_focus(Rid id) {
 	/* the selected row of a list that has the focus */
 	if (window->focus->cls->type == R_WIDGET_LIST_VIEW) {
 		int selected = Rlist_view_get_selected(window->focus->id);
-		if (selected >= 0) return rvn_a11y_make_item(window->focus->id, selected);
+		if (rvn_search_is_shown(window->focus, selected)) return rvn_a11y_make_item(window->focus->id, selected);
 	}
 	if (window->focus->cls->type == R_WIDGET_TABLE || window->focus->cls->type == R_WIDGET_TREE_TABLE) {
 		int selected = rvn_table_cursor_row(window->focus);
-		if (selected >= 0) return rvn_a11y_make_item(window->focus->id, selected);
+		if (rvn_search_is_shown(window->focus, selected)) return rvn_a11y_make_item(window->focus->id, selected);
 	}
 	/* a combo box (or its text field) with its list open: the highlighted row of the list */
 	{
@@ -650,7 +673,8 @@ static const rvn_widget_t* rvn_a11y_label_before(const rvn_widget_t* widget) {
 		for (i = 0; i < parent->child_count; i++) if (parent->children[i] == walk) at = i;
 		while (at > 0) {
 			const rvn_widget_t* before = parent->children[--at];
-			if (!rvn_a11y_visible(before)) continue;
+			/* (one that a search hides counts: the name of a field does not depend on what is typed) */
+			if (before->visibility != R_VISIBLE || (before->a11y && before->a11y->hidden)) continue;
 			if (before->cls->type == R_WIDGET_LABEL) return before;
 			/* a label inside a box of layout before it (a row of a form), not inside a button */
 			if (before->child_count == 1 && before->children[0]->cls->type == R_WIDGET_LABEL && rvn_a11y_role_of(before) == R_ROLE_NONE)

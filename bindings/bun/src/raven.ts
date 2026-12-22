@@ -519,6 +519,18 @@ const _symbols = {
 	Rwidget_get_theme: { args: ["u32"], returns: "cstring" },
 	Rwidget_set_font: { args: ["u32", "u32"], returns: "void" },
 	Rwidget_get_font: { args: ["u32"], returns: "u32" },
+	Rwidget_set_searchable: { args: ["u32", "i32"], returns: "void" },
+	Rwidget_is_searchable: { args: ["u32"], returns: "i32" },
+	Rwidget_set_search_text: { args: ["u32", "ptr"], returns: "void" },
+	Rwidget_get_search_text: { args: ["u32"], returns: "cstring" },
+	Rwidget_set_search_placeholder: { args: ["u32", "ptr"], returns: "void" },
+	Rwidget_get_search_field: { args: ["u32"], returns: "u32" },
+	Rwidget_get_search_count: { args: ["u32"], returns: "i32" },
+	Rwidget_is_searching: { args: ["u32"], returns: "i32" },
+	Rwidget_refresh_search: { args: ["u32"], returns: "void" },
+	Rwidget_set_search_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rsearch_bar_set_target: { args: ["u32", "u32"], returns: "void" },
+	Rsearch_bar_get_target: { args: ["u32"], returns: "u32" },
 	Rpanel_set_spacing: { args: ["u32", "f32"], returns: "void" },
 	Rpanel_get_spacing: { args: ["u32"], returns: "f32" },
 	Rgrid_set_column_fill: { args: ["u32", "i32", "f32"], returns: "void" },
@@ -3160,6 +3172,8 @@ export enum RWidgetType {
 	R_WIDGET_RICH_TEXT_EDITOR = 0x023B,
 	/** The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND). */
 	R_WIDGET_VIDEO_VIEW = 0x023C,
+	/** A search field that filters a list or a container elsewhere in the window (Rsearch_bar_set_target). */
+	R_WIDGET_SEARCH_BAR = 0x023D,
 }
 
 export const R_WIDGET_VBOX = RWidgetType.R_WIDGET_VBOX;
@@ -3223,6 +3237,7 @@ export const R_WIDGET_MERMAID_VIEW = RWidgetType.R_WIDGET_MERMAID_VIEW;
 export const R_WIDGET_TREE_TABLE = RWidgetType.R_WIDGET_TREE_TABLE;
 export const R_WIDGET_RICH_TEXT_EDITOR = RWidgetType.R_WIDGET_RICH_TEXT_EDITOR;
 export const R_WIDGET_VIDEO_VIEW = RWidgetType.R_WIDGET_VIDEO_VIEW;
+export const R_WIDGET_SEARCH_BAR = RWidgetType.R_WIDGET_SEARCH_BAR;
 
 export enum RHAlign {
 	R_HALIGN_FILL = 0x0240,
@@ -7814,6 +7829,22 @@ function _adapt_RWidgetEventCallback(function_: RWidgetEventCallback | Pointer |
 	}, { args: ["u32", "ptr", "ptr"], returns: "i32", threadsafe }));
 }
 
+/** `count` as Rwidget_get_search_count: -1 when the field was emptied. */
+export type RSearchCallback = (widget: Rid, text: string | null, count: number, user_data: Pointer | null) => void;
+
+function _adapt_RSearchCallback(function_: RSearchCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	return _keep(new _JSCallback((widget: number, text: Pointer | null, count: number, user_data: Pointer | null): void => {
+		try {
+			function_(widget, _text(text), count, user_data);
+		} catch (error) {
+			_report(error as Error);
+		}
+	}, { args: ["u32", "ptr", "i32", "ptr"], returns: "void", threadsafe }));
+}
+
 export type RTabChangedCallback = (tab_view: Rid, index: number, user_data: Pointer | null) => void;
 
 function _adapt_RTabChangedCallback(function_: RTabChangedCallback | Pointer | null, threadsafe = false): Pointer | null {
@@ -12035,6 +12066,82 @@ export function Rwidget_set_font(widget: Rid, font: Rid): void {
 /** Returns: The font given to the widget itself, or R_INVALID_ID. */
 export function Rwidget_get_font(widget: Rid): Rid {
 	return _lib.Rwidget_get_font(widget);
+}
+
+/**
+ * Shows a search field above the content of the widget, or removes
+ * it (what was searched is forgotten). Default R_FALSE.
+ * The rectangle of the widget (Rwidget_get_rect, the points of its events)
+ * is then the part under the field.
+ */
+export function Rwidget_set_searchable(widget: Rid, searchable: number): void {
+	_lib.Rwidget_set_searchable(widget, searchable);
+}
+
+/** Returns: R_TRUE when the widget has a search field above its content. */
+export function Rwidget_is_searchable(widget: Rid): number {
+	return _lib.Rwidget_is_searchable(widget);
+}
+
+/**
+ * Searches as if the text was typed, with or without a field;
+ * NULL or "" shows everything again.
+ */
+export function Rwidget_set_search_text(widget: Rid, text: string | null): void {
+	_lib.Rwidget_set_search_text(widget, _s(text));
+}
+
+/** Returns: What is searched, "" for nothing. Valid until it changes. */
+export function Rwidget_get_search_text(widget: Rid): string | null {
+	return _lib.Rwidget_get_search_text(widget);
+}
+
+/** Text of the empty field, also its name for a screen reader. NULL: "Search", translated (Raven.Search). */
+export function Rwidget_set_search_placeholder(widget: Rid, text: string | null): void {
+	_lib.Rwidget_set_search_placeholder(widget, _s(text));
+}
+
+/** Returns: The TextInput of the search field (to give it the focus, a class), or R_INVALID_ID. */
+export function Rwidget_get_search_field(widget: Rid): Rid {
+	return _lib.Rwidget_get_search_field(widget);
+}
+
+/**
+ * Returns: How many items (rows, nodes, tiles, children) match, -1 when
+ * nothing is searched. It grows while Rwidget_is_searching.
+ */
+export function Rwidget_get_search_count(widget: Rid): number {
+	return _lib.Rwidget_get_search_count(widget);
+}
+
+/** Returns: R_TRUE while rows of the application are still to be looked at. */
+export function Rwidget_is_searching(widget: Rid): number {
+	return _lib.Rwidget_is_searching(widget);
+}
+
+/** Searches again: the texts a callback gives are not the same any more. */
+export function Rwidget_refresh_search(widget: Rid): void {
+	_lib.Rwidget_refresh_search(widget);
+}
+
+/** Called when the text searched or the number of matches changes. */
+export function Rwidget_set_search_callback(widget: Rid, callback: RSearchCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rwidget_set_search_callback(widget, _adapt_RSearchCallback(callback), user_data);
+}
+
+/**
+ * SearchBar (XML <SearchBar For="name"/>): the field alone, for a
+ * toolbar, that filters `target`. The search functions above, called with
+ * the SearchBar, act on its target.
+ * target R_INVALID_ID: none.
+ */
+export function Rsearch_bar_set_target(bar: Rid, target: Rid): void {
+	_lib.Rsearch_bar_set_target(bar, target);
+}
+
+/** Returns: What it filters, looked for by its name when XML gave one; R_INVALID_ID for none. */
+export function Rsearch_bar_get_target(bar: Rid): Rid {
+	return _lib.Rsearch_bar_get_target(bar);
 }
 
 /** Gap inserted between neighbouring children. */

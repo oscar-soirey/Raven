@@ -160,7 +160,15 @@ static const rvn_schema_attribute_t g_window[] = {
 	T("Remember", "A key: the window comes back at the next launch with the size, place and maximized state the user left it in, and its named widgets as they were (Rwindow_set_remember)."),
 };
 
-static const rvn_schema_attribute_t g_box[] = { N("Spacing", "Space between the children.") };
+/* what every list and every container of widgets that can be searched takes (widgets/search.c) */
+#define SEARCH \
+	B("Searchable", "A search field above the content filters it as one types, without regard to case or accents; Ctrl/Cmd+F goes to it."), \
+	T("SearchPlaceholder", "Text shown in the empty search field (\"Search\" by default).")
+
+static const rvn_schema_attribute_t g_box[] = {
+	N("Spacing", "Space between the children."),
+	SEARCH,
+};
 static const rvn_schema_attribute_t g_grid[] = {
 	T("Columns", "Share of the width of each column: \"0,1,2\" (0 = the size of its content)."),
 	T("Rows", "Share of the height of each row."),
@@ -191,6 +199,7 @@ static const rvn_schema_attribute_t g_scroll_box[] = {
 	C("Orientation", ORIENTATION, "The way the content scrolls and is stacked."),
 	B("ScrollBoth", "Scrolls both ways."),
 	N("Spacing", "Space between the children."),
+	SEARCH,
 };
 static const rvn_schema_attribute_t g_splitter[] = {
 	C("Orientation", ORIENTATION, "Horizontal puts the panes side by side."),
@@ -291,6 +300,7 @@ static const rvn_schema_attribute_t g_list_view[] = {
 	N("Selected", "Which row is selected, from 0; -1 for none."),
 	A("OnChanged", "Action fired when the selection changes."),
 	A("OnActivated", "Action fired by a double click or Enter."),
+	SEARCH,
 };
 static const rvn_schema_attribute_t g_table[] = {
 	L("Columns", "The headers of the columns, separated by '|' (or Column elements: Header, Width, Fill, Sortable, Align, Editable, Kind=\"Text|Check|Progress\")."),
@@ -304,6 +314,7 @@ static const rvn_schema_attribute_t g_table[] = {
 	B("GridLines", "Lines between the rows and the columns."),
 	B("Striped", "Every other row a little darker."),
 	A("OnActivated", "Action fired by a double click or Enter."),
+	SEARCH,
 };
 static const rvn_schema_attribute_t g_tree_table[] = {
 	L("Columns", "The headers of the columns, separated by '|' (or Column elements: Header, Width, Fill, Sortable, Align, Editable, Kind=\"Text|Check|Progress\"). The first column shows the hierarchy."),
@@ -319,6 +330,7 @@ static const rvn_schema_attribute_t g_tree_table[] = {
 	B("GridLines", "Lines between the rows and the columns."),
 	B("Striped", "Every other row a little darker."),
 	A("OnActivated", "Action fired by a double click or Enter."),
+	SEARCH,
 };
 static const rvn_schema_attribute_t g_date_picker[] = {
 	T("Date", "The date, \"YYYY-MM-DD\" or Today."),
@@ -440,6 +452,7 @@ static const rvn_schema_attribute_t g_map_view[] = {
 static const rvn_schema_attribute_t g_tree_view[] = {
 	A("OnChanged", "Action fired when the selection changes."),
 	A("OnActivated", "Action fired by a double click or Enter."),
+	SEARCH,
 };
 static const rvn_schema_attribute_t g_tile_view[] = {
 	N("TileWidth", "Width of a tile."),
@@ -452,6 +465,7 @@ static const rvn_schema_attribute_t g_tile_view[] = {
 	T("EmptyText", "Text shown when there is no tile."),
 	T("DragType", "Type given to Rdrag_begin when tiles are dragged; empty: no drag."),
 	A("OnActivated", "Action fired by a double click or Enter."),
+	SEARCH,
 };
 static const rvn_schema_attribute_t g_menu_bar[] = {
 	B("Native", "false keeps the bar in the window on macOS too, instead of the menu bar of the system."),
@@ -485,6 +499,11 @@ static const rvn_schema_attribute_t g_video_view[] = {
 	B("Controls", "Play / pause, the time, a bar to go anywhere, the sound, over the bottom of the picture."),
 	C("Stretch", STRETCH, "How the picture fills its place (Fit by default)."),
 	A("OnChanged", "Action fired when it starts or stops playing, ends, or fails."),
+};
+static const rvn_schema_attribute_t g_search_bar[] = {
+	T("For", "Name of the list, or of the container, that it filters, anywhere in the window."),
+	T("Placeholder", "Text shown while it is empty (\"Search\" by default)."),
+	T("Text", "What is searched."),
 };
 static const rvn_schema_attribute_t g_viewport[] = {
 	C("Stretch", STRETCH, "How the picture fills its place."),
@@ -704,6 +723,7 @@ static const rvn_schema_tag_t g_tags[] = {
 	TAG("Viewport", g_viewport, "A place the application draws in with its own renderer."),
 	TAG("SystemWebView", g_system_web_view, "A web page shown by the engine of the system (WKWebView on macOS and iOS) over the widget; elsewhere a message."),
 	TAG("VideoView", g_video_view, "A video (or a sound) played by the media framework of the system, with controls; elsewhere a message."),
+	TAG("SearchBar", g_search_bar, "A search field, in a toolbar or anywhere, that filters a list or a container of the window named by For."),
 	TAG_PLAIN("Custom", "A widget painted and measured by the application."),
 	TAG("TextEditor", g_text_editor, "Text of several lines: notes, code."),
 	TAG("MermaidView", g_mermaid_view, "A diagram written in Mermaid (flowchart, sequence, state, pie), drawn natively."),

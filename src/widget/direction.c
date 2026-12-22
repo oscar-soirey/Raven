@@ -15,6 +15,7 @@
  */
 
 #include "widget.h"
+#include "../widgets/search.h"
 
 static RDirection g_direction = R_DIRECTION_AUTO;
 
@@ -36,6 +37,7 @@ int rvn_widget_is_rtl(const rvn_widget_t* widget) {
 static void rvn_direction_dirty(rvn_widget_t* widget) {
 	uint32_t i;
 	widget->flags |= RVN_WF_LAYOUT_DIRTY;
+	if (widget->search && rvn_search_field(widget)) rvn_direction_dirty(rvn_search_field(widget));
 	for (i = 0; i < widget->child_count; i++) rvn_direction_dirty(widget->children[i]);
 }
 

@@ -963,6 +963,8 @@ constset WidgetType : CInt
 	RICH_TEXT_EDITOR = 0x023B,
 	<* The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND). *>
 	VIDEO_VIEW = 0x023C,
+	<* A search field that filters a list or a container elsewhere in the window (Rsearch_bar_set_target). *>
+	SEARCH_BAR = 0x023D,
 }
 
 constset HAlign : CInt
@@ -2149,6 +2151,8 @@ alias WidgetDestroyCallback = fn void(Id widget, void* user_data);
  not see it), R_FALSE to let it continue.
 *>
 alias WidgetEventCallback = fn CInt(Id widget, Event* event, void* user_data);
+<* `count` as Rwidget_get_search_count: -1 when the field was emptied. *>
+alias SearchCallback = fn void(Id widget, ZString text, CInt count, void* user_data);
 alias TabChangedCallback = fn void(Id tab_view, CInt index, void* user_data);
 <*
  The user closes a tab (its button, a middle click). Return R_TRUE
@@ -3760,6 +3764,47 @@ fn void Widget.set_font(self, Id font) @inline => c::r_widget_set_font((c::Rid)s
 
 <* Returns The font given to the widget itself, or R_INVALID_ID. *>
 fn Font Widget.get_font(self) @inline => (Font)c::r_widget_get_font((c::Rid)self);
+
+<*
+ Shows a search field above the content of the widget, or removes
+ it (what was searched is forgotten). Default R_FALSE.
+ The rectangle of the widget (Rwidget_get_rect, the points of its events)
+ is then the part under the field.
+*>
+fn void Widget.set_searchable(self, CInt searchable) @inline => c::r_widget_set_searchable((c::Rid)self, searchable);
+
+<* Returns R_TRUE when the widget has a search field above its content. *>
+fn bool Widget.is_searchable(self) @inline => c::r_widget_is_searchable((c::Rid)self) != 0;
+
+<*
+ Searches as if the text was typed, with or without a field;
+ NULL or "" shows everything again.
+*>
+fn void Widget.set_search_text(self, ZString text) @inline => c::r_widget_set_search_text((c::Rid)self, (char*)text);
+
+<* Returns What is searched, "" for nothing. Valid until it changes. *>
+fn ZString Widget.get_search_text(self) @inline => (ZString)c::r_widget_get_search_text((c::Rid)self);
+
+<* Text of the empty field, also its name for a screen reader. NULL: "Search", translated (Raven.Search). *>
+fn void Widget.set_search_placeholder(self, ZString text) @inline => c::r_widget_set_search_placeholder((c::Rid)self, (char*)text);
+
+<* Returns The TextInput of the search field (to give it the focus, a class), or R_INVALID_ID. *>
+fn Id Widget.get_search_field(self) @inline => (Id)c::r_widget_get_search_field((c::Rid)self);
+
+<*
+ Returns How many items (rows, nodes, tiles, children) match, -1 when
+ nothing is searched. It grows while Rwidget_is_searching.
+*>
+fn CInt Widget.get_search_count(self) @inline => c::r_widget_get_search_count((c::Rid)self);
+
+<* Returns R_TRUE while rows of the application are still to be looked at. *>
+fn bool Widget.is_searching(self) @inline => c::r_widget_is_searching((c::Rid)self) != 0;
+
+<* Searches again: the texts a callback gives are not the same any more. *>
+fn void Widget.refresh_search(self) @inline => c::r_widget_refresh_search((c::Rid)self);
+
+<* Called when the text searched or the number of matches changes. *>
+fn void Widget.set_search_callback(self, SearchCallback callback, void* user_data) @inline => c::r_widget_set_search_callback((c::Rid)self, (c::RSearchCallback)callback, user_data);
 
 <*
  Scrolls every ScrollBox above the widget so that the widget is
@@ -7780,6 +7825,23 @@ fn void VideoView.set_fullscreen_callback(self, VideoViewFullscreenCallback call
 fn void VideoView.set_fullscreen(self, CInt fullscreen) @inline => c::r_video_view_set_fullscreen((c::Rid)self, fullscreen);
 
 fn bool VideoView.is_fullscreen(self) @inline => c::r_video_view_is_fullscreen((c::Rid)self) != 0;
+
+// ---- SearchBar
+
+typedef SearchBar = inline Widget;
+
+<* A new SearchBar (widget_create(WidgetType.SEARCH_BAR)). *>
+fn SearchBar search_bar_create() @inline => (SearchBar)c::r_widget_create(c::R_WIDGET_SEARCH_BAR);
+
+<*
+ SearchBar (XML <SearchBar For="name"/>): the field alone, for a
+ toolbar, that filters `target`. The search functions above, called with
+ the SearchBar, act on its target.
+*>
+fn void SearchBar.set_target(self, Id target) @inline => c::r_search_bar_set_target((c::Rid)self, (c::Rid)target);
+
+<* Returns What it filters, looked for by its name when XML gave one; R_INVALID_ID for none. *>
+fn Id SearchBar.get_target(self) @inline => (Id)c::r_search_bar_get_target((c::Rid)self);
 
 // ---- Window
 

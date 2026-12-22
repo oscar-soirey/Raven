@@ -5,6 +5,8 @@
  */
 
 #include "common.h"
+#include "../render/renderer.h"
+#include "search.h"
 
 typedef struct rvn_text_input_t {
 	rvn_widget_t base;
@@ -18,6 +20,9 @@ typedef struct rvn_text_input_t {
 	RReturnKey return_key;
 	/** Room kept free at the right of the text (rvn_text_input_set_inset). */
 	float inset;
+	/** A search field (rvn_text_input_set_search): a magnifier before the text, a cross after it. */
+	int search;
+	Rid icon;
 	/** Spell checking (off by default) and the misspelled words of the text. */
 	rvn_spelling_t spelling;
 	rvn_spell_line_t spell_line;
@@ -41,12 +46,47 @@ static void rvn_text_input_destroy(rvn_widget_t* widget) {
 	rvn_spell_line_free(&input->spell_line);
 }
 
+/* Room of the magnifier and of the cross of a search field. */
+static float rvn_text_input_glyph(const rvn_widget_t* widget) {
+	return rvn_widget_font_size(widget, 0.0f) + 8.0f;
+}
+
+/* Is a point on the cross that empties a search field? */
+static int rvn_text_input_on_cross(const rvn_widget_t* widget, float x) {
+	const rvn_text_input_t* input = (const rvn_text_input_t*)widget;
+	float room = rvn_text_input_glyph(widget) + 6.0f;
+	if (!input->search || input->edit.length == 0 || input->edit.read_only) return R_FALSE;
+	return rvn_widget_is_rtl(widget) ? x < room : x >= widget->rect.w - room;
+}
+
+/* The magnifier, and the cross once something is typed. */
+static void rvn_text_input_paint_search(rvn_widget_t* widget, RPainter* painter, rvn_rect_t area) {
+	static const float uv[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+	const rvn_text_input_t* input = (const rvn_text_input_t*)widget;
+	float room = rvn_text_input_glyph(widget), size = rvn_widget_font_size(widget, 0.0f) + 1.0f, middle = widget->rect.h * 0.5f;
+	float left = area.x - room * 0.5f - 2.0f, right = area.x + area.w + room * 0.5f + 2.0f;
+	rvn_color_t color = rvn_widget_color(widget, R_COLOR_TEXT_PLACEHOLDER);
+	int rtl = rvn_widget_is_rtl(widget);
+	float x = rtl ? right : left;
+	if (input->icon != R_INVALID_ID) {
+		rvn_paint_image(painter, rvn_rect(x - size * 0.5f, middle - size * 0.5f, size, size), input->icon, uv,
+			rvn_icon_tint(input->icon, R_FALSE, color, rvn_rgba(1.0f, 1.0f, 1.0f, 1.0f)), 0.0f);
+	}
+	if (input->edit.length > 0 && !input->edit.read_only)
+		rvn_paint_icon(painter, RVN_ICON_CROSS, rtl ? left : right, middle, 8.0f, rvn_color_fade(rvn_widget_text_color(widget, painter), 0.7f));
+}
+
 static rvn_rect_t rvn_text_input_area(const rvn_widget_t* widget) {
 	/* (Windows: the text starts 10 from the edge) */
 	float px = rvn_widget_family(widget) == RVN_FAMILY_WINDOWS ? rvn_widget_metric(widget, R_METRIC_PADDING_X) - 1.0f :
 		rvn_widget_family(widget) == RVN_FAMILY_MACOS ? 5.0f : rvn_widget_family(widget) == RVN_FAMILY_GNOME ? 9.0f :
 		rvn_widget_metric(widget, R_METRIC_PADDING_X) * 0.7f;
 	float inset = ((const rvn_text_input_t*)widget)->inset;
+	if (((const rvn_text_input_t*)widget)->search) {
+		/* (from right to left: the magnifier is at the right) */
+		float before = rvn_text_input_glyph(widget), after = before;
+		return rvn_rect(px + before, 0.0f, rvn_maxf(0.0f, widget->rect.w - px * 2.0f - before - after), widget->rect.h);
+	}
 	return rvn_rect(px, 0.0f, rvn_maxf(0.0f, widget->rect.w - px * 2.0f - inset), widget->rect.h);
 }
 
@@ -104,6 +144,7 @@ static void rvn_text_input_paint(rvn_widget_t* widget, RPainter* painter) {
 				rvn_color_fade(rvn_widget_color(widget, R_COLOR_FOCUS), lit * (1.0f - lit) * 2.0f));
 		}
 	}
+	if (input->search) rvn_text_input_paint_search(widget, painter, area);
 	if (input->edit.length == 0 && input->placeholder && (!focused || rvn_widget_family(widget) != RVN_FAMILY_RAVEN) &&
 		!(focused && rvn_widget_composition(widget, NULL, NULL))) {
 		rvn_paint_push_clip(painter, area);
@@ -179,6 +220,12 @@ static int rvn_text_input_event(rvn_widget_t* widget, const REvent* event) {
 			return R_TRUE;
 		case R_EVENT_MOUSE_DOWN:
 			if (event->button != R_MOUSE_LEFT) return R_FALSE;
+			if (rvn_text_input_on_cross(widget, event->local_x)) {
+				rvn_textedit_set_text(&input->edit, "");
+				rvn_widget_invalidate_paint(widget);
+				rvn_text_input_notify(widget, RVN_TEXTEDIT_CHANGED);
+				return R_TRUE;
+			}
 			rvn_textedit_mouse_down(&input->edit, widget, R_INVALID_ID, 0.0f, event->local_x - area.x,
 				event->clicks, (event->modifiers & R_MOD_SHIFT) != 0);
 			rvn_widget_capture_mouse(widget);
@@ -435,6 +482,12 @@ void rvn_text_input_set_selection(rvn_widget_t* widget, int start, int end) {
 
 void rvn_text_input_set_inset(rvn_widget_t* widget, float right) {
 	((rvn_text_input_t*)widget)->inset = rvn_maxf(0.0f, right);
+	rvn_widget_invalidate_paint(widget);
+}
+
+void rvn_text_input_set_search(rvn_widget_t* widget, int enabled) {
+	((rvn_text_input_t*)widget)->search = enabled ? R_TRUE : R_FALSE;
+	((rvn_text_input_t*)widget)->icon = enabled ? Ricon_get("search") : R_INVALID_ID;
 	rvn_widget_invalidate_paint(widget);
 }
 

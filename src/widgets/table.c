@@ -31,6 +31,7 @@
  */
 
 #include "table.h"
+#include "search.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -89,6 +90,19 @@ int rvn_table_count(rvn_table_t* table) {
 	return table->is_virtual ? table->virtual_count : (int)table->row_count;
 }
 
+/* The rows shown: all of them, or those a search left (widgets/search.c; the rows of a tree are filtered by the tree). */
+static int rvn_table_shown(rvn_widget_t* widget) {
+	return rvn_search_shown(widget, rvn_table_count((rvn_table_t*)widget));
+}
+
+/* The next row shown after `row` (`step` 1), or before it (-1); -1 past the ends. */
+static int rvn_table_next_shown(rvn_widget_t* widget, int row, int step) {
+	int position = rvn_search_position(widget, row);
+	if (step < 0) position--;
+	else if (rvn_search_is_shown(widget, row)) position++;
+	return position >= 0 && position < rvn_table_shown(widget) ? rvn_search_row(widget, position) : -1;
+}
+
 int rvn_table_is_tree(const rvn_widget_t* widget) {
 	return widget->cls->type == R_WIDGET_TREE_TABLE;
 }
@@ -104,6 +118,12 @@ int rvn_table_selectable(const rvn_widget_t* widget) {
 /* The row the keyboard is on: the selected one, or in multiple selection the focus. */
 static int rvn_table_cursor(const rvn_table_t* table) {
 	return table->multi ? table->focus : table->selected;
+}
+
+/* The same, for the keys that act on that row: -1 when a search hides it. */
+static int rvn_table_cursor_shown(const rvn_table_t* table) {
+	int row = rvn_table_cursor(table);
+	return rvn_search_is_shown(&table->base, row) ? row : -1;
 }
 
 int rvn_table_cursor_row(const rvn_widget_t* widget) {
@@ -230,6 +250,7 @@ int rvn_table_is_selected(rvn_table_t* table, int row) {
 static void rvn_table_selection_reset(rvn_table_t* table, int row) {
 	table->range_count = 0;
 	if (table->mode == R_TABLE_SELECTION_NONE) row = -1;
+	if (table->tree) rvn_tree_forget_held(table);
 	if (table->multi && row >= 0) rvn_table_range_add(table, row, row);
 	table->selected = table->anchor = table->focus = row;
 }
@@ -323,7 +344,7 @@ static void rvn_table_geometry(rvn_widget_t* widget, rvn_table_geometry_t* geome
 	float size = rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE);
 	float header = rvn_table_header_height(widget);
 	float inner_w = rvn_maxf(0.0f, widget->rect.w - 2.0f), inner_h = rvn_maxf(0.0f, widget->rect.h - 2.0f - header);
-	float content = rvn_table_row_height(widget) * (float)rvn_table_count(table);
+	float content = rvn_table_row_height(widget) * (float)rvn_table_shown(widget);
 	float total;
 	int vertical, horizontal;
 
@@ -417,7 +438,7 @@ static rvn_vec2_t rvn_table_measure(rvn_widget_t* widget) {
 	for (i = 0; i < table->column_count; i++) width += rvn_maxf(table->columns[i].width, RVN_TABLE_MIN_COLUMN);
 	/* a table is usually given its size by a fill slot; this is only a sensible default */
 	return rvn_vec2(rvn_clampf(width + 2.0f, 160.0f, 640.0f),
-		rvn_table_header_height(widget) + rvn_table_row_height(widget) * (float)rvn_clampi(rvn_table_count(table), 3, 8) + 2.0f);
+		rvn_table_header_height(widget) + rvn_table_row_height(widget) * (float)rvn_clampi(rvn_table_shown(widget), 3, 8) + 2.0f);
 }
 
 static void rvn_table_place_editor(rvn_widget_t* widget);
@@ -442,7 +463,7 @@ static int rvn_table_row_at(rvn_widget_t* widget, float x, float y) {
 	rvn_table_geometry(widget, &geometry);
 	if (!rvn_rect_contains(geometry.body, x, y)) return -1;
 	row = (int)floorf((y - geometry.body.y + table->bar.offset) / rvn_table_row_height(widget));
-	return (row >= 0 && row < rvn_table_count(table)) ? row : -1;
+	return (row >= 0 && row < rvn_table_shown(widget)) ? rvn_search_row(widget, row) : -1;
 }
 
 int rvn_table_accessible_row_at(rvn_widget_t* widget, float x, float y) {
@@ -452,6 +473,8 @@ int rvn_table_accessible_row_at(rvn_widget_t* widget, float x, float y) {
 rvn_rect_t rvn_table_accessible_rect(rvn_widget_t* widget, int row) {
 	rvn_table_geometry_t geometry;
 	rvn_table_geometry(widget, &geometry);
+	if (!rvn_search_is_shown(widget, row)) return rvn_rect(0.0f, 0.0f, 0.0f, 0.0f);
+	row = rvn_search_position(widget, row);
 	return rvn_rect_intersect(geometry.body, rvn_rect(geometry.body.x,
 		geometry.body.y + rvn_table_row_height(widget) * row - ((rvn_table_t*)widget)->bar.offset,
 		geometry.body.w, rvn_table_row_height(widget)));
@@ -497,8 +520,8 @@ static void rvn_table_reveal_column(rvn_widget_t* widget, int column) {
 void rvn_table_reveal(rvn_widget_t* widget, int row) {
 	rvn_table_t* table = (rvn_table_t*)widget;
 	rvn_table_geometry_t geometry;
-	float height = rvn_table_row_height(widget), top = height * (float)row;
-	if (row < 0) return;
+	float height = rvn_table_row_height(widget), top = height * (float)rvn_search_position(widget, row);
+	if (!rvn_search_is_shown(widget, row)) return;
 	/* the content may have changed since the last arrange */
 	rvn_table_geometry(widget, &geometry);
 	if (top < table->bar.offset) rvn_scrollbar_set(&table->bar, top);
@@ -511,7 +534,10 @@ void rvn_table_select(rvn_widget_t* widget, int index, int notify) {
 	if (index < -1 || index >= rvn_table_count(table)) index = -1;
 	/* (with no selection, the user selects nothing; -1 still clears) */
 	if (table->mode == R_TABLE_SELECTION_NONE && index >= 0) return;
-	if (!table->multi && table->selected == index) return;
+	if (!table->multi && table->selected == index) {
+		if (table->tree) rvn_tree_forget_held(table);
+		return;
+	}
 	rvn_table_selection_reset(table, index);
 	rvn_a11y_selection_changed(widget);
 	rvn_table_reveal(widget, index);
@@ -528,6 +554,21 @@ static void rvn_table_selection_changed(rvn_widget_t* widget, int reveal, int no
 	if (notify && table->selection_callback) table->selection_callback(widget->id, table->selected, table->selection_user);
 }
 
+/* The rows shown from `first` to `last`: what a search hides between them is not selected without being seen. */
+static void rvn_table_range_add_shown(rvn_widget_t* widget, int first, int last) {
+	rvn_table_t* table = (rvn_table_t*)widget;
+	int at, count = rvn_table_shown(widget);
+	if (!rvn_search_active(widget)) {
+		rvn_table_range_add(table, first, last);
+		return;
+	}
+	for (at = rvn_search_position(widget, first); at < count; at++) {
+		int row = rvn_search_row(widget, at);
+		if (row > last) break;
+		rvn_table_range_add(table, row, row);
+	}
+}
+
 /*
  * A row clicked or reached with the keyboard. In multiple selection, Shift
  * extends from the anchor to the row (keeping the other rows with Ctrl/Cmd
@@ -542,8 +583,11 @@ void rvn_table_select_input(rvn_widget_t* widget, int row, uint32_t modifiers) {
 	}
 	if (modifiers & R_MOD_SHIFT) {
 		if (table->anchor < 0) table->anchor = row;
-		if (!(modifiers & (R_MOD_CTRL | R_MOD_SUPER))) table->range_count = 0;
-		rvn_table_range_add(table, rvn_mini(row, table->anchor), rvn_maxi(row, table->anchor));
+		if (!(modifiers & (R_MOD_CTRL | R_MOD_SUPER))) {
+			table->range_count = 0;
+			if (table->tree) rvn_tree_forget_held(table);
+		}
+		rvn_table_range_add_shown(widget, rvn_mini(row, table->anchor), rvn_maxi(row, table->anchor));
 		table->selected = table->focus = row;
 	} else {
 		if (rvn_table_range_has(table, row)) rvn_table_range_remove(table, row, row);
@@ -554,26 +598,80 @@ void rvn_table_select_input(rvn_widget_t* widget, int row, uint32_t modifiers) {
 	rvn_table_selection_changed(widget, row, R_TRUE);
 }
 
-/* Multiple selection: every row. */
+/* Multiple selection: every row; for the user, every row shown. */
 static void rvn_table_select_all(rvn_widget_t* widget, int notify) {
 	rvn_table_t* table = (rvn_table_t*)widget;
 	int count = rvn_table_count(table);
-	if (!table->multi || count == 0) return;
+	if (!table->multi || count == 0 || (notify && rvn_table_shown(widget) == 0)) return;
 	table->range_count = 0;
-	rvn_table_range_add(table, 0, count - 1);
-	if (table->focus < 0) table->focus = 0;
-	if (table->selected < 0) table->selected = table->focus;
+	if (table->tree) rvn_tree_forget_held(table);
+	if (notify) rvn_table_range_add_shown(widget, 0, count - 1);
+	else rvn_table_range_add(table, 0, count - 1);
+	if (table->focus < 0) table->focus = table->ranges[0].first;
+	if (table->selected < 0 || !rvn_table_range_has(table, table->selected)) table->selected = rvn_table_range_has(table, table->focus) ? table->focus : table->ranges[0].first;
 	if (table->anchor < 0) table->anchor = table->focus;
 	rvn_table_selection_changed(widget, -1, notify);
 }
 
 void rvn_table_activate(rvn_widget_t* widget) {
 	rvn_table_t* table = (rvn_table_t*)widget;
-	int row = rvn_table_cursor(table);
+	int row = rvn_table_cursor_shown(table);
 	if (row < 0) return;
 	if (table->activated_callback) table->activated_callback(widget->id, row, table->activated_user);
 	if (rvn_widget_alive(widget)) rvn_widget_fire_action(widget);
 }
+
+/* ---- what a search reads and moves (widgets/search.c) ---- */
+
+/* The text of a cell changed: does a search still find its row? */
+static void rvn_table_cell_changed(rvn_widget_t* widget, int row) {
+	if (((rvn_table_t*)widget)->tree) rvn_tree_cells_changed((rvn_table_t*)widget);
+	else rvn_search_item_changed(widget, row);
+}
+
+static int rvn_table_search_count(rvn_widget_t* widget) {
+	return rvn_table_count((rvn_table_t*)widget);
+}
+
+/* What is written in the row: a check box and a progress bar have no text to look for. */
+static void rvn_table_search_read(rvn_widget_t* widget, int row) {
+	rvn_table_t* table = (rvn_table_t*)widget;
+	uint32_t c;
+	for (c = 0; c < table->column_count; c++) {
+		if (table->columns[c].kind != 0) continue;
+		if (rvn_search_text(widget, rvn_table_cell(table, row, (int)c)) || !rvn_widget_alive(widget)) return;
+	}
+}
+
+void rvn_table_search_changed(rvn_widget_t* widget, int restart) {
+	rvn_table_t* table = (rvn_table_t*)widget;
+	table->hot = -1;
+	/* (the selection is where its row is now: it did not slide there) */
+	table->select_y.started = R_FALSE;
+	if (restart) {
+		rvn_scrollbar_set(&table->bar, 0.0f);
+		rvn_table_reveal(widget, rvn_table_cursor(table));
+	}
+	rvn_a11y_structure_changed();
+	rvn_widget_invalidate_layout(widget);
+}
+
+static void rvn_table_search_enter(rvn_widget_t* widget) {
+	rvn_table_t* table = (rvn_table_t*)widget;
+	if (rvn_table_shown(widget) > 0 && rvn_table_cursor_shown(table) < 0) rvn_table_select_input(widget, rvn_search_row(widget, 0), 0);
+}
+
+float rvn_table_search_top(const rvn_widget_t* widget) {
+	return 1.0f + rvn_table_header_height(widget);
+}
+
+static const rvn_search_ops_t rvn_table_search = {
+	.count = rvn_table_search_count,
+	.read = rvn_table_search_read,
+	.changed = rvn_table_search_changed,
+	.enter = rvn_table_search_enter,
+	.top = rvn_table_search_top
+};
 
 /* ---------------------------------------------------------------------------
  *  Check boxes and progress bars drawn in cells
@@ -624,6 +722,8 @@ static void rvn_table_toggle_cell(rvn_widget_t* widget, int row, int column) {
 	if (accepted && rvn_table_cell_slot(table, row, column) && strcmp(rvn_table_cell(table, row, column), before) == 0)
 		rvn_str_set(rvn_table_cell_slot(table, row, column), text);
 	rvn_free(before);
+	/* (the application may have changed other cells of the row) */
+	rvn_table_cell_changed(widget, row);
 	rvn_a11y_structure_changed();
 	rvn_widget_invalidate_paint(widget);
 }
@@ -640,10 +740,11 @@ static int rvn_table_cell_rect(rvn_widget_t* widget, int row, int column, rvn_re
 	float height = rvn_table_row_height(widget), left, from, to;
 	rvn_rect_t cell;
 	if (row < 0 || row >= rvn_table_count(table) || column < 0 || column >= (int)table->column_count) return R_FALSE;
+	if (!rvn_search_is_shown(widget, row)) return R_FALSE;
 	rvn_table_geometry(widget, &geometry);
 	left = rvn_table_column_left(table, &geometry, column, table->hbar.offset);
 	rvn_table_column_span(table, &geometry, column, &from, &to);
-	cell = rvn_rect(left, geometry.body.y + height * (float)row - table->bar.offset, table->columns[column].shown, height);
+	cell = rvn_rect(left, geometry.body.y + height * (float)rvn_search_position(widget, row) - table->bar.offset, table->columns[column].shown, height);
 	if (table->tree && column == 0) {
 		/* (the editor of the first column of a tree leaves its chevron and its icon) */
 		float inset = rvn_minf(rvn_tree_inset(widget, row), rvn_maxf(0.0f, cell.w - RVN_TABLE_MIN_COLUMN));
@@ -717,6 +818,7 @@ static int rvn_table_commit_edit(rvn_widget_t* widget, int refocus) {
 		return R_FALSE;
 	}
 	rvn_table_close_editor(widget, refocus);
+	if (accepted && rvn_widget_alive(widget)) rvn_table_cell_changed(widget, row);
 	rvn_widget_invalidate_paint(widget);
 	return accepted;
 }
@@ -737,7 +839,8 @@ static void rvn_table_editor_committed(Rid field, const char* text, void* user) 
 	if (!widget || !table->editing) return;
 	row = table->edit_row;
 	if (!rvn_table_commit_edit(widget, R_TRUE) || !rvn_widget_alive(widget)) return;
-	if (row + 1 < rvn_table_count(table)) rvn_table_select(widget, row + 1, R_TRUE);
+	row = rvn_table_next_shown(widget, row, 1);
+	if (row >= 0) rvn_table_select(widget, row, R_TRUE);
 }
 
 /* The focus left the editor (a click elsewhere, the window): its text is kept. */
@@ -794,12 +897,12 @@ static int rvn_table_begin_edit(rvn_widget_t* widget, int row, int column, const
 
 /* The next editable cell after the one edited (`step` 1), or before it (-1), row after row. */
 static int rvn_table_next_editable(rvn_table_t* table, int step, int* row, int* column) {
-	int r = table->edit_row, c = table->edit_column, count = rvn_table_count(table), columns = (int)table->column_count;
+	int r = table->edit_row, c = table->edit_column, columns = (int)table->column_count;
 	for (;;) {
 		c += step;
-		if (c >= columns) { c = 0; r++; }
-		if (c < 0) { c = columns - 1; r--; }
-		if (r < 0 || r >= count) return R_FALSE;
+		if (c >= columns) { c = 0; r = rvn_table_next_shown(&table->base, r, 1); }
+		else if (c < 0) { c = columns - 1; r = rvn_table_next_shown(&table->base, r, -1); }
+		if (r < 0) return R_FALSE;
 		/* (a check box is toggled, not typed in) */
 		if (table->columns[c].editable && !rvn_table_is_check(table, c)) break;
 	}
@@ -828,7 +931,7 @@ static int rvn_table_editing_key(rvn_widget_t* widget, const REvent* event) {
 		case R_KEY_UP:
 		case R_KEY_DOWN:
 			/* the text is kept, and the row above or below selected */
-			row = table->edit_row + (event->key == R_KEY_UP ? -1 : 1);
+			row = rvn_table_next_shown(widget, table->edit_row, event->key == R_KEY_UP ? -1 : 1);
 			if (rvn_table_commit_edit(widget, R_TRUE) && rvn_widget_alive(widget) && row >= 0 && row < rvn_table_count(table))
 				rvn_table_select(widget, row, R_TRUE);
 			return R_TRUE;
@@ -962,21 +1065,28 @@ static void rvn_table_sort(rvn_widget_t* widget, int column, int descending, int
 	/* (a tree sorts the children of each node: the hierarchy stays) */
 	if (stored && column >= 0 && table->tree) rvn_tree_sort(table, column, table->sort_descending);
 	else if (stored && column >= 0) rvn_table_sort_rows(table, column, table->sort_descending);
+	/* (the rows have other numbers now; those of a tree are filtered by the tree) */
+	if (!table->tree) rvn_search_refresh(widget);
 	rvn_table_reveal(widget, table->selected);
 	rvn_widget_invalidate_paint(widget);
-	if (notify && table->sort_callback) table->sort_callback(widget->id, column, table->sort_descending, table->sort_user);
+	if (!notify || !table->sort_callback) return;
+	rvn_dispatch_begin();
+	table->sort_callback(widget->id, column, table->sort_descending, table->sort_user);
+	/* (a virtual table: the application has just put its rows in order) */
+	if (rvn_widget_alive(widget) && !stored) rvn_search_refresh(widget);
+	rvn_dispatch_end();
 }
 
 /* Width that shows the header and the texts of a column (its edge double clicked). */
 static void rvn_table_fit_column(rvn_widget_t* widget, int column) {
 	rvn_table_t* table = (rvn_table_t*)widget;
 	float padding = rvn_widget_metric(widget, R_METRIC_PADDING_X) * 0.8f, width;
-	int i, count = rvn_mini(rvn_table_count(table), RVN_TABLE_FIT_ROWS);
+	int i, count = rvn_mini(rvn_table_shown(widget), RVN_TABLE_FIT_ROWS);
 	rvn_table_column_t* col = &table->columns[column];
 	width = rvn_widget_text_width(widget, R_INVALID_ID, 0.0f, col->header ? col->header : "") + (col->sortable ? 14.0f : 0.0f);
 	for (i = 0; i < count; i++) {
 		float inset = table->tree && column == 0 ? rvn_tree_inset(widget, i) : 0.0f;
-		width = rvn_maxf(width, inset + rvn_widget_text_width(widget, R_INVALID_ID, 0.0f, rvn_table_cell(table, i, column)));
+		width = rvn_maxf(width, inset + rvn_widget_text_width(widget, R_INVALID_ID, 0.0f, rvn_table_cell(table, rvn_search_row(widget, i), column)));
 	}
 	col->width = ceilf(width + padding * 2.0f + 2.0f);
 	col->fill = 0.0f;
@@ -1045,7 +1155,9 @@ static void rvn_table_paint(rvn_widget_t* widget, RPainter* painter) {
 	float font = rvn_widget_font_size(widget, 0.0f);
 	int focused = (widget->flags & RVN_WF_FOCUSED) != 0;
 	int platform = rvn_widget_family(widget) != RVN_FAMILY_RAVEN;
-	int count = rvn_table_count(table), first, last, i, pass, cursor = rvn_table_cursor(table);
+	int count = rvn_table_shown(widget), first, last, at, i, pass;
+	/* (where the current row is on screen, -1 when a search hides it) */
+	int cursor = rvn_table_cursor_shown(table), cursor_at = cursor < 0 ? -1 : rvn_search_position(widget, cursor);
 	int hover_rows = table->mode != R_TABLE_SELECTION_NONE;
 	float offset, hoffset;
 	uint32_t c, frozen = rvn_table_frozen_count(table);
@@ -1112,11 +1224,12 @@ static void rvn_table_paint(rvn_widget_t* widget, RPainter* painter) {
 			if (i % 2 == 1) rvn_paint_rect(painter, rvn_rect(geometry.body.x, geometry.body.y + row * (float)i - offset, geometry.body.w, row), stripe);
 		}
 	}
-	if (table->multi || table->selected < 0) table->select_y.started = R_FALSE;
-	for (i = table->multi ? first : table->selected; i >= 0 && i < (table->multi ? last : table->selected + 1); i++) {
+	if (table->multi || cursor < 0) table->select_y.started = R_FALSE;
+	for (at = table->multi ? first : cursor_at; at >= 0 && at < (table->multi ? last : cursor_at + 1); at++) {
+		i = rvn_search_row(widget, at);
 		if (!rvn_table_is_selected(table, i)) continue;
 		/* the selection slides from the previous row to the new one; a table without the focus shows it dimmer */
-		float y = table->multi ? row * (float)i : rvn_paint_spring(painter, &table->select_y, row * (float)i, R_MOTION_SNAPPY);
+		float y = table->multi ? row * (float)at : rvn_paint_spring(painter, &table->select_y, row * (float)at, R_MOTION_SNAPPY);
 		rvn_rect_t line = rvn_rect(geometry.body.x, geometry.body.y + y - offset, geometry.body.w, row);
 		if (platform) {
 			rvn_platform_paint_item(painter, widget, rvn_platform_row(widget, line),
@@ -1126,9 +1239,10 @@ static void rvn_table_paint(rvn_widget_t* widget, RPainter* painter) {
 			rvn_paint_row(painter, widget, line, focused ? selection : rvn_color_mix(selection, rvn_widget_color(widget, R_COLOR_INPUT), 0.45f));
 		}
 	}
-	for (i = first; i < last; i++) {
-		float y = geometry.body.y + row * (float)i - offset;
+	for (at = first; at < last; at++) {
+		float y = geometry.body.y + row * (float)at - offset;
 		rvn_color_t color = text;
+		i = rvn_search_row(widget, at);
 		if (hover_rows && !rvn_table_is_selected(table, i) && i == table->hot && (widget->flags & RVN_WF_HOVERED) && painter->enabled) {
 			rvn_rect_t line = rvn_rect(geometry.body.x, y, geometry.body.w, row);
 			if (platform) {
@@ -1167,6 +1281,8 @@ static void rvn_table_paint(rvn_widget_t* widget, RPainter* painter) {
 					float value = rvn_table_text_progress(rvn_table_cell(table, i, (int)c));
 					if (value >= 0.0f) rvn_table_paint_progress(widget, painter, cell, value, !platform && rvn_table_is_selected(table, i) ? selection : 0);
 				} else {
+					rvn_search_paint_found(widget, painter, R_INVALID_ID, font, cell, column->align,
+						rvn_search_active(widget) ? rvn_table_cell(table, i, (int)c) : NULL);
 					rvn_paint_text_in(painter, R_INVALID_ID, font, cell, column->align, rvn_table_cell(table, i, (int)c), -1,
 						rvn_table_cell_color(table, i, (int)c, color));
 				}
@@ -1185,20 +1301,20 @@ static void rvn_table_paint(rvn_widget_t* widget, RPainter* painter) {
 		}
 	}
 	/* the current cell of a table that edits its cells: a ring of the focus color */
-	if (focused && !table->editing && rvn_table_has_editable(table) && cursor >= first && cursor < last) {
+	if (focused && !table->editing && rvn_table_has_editable(table) && cursor_at >= first && cursor_at < last) {
 		int column = rvn_table_current_column(table);
 		if (column >= 0) {
 			float x = rvn_table_column_left(table, &geometry, column, hoffset), from, to;
 			rvn_table_column_span(table, &geometry, column, &from, &to);
 			rvn_paint_push_clip(painter, rvn_rect(from, geometry.body.y, rvn_maxf(0.0f, to - from), geometry.body.h));
-			rvn_paint_box(painter, rvn_rect(x + 1.0f, geometry.body.y + row * (float)cursor - offset + 1.0f,
+			rvn_paint_box(painter, rvn_rect(x + 1.0f, geometry.body.y + row * (float)cursor_at - offset + 1.0f,
 				rvn_maxf(0.0f, table->columns[column].shown - 2.0f), row - 2.0f), 2.0f, 0, 1.5f, rvn_widget_color(widget, R_COLOR_FOCUS));
 			rvn_paint_pop_clip(painter);
 		}
-	} else if (focused && table->multi && cursor >= first && cursor < last &&
+	} else if (focused && table->multi && cursor_at >= first && cursor_at < last &&
 		(!rvn_table_is_selected(table, cursor) || table->range_count > 1 || table->ranges[0].first != table->ranges[0].last)) {
 		/* multiple selection: the row the keyboard is on, when the selection alone does not tell it */
-		rvn_paint_box(painter, rvn_rect(geometry.body.x + 1.0f, geometry.body.y + row * (float)cursor - offset + 1.0f,
+		rvn_paint_box(painter, rvn_rect(geometry.body.x + 1.0f, geometry.body.y + row * (float)cursor_at - offset + 1.0f,
 			rvn_maxf(0.0f, geometry.body.w - 2.0f), row - 2.0f), 2.0f, 0, 1.0f, rvn_color_fade(rvn_widget_color(widget, R_COLOR_FOCUS), 0.8f));
 	}
 	rvn_paint_pop_clip(painter);
@@ -1237,7 +1353,7 @@ static int rvn_table_event(rvn_widget_t* widget, const REvent* event) {
 	rvn_table_t* table = (rvn_table_t*)widget;
 	rvn_table_geometry_t geometry;
 	/* (first: the rows of a tree that changed are made again) */
-	int count = rvn_table_count(table), changed = R_FALSE, row, page, edge, header;
+	int count = rvn_table_shown(widget), changed = R_FALSE, row, page, edge, header;
 
 	if (table->resizing < 0 && (event->type == R_EVENT_MOUSE_DOWN || event->type == R_EVENT_MOUSE_MOVE || event->type == R_EVENT_MOUSE_UP)) {
 		rvn_table_geometry(widget, &geometry);
@@ -1378,7 +1494,7 @@ static int rvn_table_event(rvn_widget_t* widget, const REvent* event) {
 			if (table->editing || event->codepoint < 32 || event->codepoint == 127) return R_FALSE;
 			/* a tree: + - * open and close, letters search, on a cell that is not edited */
 			if (table->tree && rvn_tree_text(widget, event)) return R_TRUE;
-			if (rvn_table_cursor(table) < 0) return R_FALSE;
+			if (rvn_table_cursor_shown(table) < 0) return R_FALSE;
 			{
 				int column = rvn_table_current_column(table);
 				char typed[5] = { 0 };
@@ -1405,23 +1521,23 @@ static int rvn_table_event(rvn_widget_t* widget, const REvent* event) {
 						column = rvn_clampi(column + (event->key == R_KEY_LEFT ? -1 : 1), 0, (int)table->column_count - 1);
 						table->column = column;
 						rvn_table_reveal_column(widget, column);
-						if (rvn_table_cursor(table) < 0 && count > 0) rvn_table_select(widget, 0, R_TRUE);
+						if (rvn_table_cursor(table) < 0 && count > 0) rvn_table_select(widget, rvn_search_row(widget, 0), R_TRUE);
 						rvn_widget_invalidate_paint(widget);
 						return R_TRUE;
 					case R_KEY_SPACE:
 						/* Space toggles the check box of the current cell */
-						if (!rvn_table_is_toggle(table, column) || rvn_table_cursor(table) < 0 ||
+						if (!rvn_table_is_toggle(table, column) || rvn_table_cursor_shown(table) < 0 ||
 							(event->modifiers & (R_MOD_SHIFT | R_MOD_CTRL | R_MOD_ALT | R_MOD_SUPER))) break;
 						rvn_table_toggle_cell(widget, rvn_table_cursor(table), column);
 						return R_TRUE;
 					case R_KEY_F2:
 					case R_KEY_ENTER:
 					case R_KEY_KP_ENTER:
-						if (rvn_table_cursor(table) >= 0 && rvn_table_is_toggle(table, column)) {
+						if (rvn_table_cursor_shown(table) >= 0 && rvn_table_is_toggle(table, column)) {
 							rvn_table_toggle_cell(widget, rvn_table_cursor(table), column);
 							return R_TRUE;
 						}
-						if (rvn_table_cursor(table) >= 0 && column >= 0 && table->columns[column].editable) {
+						if (rvn_table_cursor_shown(table) >= 0 && column >= 0 && table->columns[column].editable) {
 							rvn_table_begin_edit(widget, rvn_table_cursor(table), column, NULL);
 							return R_TRUE;
 						}
@@ -1460,7 +1576,7 @@ static int rvn_table_event(rvn_widget_t* widget, const REvent* event) {
 				return R_TRUE;
 			}
 			if (table->multi) {
-				int cursor = rvn_table_cursor(table);
+				int cursor = rvn_table_cursor_shown(table);
 				switch (event->key) {
 					case R_KEY_A:
 						/* Ctrl/Cmd+A: every row */
@@ -1478,22 +1594,22 @@ static int rvn_table_event(rvn_widget_t* widget, const REvent* event) {
 			}
 			switch (event->key) {
 				case R_KEY_UP:
-					row = rvn_table_cursor(table) < 0 ? count - 1 : rvn_table_cursor(table) - 1;
+					row = rvn_table_cursor(table) < 0 ? rvn_search_row(widget, count - 1) : rvn_search_move(widget, rvn_table_cursor(table), -1, count);
 					break;
 				case R_KEY_DOWN:
-					row = rvn_table_cursor(table) + 1;
+					row = rvn_search_move(widget, rvn_table_cursor(table), 1, count);
 					break;
 				case R_KEY_PAGE_UP:
-					row = rvn_table_cursor(table) - page;
+					row = rvn_search_move(widget, rvn_table_cursor(table), -page, count);
 					break;
 				case R_KEY_PAGE_DOWN:
-					row = rvn_table_cursor(table) + page;
+					row = rvn_search_move(widget, rvn_table_cursor(table), page, count);
 					break;
 				case R_KEY_HOME:
-					row = 0;
+					row = rvn_search_row(widget, 0);
 					break;
 				case R_KEY_END:
-					row = count - 1;
+					row = rvn_search_row(widget, count - 1);
 					break;
 				case R_KEY_ENTER:
 				case R_KEY_KP_ENTER:
@@ -1502,7 +1618,6 @@ static int rvn_table_event(rvn_widget_t* widget, const REvent* event) {
 				default:
 					return R_FALSE;
 			}
-			row = rvn_clampi(row, 0, count - 1);
 			if (table->multi && (event->modifiers & R_MOD_CTRL) && !(event->modifiers & R_MOD_SHIFT)) {
 				/* Ctrl with the arrows moves the current row only; Space then toggles it */
 				table->focus = row;
@@ -1568,6 +1683,7 @@ static void rvn_table_clear_rows(rvn_widget_t* widget) {
 	rvn_a11y_structure_changed();
 	table->hot = -1;
 	table->bar.offset = 0.0f;
+	rvn_search_refresh(widget);
 	rvn_widget_invalidate_layout(widget);
 }
 
@@ -1593,6 +1709,7 @@ static int rvn_table_add_row(rvn_widget_t* widget, const char* cells) {
 	uint32_t columns = table->column_count, c;
 	char** row;
 	if (columns == 0) return -1;
+	rvn_search_grew(widget);
 	if (table->row_count + 1 > table->row_cap) {
 		uint32_t cap = table->row_cap ? table->row_cap * 2 : 16;
 		char** grown = (char**)rvn_calloc(sizeof(char*) * (size_t)cap * columns);
@@ -1789,7 +1906,8 @@ const rvn_widget_class_t rvn_class_table = {
 	.event = rvn_table_event,
 	.pan = rvn_table_pan,
 	.set_attribute = rvn_table_set_attribute,
-	.xml_child = rvn_table_xml_child
+	.xml_child = rvn_table_xml_child,
+	.search = &rvn_table_search
 };
 
 static void rvn_tree_table_init(rvn_widget_t* widget) {
@@ -1811,7 +1929,8 @@ const rvn_widget_class_t rvn_class_tree_table = {
 	.event = rvn_table_event,
 	.pan = rvn_table_pan,
 	.set_attribute = rvn_table_set_attribute,
-	.xml_child = rvn_table_xml_child
+	.xml_child = rvn_table_xml_child,
+	.search = &rvn_tree_table_search
 };
 
 /* ---------------------------------------------------------------------------
@@ -1856,6 +1975,7 @@ void rvn_table_rows_refreshed(rvn_widget_t* widget) {
 	rvn_table_selection_truncate(table, count);
 	if (table->multi && table->selected < 0) table->selected = rvn_table_range_nth(table, 0);
 	table->hot = -1;
+	rvn_search_refresh(widget);
 	rvn_a11y_structure_changed();
 	rvn_widget_invalidate_layout(widget);
 }
@@ -2026,7 +2146,9 @@ void Rtable_set_cell(Rid id, int row, int column, const char* text) {
 		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rtable_set_cell: invalid row %d", row);
 		return;
 	}
-	if (rvn_str_set(slot, text ? text : "")) rvn_widget_invalidate_paint(widget);
+	if (!rvn_str_set(slot, text ? text : "")) return;
+	rvn_table_cell_changed(widget, row);
+	rvn_widget_invalidate_paint(widget);
 }
 
 const char* Rtable_get_cell(Rid id, int row, int column) {
@@ -2075,6 +2197,7 @@ void Rtable_remove_row(Rid id, int row) {
 	else if (table->focus > row) table->focus--;
 	if (!table->multi) table->focus = table->selected;
 	table->hot = -1;
+	rvn_search_item_removed(widget, row);
 	rvn_widget_invalidate_layout(widget);
 }
 
@@ -2106,9 +2229,11 @@ void Rtable_set_virtual_rows(Rid id, int count, RTableCellTextCallback callback,
 	float offset = table->bar.offset;
 	table->ranges = NULL;
 	table->range_count = table->range_cap = 0;
+	/* (a log that grows: what was searched already is not searched again, once the count is known) */
+	int grew = rvn_search_active(widget) && table->is_virtual && callback == table->cell_callback && user_data == table->cell_user && count > table->virtual_count;
 	/* refreshing the count keeps the editor on its row while the row is still there */
 	if (table->editing && (!callback || table->edit_row >= (callback && count > 0 ? count : 0))) rvn_table_close_editor(widget, R_TRUE);
-	rvn_table_clear_rows(widget);
+	if (!grew) rvn_table_clear_rows(widget);
 	table->is_virtual = callback != NULL;
 	table->virtual_count = callback && count > 0 ? count : 0;
 	table->cell_callback = callback;
@@ -2125,6 +2250,10 @@ void Rtable_set_virtual_rows(Rid id, int count, RTableCellTextCallback callback,
 	if (table->multi && table->selected < 0) table->selected = rvn_table_range_nth(table, 0);
 	rvn_a11y_structure_changed();
 	table->bar.offset = offset;
+	if (grew) {
+		table->hot = -1;
+		rvn_search_grew(widget);
+	}
 	rvn_widget_invalidate_layout(widget);
 }
 

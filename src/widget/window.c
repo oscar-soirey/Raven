@@ -6,6 +6,7 @@
 
 #include "widget.h"
 #include "../widgets/common.h"
+#include "../widgets/search.h"
 #include "../render/renderer.h"
 #include "../core/transfer.h"
 
@@ -493,7 +494,9 @@ typedef struct rvn_focus_list_t {
 
 static void rvn_focus_collect(rvn_widget_t* widget, rvn_focus_list_t* list) {
 	uint32_t i;
-	if (widget->visibility != R_VISIBLE || (widget->flags & RVN_WF_DISABLED)) return;
+	if (widget->visibility != R_VISIBLE || (widget->flags & (RVN_WF_DISABLED | RVN_WF_FILTERED))) return;
+	/* (the search field is above what it filters: Tab reaches it first) */
+	if (widget->search && rvn_search_field(widget)) rvn_focus_collect(rvn_search_field(widget), list);
 	if ((widget->flags & RVN_WF_FOCUSABLE) && !(widget->flags & RVN_WF_NO_TAB)) {
 		RVN_ARRAY_RESERVE(list->items, list->cap, list->count + 1);
 		list->items[list->count++] = widget;
@@ -1234,7 +1237,7 @@ static int rvn_window_wants_paint(rvn_window_t* window) {
 
 double rvn_window_frame_in(rvn_window_t* window) {
 	if (window->dead) return -1.0;
-	if (window->needs_layout) return 0.0;
+	if (window->needs_layout || rvn_search_pending(window)) return 0.0;
 	/* what moves is only worth stepping when it can be shown */
 	if (window->layout_spring_count > 0 || rvn_window_wants_paint(window)) return rvn_window_frame_wait(window);
 	/* a frame asked for later: the loop sleeps until then (only while it can be shown) */
@@ -1247,7 +1250,7 @@ double rvn_window_frame_in(rvn_window_t* window) {
 
 int rvn_window_is_settled(rvn_window_t* window) {
 	if (window->dead) return R_TRUE;
-	if (window->needs_layout || window->layout_spring_count > 0 || rvn_touch_animating(window)) return R_FALSE;
+	if (window->needs_layout || rvn_search_pending(window) || window->layout_spring_count > 0 || rvn_touch_animating(window)) return R_FALSE;
 	/* (what cannot be painted, hidden or in the background, waits for nothing) */
 	if (!rvn_window_can_paint(window) || !window->visible) return R_TRUE;
 	return !window->needs_paint && rvn_atomic_load(&window->animating) == 0 && rvn_atomic_load(&window->redraw_requested) == 0 &&
@@ -1317,6 +1320,9 @@ static int rvn_window_step_layout_springs(rvn_window_t* window) {
 void rvn_window_update(rvn_window_t* window) {
 	if (window->dead) return;
 	if (rvn_atomic_exchange(&window->redraw_requested, 0)) window->needs_paint = R_TRUE;
+	/* (the next slice of the searches going on; their callbacks may close the window) */
+	rvn_search_update(window);
+	if (window->dead) return;
 	rvn_window_step_layout_springs(window);
 	if (window->touch && rvn_touch_step(window)) window->needs_paint = R_TRUE;
 	if (window->dead) return;
@@ -2146,6 +2152,9 @@ static void rvn_window_key(rvn_window_t* window, RKey key, int pressed, uint32_t
 		if (rvn_widget_dispatch(rvn_window_top_dialog(window), &event) || window->dead) return;
 	}
 	if (!pressed) return;
+	/* Ctrl/Cmd + F in a list that has a search field, or a SearchBar elsewhere */
+	if (key == R_KEY_F && (modifiers & (R_MOD_CTRL | R_MOD_SUPER)) && !(modifiers & (R_MOD_ALT | R_MOD_SHIFT)) && window->focus &&
+		rvn_search_focus_field(window->focus)) return;
 
 	if (rvn_window_top_dialog(window)) {
 		/* Escape dismisses the dialog; the shortcuts of the window wait */
@@ -2821,6 +2830,7 @@ static void rvn_window_restyle_tree(rvn_widget_t* widget) {
 	if (!widget) return;
 	widget->style_generation = 0;
 	widget->flags |= RVN_WF_LAYOUT_DIRTY;
+	if (widget->search) rvn_window_restyle_tree(rvn_search_field(widget));
 	for (i = 0; i < widget->child_count; i++) rvn_window_restyle_tree(widget->children[i]);
 }
 

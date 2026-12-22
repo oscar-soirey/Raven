@@ -147,6 +147,11 @@ is a plan, not a promise: issues and pull requests can change the order.
   columns, ranges of selected rows), sorting within each folder, icons,
   guide lines, stored nodes or a virtual tree of any size, lazy loading.
   Not yet: dragging rows to move nodes.
+- [x] Search in any list or box (`Searchable="true"`, `<SearchBar For="..."/>`,
+  `Rwidget_set_searchable`): ListView, TreeView, Table, TreeTable, TileView,
+  VBox, HBox, WrapBox, ScrollBox; case and accents ignored, several words, a
+  million virtual rows read in slices. Not yet: the closed branches of a
+  virtual TreeTable, which only the application knows.
 - [x] Rich text editor: paragraphs, titles, nested lists, quotes, code;
   bold, italic, underline, strikethrough, inline code, links; a toolbar;
   Markdown typed is formatted; Markdown in and out, HTML out and pasted in.

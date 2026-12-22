@@ -772,6 +772,8 @@ R_WIDGET_TREE_TABLE :: 0x023A
 R_WIDGET_RICH_TEXT_EDITOR :: 0x023B
 // The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
 R_WIDGET_VIDEO_VIEW :: 0x023C
+// A search field that filters a list or a container elsewhere in the window (Rsearch_bar_set_target).
+R_WIDGET_SEARCH_BAR :: 0x023D
 
 RHAlign :: i32
 R_HALIGN_FILL :: 0x0240
@@ -1676,6 +1678,8 @@ RWidgetDestroyCallback :: #type proc "c" (widget: Rid, user_data: rawptr)
 // Return R_TRUE to consume the event (the widget and its parents will
 // not see it), R_FALSE to let it continue.
 RWidgetEventCallback :: #type proc "c" (widget: Rid, event: ^REvent, user_data: rawptr) -> i32
+// `count` as Rwidget_get_search_count: -1 when the field was emptied.
+RSearchCallback :: #type proc "c" (widget: Rid, text: cstring, count: i32, user_data: rawptr)
 RTabChangedCallback :: #type proc "c" (tab_view: Rid, index: i32, user_data: rawptr)
 // The user closes a tab (its button, a middle click). Return R_TRUE
 // to delete its page now, R_FALSE to keep it (the application may ask to
@@ -3732,6 +3736,38 @@ foreign lib {
 	Rwidget_set_font :: proc(widget: Rid, font: Rid) ---
 	// Returns: The font given to the widget itself, or R_INVALID_ID.
 	Rwidget_get_font :: proc(widget: Rid) -> Rid ---
+	// Shows a search field above the content of the widget, or removes
+	// it (what was searched is forgotten). Default R_FALSE.
+	// The rectangle of the widget (Rwidget_get_rect, the points of its events)
+	// is then the part under the field.
+	Rwidget_set_searchable :: proc(widget: Rid, searchable: i32) ---
+	// Returns: R_TRUE when the widget has a search field above its content.
+	Rwidget_is_searchable :: proc(widget: Rid) -> i32 ---
+	// Searches as if the text was typed, with or without a field;
+	// NULL or "" shows everything again.
+	Rwidget_set_search_text :: proc(widget: Rid, text: cstring) ---
+	// Returns: What is searched, "" for nothing. Valid until it changes.
+	Rwidget_get_search_text :: proc(widget: Rid) -> cstring ---
+	// Text of the empty field, also its name for a screen reader. NULL: "Search", translated (Raven.Search).
+	Rwidget_set_search_placeholder :: proc(widget: Rid, text: cstring) ---
+	// Returns: The TextInput of the search field (to give it the focus, a class), or R_INVALID_ID.
+	Rwidget_get_search_field :: proc(widget: Rid) -> Rid ---
+	// Returns: How many items (rows, nodes, tiles, children) match, -1 when
+	// nothing is searched. It grows while Rwidget_is_searching.
+	Rwidget_get_search_count :: proc(widget: Rid) -> i32 ---
+	// Returns: R_TRUE while rows of the application are still to be looked at.
+	Rwidget_is_searching :: proc(widget: Rid) -> i32 ---
+	// Searches again: the texts a callback gives are not the same any more.
+	Rwidget_refresh_search :: proc(widget: Rid) ---
+	// Called when the text searched or the number of matches changes.
+	Rwidget_set_search_callback :: proc(widget: Rid, callback: RSearchCallback, user_data: rawptr) ---
+	// SearchBar (XML <SearchBar For="name"/>): the field alone, for a
+	// toolbar, that filters `target`. The search functions above, called with
+	// the SearchBar, act on its target.
+	// target R_INVALID_ID: none.
+	Rsearch_bar_set_target :: proc(bar: Rid, target: Rid) ---
+	// Returns: What it filters, looked for by its name when XML gave one; R_INVALID_ID for none.
+	Rsearch_bar_get_target :: proc(bar: Rid) -> Rid ---
 	// Gap inserted between neighbouring children.
 	Rpanel_set_spacing :: proc(panel: Rid, spacing: f32) ---
 	Rpanel_get_spacing :: proc(panel: Rid) -> f32 ---

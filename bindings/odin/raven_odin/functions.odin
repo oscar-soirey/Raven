@@ -14,16 +14,16 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1298 of the 1806 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 476 are raw only: call them through the package `raven`, imported as `raw`.
+// 1306 of the 1818 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 480 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
-//   a handle that is not known (229):
-//     Rwindow_set_owner Rmenu_add_menu Rchart_set_kind Rchart_get_kind Rchart_set_title Rchart_get_title
-//     Rchart_set_format Rchart_set_color Rchart_set_legend Rchart_clear Rchart_get_hovered Rchart_add_slice
-//     Rchart_remove_slice Rchart_get_slice_count Rchart_set_slice_value Rchart_get_slice_value
-//     Rchart_set_slice_label Rchart_get_slice_label Rchart_set_slice_color Rchart_get_total
-//     Rchart_set_selected Rchart_get_selected Rchart_set_hole Rchart_set_center_text
+//   a handle that is not known (230):
+//     Rwindow_set_owner Rsearch_bar_set_target Rmenu_add_menu Rchart_set_kind Rchart_get_kind
+//     Rchart_set_title Rchart_get_title Rchart_set_format Rchart_set_color Rchart_set_legend Rchart_clear
+//     Rchart_get_hovered Rchart_add_slice Rchart_remove_slice Rchart_get_slice_count Rchart_set_slice_value
+//     Rchart_get_slice_value Rchart_set_slice_label Rchart_get_slice_label Rchart_set_slice_color
+//     Rchart_get_total Rchart_set_selected Rchart_get_selected Rchart_set_hole Rchart_set_center_text
 //     Rchart_set_slice_clicked_callback Rchart_set_range Rchart_get_range Rchart_set_value Rchart_get_value
 //     Rchart_add_band Rchart_clear_bands Rchart_get_band_count Rchart_set_grid Rchart_get_row_count
 //     Rchart_get_column_count Rchart_set_cell Rchart_get_cell Rchart_set_row_labels Rchart_set_column_labels
@@ -78,38 +78,39 @@
 //     Rmermaid_view_save_svg Rmermaid_view_to_svg Rtest_click_at Rtest_hover_at Rtest_drag_to Rtest_key
 //     Rtest_type_text Rtest_expect_golden Rtest_dump_tree Rtest_save_tree Rtest_save_png
 //
-//   a callback (123):
+//   a callback (124):
 //     Rset_app_event_callback Rtask_post Rtask_run_async Rparallel_for Raction_set_default_handler
 //     Raction_bind_with_parameters Rset_device_reset_callback Rwindow_set_keyboard_callback
 //     Rwindow_set_back_callback Rwindow_set_close_callback Rwindow_set_resize_callback
 //     Rwindow_set_drop_callback Rwindow_set_event_hook Rwidget_set_touch_callback Rwidget_set_pen_callback
 //     Rwidget_set_gesture_callback Rwidget_set_destroy_callback Rwidget_set_event_callback
-//     Rwidget_set_drop_callback Rtab_view_set_changed_callback Rtab_view_set_close_callback
-//     Rexpander_set_changed_callback Rlabel_set_link_callback Rbutton_set_clicked_callback
-//     Rcheckbox_set_changed_callback Rslider_set_changed_callback Rimage_set_finished_callback
-//     Rtext_input_set_changed_callback Rtext_input_set_committed_callback Rspin_box_set_changed_callback
-//     Rcombo_box_set_changed_callback Rcombo_box_set_text_changed_callback Rlist_view_set_virtual_items
-//     Rlist_view_set_item_color_callback Rlist_view_set_selection_changed_callback
-//     Rlist_view_set_activated_callback Rtree_view_set_selection_changed_callback
-//     Rtree_view_set_activated_callback Rtree_view_set_context_callback Rmenu_item_set_clicked_callback
-//     Rtile_view_set_items Rtile_view_set_sections Rtile_view_set_section_toggled_callback
-//     Rtile_view_set_drag_data_callback Rtile_view_set_drag_out_callback
-//     Rtile_view_set_selection_changed_callback Rtile_view_set_activated_callback
-//     Rtile_view_set_context_callback Rtable_set_virtual_rows Rtable_set_cell_color_callback
-//     Rtable_set_selection_changed_callback Rtable_set_activated_callback Rtable_set_sort_callback
-//     Rtable_set_cell_edited_callback Rtree_table_set_expanded_callback Rtree_table_set_virtual
-//     Rtree_table_set_icon_callback Rdate_picker_set_changed_callback Rdate_picker_set_selection_callback
-//     Rtime_picker_set_changed_callback Rtoast_set_action_callback Rbreadcrumb_set_clicked_callback
-//     Rrating_set_changed_callback Rpagination_set_changed_callback Rplot_set_view_changed_callback
-//     Rplot_set_drag_line_callback Rplot_set_series_toggled_callback Rtext_editor_set_zoom_callback
-//     Rtext_editor_set_completion_callback Rtext_editor_set_hover_callback Rtext_editor_set_changed_callback
-//     Rrich_text_editor_set_changed_callback Rrich_text_editor_set_selection_callback
-//     Rrich_text_editor_set_link_callback Rdock_area_set_close_callback Rdock_area_set_float_window
-//     Rdock_area_set_changed_callback Risland_set_changed_callback Rtray_set_clicked_callback
-//     Rcolor_picker_set_changed_callback Rtimeline_set_time_callback Rtimeline_set_changed_callback
-//     Rtimeline_set_selection_callback Rtimeline_set_activated_callback Rtimeline_set_removed_callback
-//     Rnode_graph_set_connect_callback Rnode_graph_set_linked_callback Rnode_graph_set_unlinked_callback
-//     Rnode_graph_set_moved_callback Rnode_graph_set_selection_callback Rnode_graph_set_removed_callback
+//     Rwidget_set_drop_callback Rwidget_set_search_callback Rtab_view_set_changed_callback
+//     Rtab_view_set_close_callback Rexpander_set_changed_callback Rlabel_set_link_callback
+//     Rbutton_set_clicked_callback Rcheckbox_set_changed_callback Rslider_set_changed_callback
+//     Rimage_set_finished_callback Rtext_input_set_changed_callback Rtext_input_set_committed_callback
+//     Rspin_box_set_changed_callback Rcombo_box_set_changed_callback Rcombo_box_set_text_changed_callback
+//     Rlist_view_set_virtual_items Rlist_view_set_item_color_callback
+//     Rlist_view_set_selection_changed_callback Rlist_view_set_activated_callback
+//     Rtree_view_set_selection_changed_callback Rtree_view_set_activated_callback
+//     Rtree_view_set_context_callback Rmenu_item_set_clicked_callback Rtile_view_set_items
+//     Rtile_view_set_sections Rtile_view_set_section_toggled_callback Rtile_view_set_drag_data_callback
+//     Rtile_view_set_drag_out_callback Rtile_view_set_selection_changed_callback
+//     Rtile_view_set_activated_callback Rtile_view_set_context_callback Rtable_set_virtual_rows
+//     Rtable_set_cell_color_callback Rtable_set_selection_changed_callback Rtable_set_activated_callback
+//     Rtable_set_sort_callback Rtable_set_cell_edited_callback Rtree_table_set_expanded_callback
+//     Rtree_table_set_virtual Rtree_table_set_icon_callback Rdate_picker_set_changed_callback
+//     Rdate_picker_set_selection_callback Rtime_picker_set_changed_callback Rtoast_set_action_callback
+//     Rbreadcrumb_set_clicked_callback Rrating_set_changed_callback Rpagination_set_changed_callback
+//     Rplot_set_view_changed_callback Rplot_set_drag_line_callback Rplot_set_series_toggled_callback
+//     Rtext_editor_set_zoom_callback Rtext_editor_set_completion_callback Rtext_editor_set_hover_callback
+//     Rtext_editor_set_changed_callback Rrich_text_editor_set_changed_callback
+//     Rrich_text_editor_set_selection_callback Rrich_text_editor_set_link_callback
+//     Rdock_area_set_close_callback Rdock_area_set_float_window Rdock_area_set_changed_callback
+//     Risland_set_changed_callback Rtray_set_clicked_callback Rcolor_picker_set_changed_callback
+//     Rtimeline_set_time_callback Rtimeline_set_changed_callback Rtimeline_set_selection_callback
+//     Rtimeline_set_activated_callback Rtimeline_set_removed_callback Rnode_graph_set_connect_callback
+//     Rnode_graph_set_linked_callback Rnode_graph_set_unlinked_callback Rnode_graph_set_moved_callback
+//     Rnode_graph_set_selection_callback Rnode_graph_set_removed_callback
 //     Rnode_graph_set_group_changed_callback Rnode_graph_set_group_removed_callback
 //     Rnode_graph_set_activated_callback Rnode_graph_set_context_callback
 //     Rnode_graph_set_canvas_activated_callback Rnode_graph_set_wire_dropped_callback
@@ -123,11 +124,12 @@
 //     Rscript_set_log_callback Rscript_set_diagnostic_callback Rlocale_set_changed_callback
 //     Rwidget_set_accessible_action
 //
-//   a handle result that is not known (18):
-//     Rwindow_get_owner Rtheme_get_wallpaper Rtexture_create_from_url_async Rmenu_add_header
-//     Rmenu_bar_add_divider Rtree_table_get_node_icon Rchart_create Rcarousel_create Rmap_view_create
-//     Rsystem_web_view_create Rmedia_player_create Rsound_play Rvideo_view_create Rpdf_document_create
-//     Rrich_text_editor_create Rdiff_view_create Rmermaid_view_create Rtest_find
+//   a handle result that is not known (20):
+//     Rwindow_get_owner Rtheme_get_wallpaper Rtexture_create_from_url_async Rwidget_get_search_field
+//     Rsearch_bar_get_target Rmenu_add_header Rmenu_bar_add_divider Rtree_table_get_node_icon Rchart_create
+//     Rcarousel_create Rmap_view_create Rsystem_web_view_create Rmedia_player_create Rsound_play
+//     Rvideo_view_create Rpdf_document_create Rrich_text_editor_create Rdiff_view_create
+//     Rmermaid_view_create Rtest_find
 //
 //   a parameter of type RPainter* (14):
 //     Rdraw_rect Rdraw_shadow Rdraw_rect_outline Rdraw_circle Rdraw_line Rdraw_curve Rdraw_triangle
@@ -2003,6 +2005,51 @@ widget_get_font :: proc(widget: Widget) -> (handle: Font, ok: bool) #optional_ok
 	handle = Font(id)
 	ok = id != raw.R_INVALID_ID
 	return
+}
+
+// Shows a search field above the content of the widget, or removes
+// it (what was searched is forgotten). Default R_FALSE.
+// The rectangle of the widget (Rwidget_get_rect, the points of its events)
+// is then the part under the field.
+widget_set_searchable :: proc(widget: Widget, searchable: i32) {
+	raw.Rwidget_set_searchable(raw.Rid(widget), searchable)
+}
+
+// Returns: R_TRUE when the widget has a search field above its content.
+widget_is_searchable :: proc(widget: Widget) -> bool {
+	return raw.Rwidget_is_searchable(raw.Rid(widget)) != 0
+}
+
+// Searches as if the text was typed, with or without a field;
+// NULL or "" shows everything again.
+widget_set_search_text :: proc(widget: Widget, text: cstring) {
+	raw.Rwidget_set_search_text(raw.Rid(widget), text)
+}
+
+// Returns: What is searched, "" for nothing. Valid until it changes.
+widget_get_search_text :: proc(widget: Widget) -> string {
+	return string(raw.Rwidget_get_search_text(raw.Rid(widget)))
+}
+
+// Text of the empty field, also its name for a screen reader. NULL: "Search", translated (Raven.Search).
+widget_set_search_placeholder :: proc(widget: Widget, text: cstring) {
+	raw.Rwidget_set_search_placeholder(raw.Rid(widget), text)
+}
+
+// Returns: How many items (rows, nodes, tiles, children) match, -1 when
+// nothing is searched. It grows while Rwidget_is_searching.
+widget_get_search_count :: proc(widget: Widget) -> i32 {
+	return raw.Rwidget_get_search_count(raw.Rid(widget))
+}
+
+// Returns: R_TRUE while rows of the application are still to be looked at.
+widget_is_searching :: proc(widget: Widget) -> bool {
+	return raw.Rwidget_is_searching(raw.Rid(widget)) != 0
+}
+
+// Searches again: the texts a callback gives are not the same any more.
+widget_refresh_search :: proc(widget: Widget) {
+	raw.Rwidget_refresh_search(raw.Rid(widget))
 }
 
 // Gap inserted between neighbouring children.

@@ -1165,6 +1165,10 @@ public final class R {
      * The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
      */
     public static final int R_WIDGET_VIDEO_VIEW = 0x023C;
+    /**
+     * A search field that filters a list or a container elsewhere in the window (Rsearch_bar_set_target).
+     */
+    public static final int R_WIDGET_SEARCH_BAR = 0x023D;
 
     // RHAlign
     public static final int R_HALIGN_FILL = 0x0240;
@@ -5873,6 +5877,27 @@ public final class R {
 
     private static MemorySegment upcall(RWidgetEventCallback f) {
         return stub(f, RWidgetEventCallback.class, "RWidgetEventCallback$raw", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS));
+    }
+
+    /**
+     * `count` as Rwidget_get_search_count: -1 when the field was emptied.
+     */
+    @FunctionalInterface
+    public interface RSearchCallback {
+        void invoke(int widget, String text, int count, MemorySegment user_data);
+    }
+
+    private static void RSearchCallback$raw(RSearchCallback f, int widget, MemorySegment text, int count, MemorySegment user_data) {
+        try {
+            f.invoke(widget, text(text), count, user_data);
+        } catch (Throwable t) {
+            // an exception must not cross C: it is reported here
+            t.printStackTrace();
+        }
+    }
+
+    private static MemorySegment upcall(RSearchCallback f) {
+        return stub(f, RSearchCallback.class, "RSearchCallback$raw", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
     }
 
     @FunctionalInterface
@@ -14078,6 +14103,209 @@ public final class R {
         if ($h == null) Rwidget_get_font$ = $h = find("Rwidget_get_font", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
         try {
             int $r = (int) $h.invokeExact(widget);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_set_searchable$;
+
+    /**
+     * Shows a search field above the content of the widget, or removes
+     * it (what was searched is forgotten). Default R_FALSE.
+     * The rectangle of the widget (Rwidget_get_rect, the points of its events)
+     * is then the part under the field.
+     */
+    public static void Rwidget_set_searchable(int widget, int searchable) {
+        MethodHandle $h = Rwidget_set_searchable$;
+        if ($h == null) Rwidget_set_searchable$ = $h = find("Rwidget_set_searchable", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(widget, searchable);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_is_searchable$;
+
+    /**
+     * Returns: R_TRUE when the widget has a search field above its content.
+     */
+    public static int Rwidget_is_searchable(int widget) {
+        MethodHandle $h = Rwidget_is_searchable$;
+        if ($h == null) Rwidget_is_searchable$ = $h = find("Rwidget_is_searchable", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(widget);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_set_search_text$;
+
+    /**
+     * Searches as if the text was typed, with or without a field;
+     * NULL or "" shows everything again.
+     */
+    public static void Rwidget_set_search_text(int widget, String text) {
+        MethodHandle $h = Rwidget_set_search_text$;
+        if ($h == null) Rwidget_set_search_text$ = $h = find("Rwidget_set_search_text", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment text$ = text == null ? MemorySegment.NULL : utf8($a, text);
+            $h.invokeExact(widget, text$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_get_search_text$;
+
+    /**
+     * Returns: What is searched, "" for nothing. Valid until it changes.
+     */
+    public static String Rwidget_get_search_text(int widget) {
+        MethodHandle $h = Rwidget_get_search_text$;
+        if ($h == null) Rwidget_get_search_text$ = $h = find("Rwidget_get_search_text", FunctionDescriptor.of(ADDRESS, JAVA_INT));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact(widget);
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_set_search_placeholder$;
+
+    /**
+     * Text of the empty field, also its name for a screen reader. NULL: "Search", translated (Raven.Search).
+     */
+    public static void Rwidget_set_search_placeholder(int widget, String text) {
+        MethodHandle $h = Rwidget_set_search_placeholder$;
+        if ($h == null) Rwidget_set_search_placeholder$ = $h = find("Rwidget_set_search_placeholder", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment text$ = text == null ? MemorySegment.NULL : utf8($a, text);
+            $h.invokeExact(widget, text$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_get_search_field$;
+
+    /**
+     * Returns: The TextInput of the search field (to give it the focus, a class), or R_INVALID_ID.
+     */
+    public static int Rwidget_get_search_field(int widget) {
+        MethodHandle $h = Rwidget_get_search_field$;
+        if ($h == null) Rwidget_get_search_field$ = $h = find("Rwidget_get_search_field", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(widget);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_get_search_count$;
+
+    /**
+     * Returns: How many items (rows, nodes, tiles, children) match, -1 when
+     * nothing is searched. It grows while Rwidget_is_searching.
+     */
+    public static int Rwidget_get_search_count(int widget) {
+        MethodHandle $h = Rwidget_get_search_count$;
+        if ($h == null) Rwidget_get_search_count$ = $h = find("Rwidget_get_search_count", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(widget);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_is_searching$;
+
+    /**
+     * Returns: R_TRUE while rows of the application are still to be looked at.
+     */
+    public static int Rwidget_is_searching(int widget) {
+        MethodHandle $h = Rwidget_is_searching$;
+        if ($h == null) Rwidget_is_searching$ = $h = find("Rwidget_is_searching", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(widget);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_refresh_search$;
+
+    /**
+     * Searches again: the texts a callback gives are not the same any more.
+     */
+    public static void Rwidget_refresh_search(int widget) {
+        MethodHandle $h = Rwidget_refresh_search$;
+        if ($h == null) Rwidget_refresh_search$ = $h = find("Rwidget_refresh_search", FunctionDescriptor.ofVoid(JAVA_INT));
+        try {
+            $h.invokeExact(widget);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rwidget_set_search_callback$;
+
+    /**
+     * Called when the text searched or the number of matches changes.
+     */
+    public static void Rwidget_set_search_callback(int widget, RSearchCallback callback, MemorySegment user_data) {
+        MethodHandle $h = Rwidget_set_search_callback$;
+        if ($h == null) Rwidget_set_search_callback$ = $h = find("Rwidget_set_search_callback", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, ADDRESS));
+        try {
+            $h.invokeExact(widget, upcall(callback), (MemorySegment) (user_data == null ? MemorySegment.NULL : user_data));
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    /**
+     * Called when the text searched or the number of matches changes.
+     */
+    public static void Rwidget_set_search_callback(int widget, RSearchCallback callback) {
+        Rwidget_set_search_callback(widget, callback, (MemorySegment) null);
+    }
+
+    private static MethodHandle Rsearch_bar_set_target$;
+
+    /**
+     * SearchBar (XML &lt;SearchBar For="name"/&gt;): the field alone, for a
+     * toolbar, that filters `target`. The search functions above, called with
+     * the SearchBar, act on its target.
+     * target R_INVALID_ID: none.
+     */
+    public static void Rsearch_bar_set_target(int bar, int target) {
+        MethodHandle $h = Rsearch_bar_set_target$;
+        if ($h == null) Rsearch_bar_set_target$ = $h = find("Rsearch_bar_set_target", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(bar, target);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rsearch_bar_get_target$;
+
+    /**
+     * Returns: What it filters, looked for by its name when XML gave one; R_INVALID_ID for none.
+     */
+    public static int Rsearch_bar_get_target(int bar) {
+        MethodHandle $h = Rsearch_bar_get_target$;
+        if ($h == null) Rsearch_bar_get_target$ = $h = find("Rsearch_bar_get_target", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(bar);
             return $r;
         } catch (Throwable $t) {
             throw fail($t);

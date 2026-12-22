@@ -857,6 +857,8 @@ enum : RWidgetType
     R_WIDGET_RICH_TEXT_EDITOR = 0x023B,
     /// The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
     R_WIDGET_VIDEO_VIEW = 0x023C,
+    /// A search field that filters a list or a container elsewhere in the window (Rsearch_bar_set_target).
+    R_WIDGET_SEARCH_BAR = 0x023D,
 }
 
 alias RHAlign = int;
@@ -1984,6 +1986,8 @@ alias RWidgetDestroyCallback = extern (C) void function(Rid widget, void* user_d
 /// Return R_TRUE to consume the event (the widget and its parents will
 /// not see it), R_FALSE to let it continue.
 alias RWidgetEventCallback = extern (C) int function(Rid widget, const(REvent)* event, void* user_data);
+/// `count` as Rwidget_get_search_count: -1 when the field was emptied.
+alias RSearchCallback = extern (C) void function(Rid widget, const(char)* text, int count, void* user_data);
 alias RTabChangedCallback = extern (C) void function(Rid tab_view, int index, void* user_data);
 /// The user closes a tab (its button, a middle click). Return R_TRUE
 /// to delete its page now, R_FALSE to keep it (the application may ask to
@@ -4073,6 +4077,38 @@ const(char)* Rwidget_get_theme(Rid widget);
 void Rwidget_set_font(Rid widget, Rid font);
 /// Returns: The font given to the widget itself, or R_INVALID_ID.
 Rid Rwidget_get_font(Rid widget);
+/// Shows a search field above the content of the widget, or removes
+/// it (what was searched is forgotten). Default R_FALSE.
+/// The rectangle of the widget (Rwidget_get_rect, the points of its events)
+/// is then the part under the field.
+void Rwidget_set_searchable(Rid widget, int searchable);
+/// Returns: R_TRUE when the widget has a search field above its content.
+int Rwidget_is_searchable(Rid widget);
+/// Searches as if the text was typed, with or without a field;
+/// NULL or "" shows everything again.
+void Rwidget_set_search_text(Rid widget, const(char)* text);
+/// Returns: What is searched, "" for nothing. Valid until it changes.
+const(char)* Rwidget_get_search_text(Rid widget);
+/// Text of the empty field, also its name for a screen reader. NULL: "Search", translated (Raven.Search).
+void Rwidget_set_search_placeholder(Rid widget, const(char)* text);
+/// Returns: The TextInput of the search field (to give it the focus, a class), or R_INVALID_ID.
+Rid Rwidget_get_search_field(Rid widget);
+/// Returns: How many items (rows, nodes, tiles, children) match, -1 when
+/// nothing is searched. It grows while Rwidget_is_searching.
+int Rwidget_get_search_count(Rid widget);
+/// Returns: R_TRUE while rows of the application are still to be looked at.
+int Rwidget_is_searching(Rid widget);
+/// Searches again: the texts a callback gives are not the same any more.
+void Rwidget_refresh_search(Rid widget);
+/// Called when the text searched or the number of matches changes.
+void Rwidget_set_search_callback(Rid widget, RSearchCallback callback, void* user_data);
+/// SearchBar (XML <SearchBar For="name"/>): the field alone, for a
+/// toolbar, that filters `target`. The search functions above, called with
+/// the SearchBar, act on its target.
+/// target R_INVALID_ID: none.
+void Rsearch_bar_set_target(Rid bar, Rid target);
+/// Returns: What it filters, looked for by its name when XML gave one; R_INVALID_ID for none.
+Rid Rsearch_bar_get_target(Rid bar);
 /// Gap inserted between neighbouring children.
 void Rpanel_set_spacing(Rid panel, float spacing);
 float Rpanel_get_spacing(Rid panel);

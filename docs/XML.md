@@ -280,17 +280,17 @@ panel uses the attributes that make sense for it.
 
 | Tag (aliases) | Children | Attributes |
 |---|---|---|
-| `VBox` (`VerticalBox`) | stacked top to bottom | `Spacing` |
-| `HBox` (`HorizontalBox`) | left to right | `Spacing` |
+| `VBox` (`VerticalBox`) | stacked top to bottom | `Spacing`, [`Searchable`](#search) |
+| `HBox` (`HorizontalBox`) | left to right | `Spacing`, [`Searchable`](#search) |
 | `Grid` (`GridPanel`) | placed by `Slot.Column` / `Slot.Row` | `Spacing`; `Columns`, `Rows`: one entry per track, `auto` or a fill share, e.g. `Columns="auto,1,2"` |
 | `UniformGrid` (`UniformGridPanel`) | cells of equal size, filled row by row | `Columns` (children fill rows of this many cells; 0 = each child goes to its `Slot.Column` / `Slot.Row`), `MinCellSize` (`size` or `width,height`), `Spacing` |
 | `Overlay` | stacked on top of each other, last on top | |
 | `Border` | one child, with a background | `Padding`, `Background`, `BorderColor`, `BorderWidth`, `CornerRadius` (`r` or `topLeft,topRight,bottomRight,bottomLeft`), `Shadow` (`blur` or `blur,offsetX,offsetY`), `Material` (`Solid`, or `Glass`: a panel that blurs and refracts what is behind it, tinted by `Background` when given) |
 | `SizeBox` (`Box`) | one child with a forced size (`Width`, `Height`...) | `AspectRatio` (width / height) |
 | `Spacer` | none: empty space | `Width`, `Height`, or `Slot.Fill` |
-| `ScrollBox` | scrolled content | `Orientation` (`Vertical` default), `ScrollBoth`, `Spacing` |
+| `ScrollBox` | scrolled content | `Orientation` (`Vertical` default), `ScrollBoth`, `Spacing`, [`Searchable`](#search) |
 | `Splitter` | panes separated by draggable handles | `Orientation` (`Horizontal` = side by side, default), `MinPaneSize` |
-| `WrapBox` | left to right, wrapping to the next line | `Spacing` |
+| `WrapBox` | left to right, wrapping to the next line | `Spacing`, [`Searchable`](#search) |
 | `Canvas` (`CanvasPanel`) | free placement with anchors | |
 | `Switcher` (`WidgetSwitcher`) | shows one child at a time | `Index` |
 | `TabView` (`Tabs`) | one tab per child (`Slot.Title`) | `ActiveTab` |
@@ -312,12 +312,13 @@ panel uses the attributes that make sense for it.
 | `SpinBox` | `Min`, `Max`, `Value`, `Step`, `Decimals`, `Buttons` (step buttons in the looks of Raven too) |
 | `TextInput` (`TextBox`, `EditableText`) | `Text`, `Placeholder`, `Password`, `ReadOnly`, `MaxLength`, `SpellCheck` (`true`: misspelled words underlined, corrections on a right click; off by default), `SpellLanguage` (`en_US`, `fr`...; none: the language of the application) |
 | `ComboBox` | `Selected` (index), items as children `<Item Text="..."/>` or `Items="A|B|C"`, `Editable` (any text can be typed; `Text`), `Searchable` (typing filters the list) |
+| `SearchBar` (`SearchBox`) | a search field that filters a list or a box elsewhere in the window: `For` (its `Name`), `Placeholder`, `Text`; see [Search](#search) |
 | `DatePicker` | `Date` (`YYYY-MM-DD` or `Today`), `Min`, `Max`, `FirstDayOfWeek` (`Sunday Monday Saturday` or 0 to 6), `Format` (`D MMMM YYYY`...), `TimeZone` (of `Rdate_picker_get_instant`), `SelectionMode` (`Single`; `Range`: a first and a last day), `Selection` (the range, `2026-03-12/2026-03-18`), `Months` (shown side by side, 1 to 3; default 2 for a range), `MinDays`, `MaxDays` (length of a range chosen, both ends counted), `Placeholder` (while there is no range), `Presets` (`Today Yesterday Last7Days Last30Days ThisMonth LastMonth`, separated by `\|`), `OnChanged` (a date, or a whole range) |
 | `TimePicker` | `Time` (`HH:MM` or `HH:MM:SS`, on 24 hours), `ShowSeconds`, `MinuteStep`, `Clock` (`Auto`: as the locale does; `12`: 1 to 12 with AM and PM; `24`), `TimeZone` (`America/New_York`, `Europe/Paris`; empty: the zone of the system), `ShowTimeZone` (writes the zone after the time: `EST`, `CET`, `UTC+3`), `Date` (the day of the time, for its zone; `Today` by default), `OnChanged` |
-| `ListView` | `Selected`, items as children `<Item>` or `Items="A|B|C"` (large lists: `Rlist_view_set_virtual_items`) |
-| `Table` | `Columns="A|B"` or `<Column Header Width Fill Sortable Align Editable Kind/>` children (`Kind="Check"`: a check box the user toggles, from "1"/"0"; `Kind="Progress"`: a bar from 0..1 or "45%"), `<Row>a|b</Row>` children, `Selected`, `SelectionMode` (`Single`, `Multiple`, `None`), `MultiSelect`, `SortColumn`, `SortDescending`, `ShowHeader`, `GridLines`, `Striped`, `FrozenColumns` (the first columns stay while the others scroll) |
-| `TreeView` | nested `<Item Text="..." Expanded="true" Icon="raven:folder">` children |
-| `TreeTable` (`TreeGrid`) | a `Table` whose rows nest: the `Table` attributes and `<Column>` children, then nested `<Row Cells="a|b" Icon="raven:folder" Expanded="true" HasChildren="true">` children (`<Item>` is the same, `<Cell>` children for texts holding a '\|'), `GuideLines`, `TypeSearch` (default true); sorting sorts the children of each node, the hierarchy stays |
+| `ListView` | `Selected`, items as children `<Item>` or `Items="A|B|C"` (large lists: `Rlist_view_set_virtual_items`); [`Searchable`](#search) |
+| `Table` | `Columns="A|B"` or `<Column Header Width Fill Sortable Align Editable Kind/>` children (`Kind="Check"`: a check box the user toggles, from "1"/"0"; `Kind="Progress"`: a bar from 0..1 or "45%"), `<Row>a|b</Row>` children, `Selected`, `SelectionMode` (`Single`, `Multiple`, `None`), `MultiSelect`, `SortColumn`, `SortDescending`, `ShowHeader`, `GridLines`, `Striped`, `FrozenColumns` (the first columns stay while the others scroll); [`Searchable`](#search) |
+| `TreeView` | nested `<Item Text="..." Expanded="true" Icon="raven:folder">` children; [`Searchable`](#search) |
+| `TreeTable` (`TreeGrid`) | a `Table` whose rows nest: the `Table` attributes and `<Column>` children, then nested `<Row Cells="a|b" Icon="raven:folder" Expanded="true" HasChildren="true">` children (`<Item>` is the same, `<Cell>` children for texts holding a '\|'), `GuideLines`, `TypeSearch` (default true); sorting sorts the children of each node, the hierarchy stays; [`Searchable`](#search) |
 | `Image` | `Source` (path of an image, or an icon of Raven: `raven:search`; an animated GIF or APNG plays), `Tint`, `Stretch` (`Fill Fit Cover None`), `Region` (`u0,v0,u1,v1`), `CornerRadius`, `Animate` (`false`: an animation stays on its first frame until `Rimage_play`), `Loop` (times it plays, `0` for forever; default: what the file says). Its action fires when an animation stops after its last play |
 | `Separator` | `Orientation` (`Horizontal` line by default) |
 | `MenuBar` | `<Menu>` children; `Native` (`false`: drawn in the window on macOS too, instead of the menu bar of the system) |
@@ -335,6 +336,30 @@ panel uses the attributes that make sense for it.
 
 A `MenuItem` shortcut works without any `<Shortcut>` element: the window
 looks for it in its menus when the keys are pressed.
+
+### Search
+
+`ListView`, `TreeView`, `Table`, `TreeTable`, `TileView` and the panels
+`VBox`, `HBox`, `WrapBox` and `ScrollBox` have a search field above their
+content with:
+
+| Attribute | |
+|---|---|
+| `Searchable` | `true`: what is typed in the field filters the rows, the tiles or the children |
+| `SearchPlaceholder` | text of the empty field, also its name for a screen reader (default: "Search", translated with `Raven.Search`) |
+
+```xml
+<TreeView Searchable="true" SearchPlaceholder="Find a file">...</TreeView>
+
+<HBox><SearchBar For="books" Placeholder="Title, author..."/></HBox>
+<Table Name="books">...</Table>
+```
+
+Case and accents do not count, and several words must all be there, in any
+order and any column. A `SearchBar` does the same from a toolbar: `For` names
+what it filters, which needs no `Searchable` of its own, and may be loaded
+later. The functions are `Rwidget_set_searchable`, `Rwidget_set_search_text`
+and those beside them in `raven_widget.h`.
 
 ## Tools
 

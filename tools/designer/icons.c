@@ -55,7 +55,7 @@ typedef enum glyph_t {
 	G_TEXT, G_PICTURE, G_LINES, G_LIST, G_TREE, G_TIMELINE, G_BLOCKS, G_NODES, G_ITEM, G_WINDOW, G_HEADER,
 	G_MENUBAR, G_MENU, G_MENUITEM, G_DOCK, G_ISLAND, G_BLUR, G_COLOR, G_VIEWPORT, G_SPARK, G_FOLDER, G_KEY,
 	G_CODE, G_REPEAT, G_IF, G_INCLUDE, G_CHILDREN, G_PUZZLE, G_COMMENT, G_PALETTE, G_TABLE, G_FILE,
-	G_CALENDAR, G_CLOCK, G_TOAST, G_CRUMBS, G_STAR, G_PAGER, G_PLOT, G_PIE, G_CAROUSEL, G_GLOBE, G_DIFF, G_FLOW, G_TREE_TABLE, G_RICH, G_VIDEO
+	G_CALENDAR, G_CLOCK, G_TOAST, G_CRUMBS, G_STAR, G_PAGER, G_PLOT, G_PIE, G_CAROUSEL, G_GLOBE, G_DIFF, G_FLOW, G_TREE_TABLE, G_RICH, G_VIDEO, G_SEARCH
 } glyph_t;
 
 /* Every picture: the tag (or "#..." for what is not a tag), its family, its glyph. The order of a family is the order of the palette. */
@@ -72,6 +72,7 @@ static const struct { const char* key; unsigned char family; unsigned char glyph
 	{ "TextInput", FAMILY_CONTROL, G_INPUT }, { "SpinBox", FAMILY_CONTROL, G_SPIN }, { "ComboBox", FAMILY_CONTROL, G_COMBO },
 	{ "ProgressBar", FAMILY_CONTROL, G_PROGRESS }, { "ColorPicker", FAMILY_CONTROL, G_COLOR },
 	{ "DatePicker", FAMILY_CONTROL, G_CALENDAR }, { "TimePicker", FAMILY_CONTROL, G_CLOCK }, { "Rating", FAMILY_CONTROL, G_STAR },
+	{ "SearchBar", FAMILY_CONTROL, G_SEARCH },
 	/* text and pictures */
 	{ "Label", FAMILY_TEXT, G_TEXT }, { "Image", FAMILY_TEXT, G_PICTURE }, { "TextEditor", FAMILY_TEXT, G_LINES },
 	{ "DiffView", FAMILY_TEXT, G_DIFF }, { "MermaidView", FAMILY_TEXT, G_FLOW },
@@ -306,6 +307,9 @@ static void draw_glyph(cell_t* c, glyph_t glyph) {
 			break;
 		case G_INPUT:
 			outline(c, 6, 10, 26, 22, 3, STROKE, 1); line(c, 11, 13.5f, 11, 18.5f, 1.8f, 1); line(c, 14, 16, 20, 16, 1.6f, 0.5f);
+			break;
+		case G_SEARCH:
+			ring(c, 14.5f, 14.5f, 6, STROKE, 1); line(c, 19.5f, 19.5f, 24, 24, 2.4f, 1);
 			break;
 		case G_SPIN:
 			outline(c, 6, 10, 26, 22, 3, STROKE, 1); line(c, 19, 10, 19, 22, 1.4f, 0.6f);

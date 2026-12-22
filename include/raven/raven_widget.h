@@ -151,6 +151,8 @@ typedef enum RWidgetType{
 	R_WIDGET_RICH_TEXT_EDITOR,
 	/** The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND). */
 	R_WIDGET_VIDEO_VIEW,
+	/** A search field that filters a list or a container elsewhere in the window (Rsearch_bar_set_target). */
+	R_WIDGET_SEARCH_BAR,
 
 	R_WIDGET_LAST_
 }RWidgetType;
@@ -506,6 +508,77 @@ extern "C" {
 	RAVEN_API void Rwidget_set_font(Rid widget, Rid font);
 	/** @return The font given to the widget itself, or R_INVALID_ID. */
 	RAVEN_API Rid Rwidget_get_font(Rid widget);
+
+	/* ---------------------------------------------------------------------------
+	 *  SEARCH
+	 *
+	 * A ListView, a TreeView, a Table, a TreeTable, a TileView and the
+	 * containers VBox, HBox, WrapBox and ScrollBox filter what they hold with
+	 * what is typed in a search field: above their content
+	 * (Rwidget_set_searchable, XML Searchable="true") or elsewhere in the
+	 * window (a SearchBar). The other widgets report an error.
+	 *
+	 * Case and accents do not count. Several words must all be there, in any
+	 * order and in any column. What does not match is not shown, and nothing
+	 * else changes: the items keep their index, their id and their selection.
+	 * A tree keeps the branches that lead to a match, open while one searches.
+	 * A container looks in the texts of its children (labels, buttons,
+	 * fields...) and hides the children where the words are not.
+	 *
+	 * Rows given by a callback are read from it a few milliseconds per frame:
+	 * a long list fills in while the window goes on.
+	 *
+	 * The keyboard: Ctrl/Cmd+F from the list goes to the field, Down from the
+	 * field to the list, Escape empties the field, then leaves it.
+	 *
+	 * Texts, when the application translates them (raven_locale.h):
+	 * Raven.Search, Raven.NoMatches, Raven.Searching, and the plural
+	 * Raven.SearchResults ("{n} results", read by a screen reader).
+	 * ------------------------------------------------------------------------- */
+
+	/**
+	 * @brief Shows a search field above the content of the widget, or removes
+	 * it (what was searched is forgotten). Default R_FALSE.
+	 * The rectangle of the widget (Rwidget_get_rect, the points of its events)
+	 * is then the part under the field.
+	 */
+	RAVEN_API void Rwidget_set_searchable(Rid widget, int searchable);
+	/** @return R_TRUE when the widget has a search field above its content. */
+	RAVEN_API int Rwidget_is_searchable(Rid widget);
+	/**
+	 * @brief Searches as if the text was typed, with or without a field;
+	 * NULL or "" shows everything again.
+	 */
+	RAVEN_API void Rwidget_set_search_text(Rid widget, const char* text);
+	/** @return What is searched, "" for nothing. Valid until it changes. */
+	RAVEN_API const char* Rwidget_get_search_text(Rid widget);
+	/** @brief Text of the empty field, also its name for a screen reader. NULL: "Search", translated (Raven.Search). */
+	RAVEN_API void Rwidget_set_search_placeholder(Rid widget, const char* text);
+	/** @return The TextInput of the search field (to give it the focus, a class), or R_INVALID_ID. */
+	RAVEN_API Rid Rwidget_get_search_field(Rid widget);
+	/**
+	 * @return How many items (rows, nodes, tiles, children) match, -1 when
+	 * nothing is searched. It grows while Rwidget_is_searching.
+	 */
+	RAVEN_API int Rwidget_get_search_count(Rid widget);
+	/** @return R_TRUE while rows of the application are still to be looked at. */
+	RAVEN_API int Rwidget_is_searching(Rid widget);
+	/** @brief Searches again: the texts a callback gives are not the same any more. */
+	RAVEN_API void Rwidget_refresh_search(Rid widget);
+	/** `count` as Rwidget_get_search_count: -1 when the field was emptied. */
+	typedef void (*RSearchCallback)(Rid widget, const char* text, int count, void* user_data);
+	/** @brief Called when the text searched or the number of matches changes. */
+	RAVEN_API void Rwidget_set_search_callback(Rid widget, RSearchCallback callback, void* user_data);
+
+	/**
+	 * @brief SearchBar (XML <SearchBar For="name"/>): the field alone, for a
+	 * toolbar, that filters `target`. The search functions above, called with
+	 * the SearchBar, act on its target.
+	 * @param target R_INVALID_ID: none.
+	 */
+	RAVEN_API void Rsearch_bar_set_target(Rid bar, Rid target);
+	/** @return What it filters, looked for by its name when XML gave one; R_INVALID_ID for none. */
+	RAVEN_API Rid Rsearch_bar_get_target(Rid bar);
 
 #ifdef __cplusplus
 } /* extern "C" */

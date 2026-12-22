@@ -725,6 +725,7 @@ const (
 	R_WIDGET_TREE_TABLE       RWidgetType = 0x023A
 	R_WIDGET_RICH_TEXT_EDITOR RWidgetType = 0x023B
 	R_WIDGET_VIDEO_VIEW       RWidgetType = 0x023C
+	R_WIDGET_SEARCH_BAR       RWidgetType = 0x023D
 )
 
 type RHAlign int32
@@ -3373,6 +3374,74 @@ func WidgetSetFont(widget ID, font ID) {
 // WidgetGetFont: Returns: The font given to the widget itself, or R_INVALID_ID.
 func WidgetGetFont(widget ID) ID {
 	return ID(C.Rwidget_get_font(C.Rid(widget)))
+}
+
+// WidgetSetSearchable: Shows a search field above the content of the widget, or removes it (what was searched
+// is forgotten). Default R_FALSE. The rectangle of the widget (Rwidget_get_rect, the points of its events) is
+// then the part under the field.
+func WidgetSetSearchable(widget ID, searchable int) {
+	C.Rwidget_set_searchable(C.Rid(widget), C.int(searchable))
+}
+
+// WidgetIsSearchable: Returns: R_TRUE when the widget has a search field above its content.
+func WidgetIsSearchable(widget ID) int {
+	return int(C.Rwidget_is_searchable(C.Rid(widget)))
+}
+
+// WidgetSetSearchText: Searches as if the text was typed, with or without a field; NULL or "" shows
+// everything again.
+func WidgetSetSearchText(widget ID, text string) {
+	text_ := C.CString(text)
+	defer C.free(unsafe.Pointer(text_))
+	C.Rwidget_set_search_text(C.Rid(widget), text_)
+}
+
+// WidgetGetSearchText: Returns: What is searched, "" for nothing. Valid until it changes.
+func WidgetGetSearchText(widget ID) string {
+	return C.GoString(C.Rwidget_get_search_text(C.Rid(widget)))
+}
+
+// WidgetSetSearchPlaceholder: Text of the empty field, also its name for a screen reader. NULL: "Search",
+// translated (Raven.Search).
+func WidgetSetSearchPlaceholder(widget ID, text string) {
+	text_ := C.CString(text)
+	defer C.free(unsafe.Pointer(text_))
+	C.Rwidget_set_search_placeholder(C.Rid(widget), text_)
+}
+
+// WidgetGetSearchField: Returns: The TextInput of the search field (to give it the focus, a class), or
+// R_INVALID_ID.
+func WidgetGetSearchField(widget ID) ID {
+	return ID(C.Rwidget_get_search_field(C.Rid(widget)))
+}
+
+// WidgetGetSearchCount: Returns: How many items (rows, nodes, tiles, children) match, -1 when nothing is
+// searched. It grows while Rwidget_is_searching.
+func WidgetGetSearchCount(widget ID) int {
+	return int(C.Rwidget_get_search_count(C.Rid(widget)))
+}
+
+// WidgetIsSearching: Returns: R_TRUE while rows of the application are still to be looked at.
+func WidgetIsSearching(widget ID) int {
+	return int(C.Rwidget_is_searching(C.Rid(widget)))
+}
+
+// WidgetRefreshSearch: Searches again: the texts a callback gives are not the same any more.
+func WidgetRefreshSearch(widget ID) {
+	C.Rwidget_refresh_search(C.Rid(widget))
+}
+
+// SearchBarSetTarget: SearchBar (XML <SearchBar For="name"/>): the field alone, for a toolbar, that filters
+// `target`. The search functions above, called with the SearchBar, act on its target. target R_INVALID_ID:
+// none.
+func SearchBarSetTarget(bar ID, target ID) {
+	C.Rsearch_bar_set_target(C.Rid(bar), C.Rid(target))
+}
+
+// SearchBarGetTarget: Returns: What it filters, looked for by its name when XML gave one; R_INVALID_ID for
+// none.
+func SearchBarGetTarget(bar ID) ID {
+	return ID(C.Rsearch_bar_get_target(C.Rid(bar)))
 }
 
 // PanelSetSpacing: Gap inserted between neighbouring children.
@@ -10748,14 +10817,14 @@ func TestGetScriptError() string {
 // Rwidget_set_pen_callback, Rwidget_set_gesture_callback, Rtexture_create_from_pixels, Rtexture_update
 // Rimage_decode, Rimage_decode_frame, Rpixels_free, Rimage_encode_png, Rimage_save_png
 // Rwidget_set_user_handle, Rwidget_get_user_handle, Rwidget_set_destroy_callback, Rwidget_set_event_callback
-// Rwidget_set_drop_callback, Rtab_view_set_changed_callback, Rtab_view_set_close_callback
-// Rexpander_set_changed_callback, Rlabel_set_link_callback, Rbutton_set_clicked_callback
-// Rcheckbox_set_changed_callback, Rslider_set_changed_callback, Rimage_set_finished_callback
-// Rtext_input_set_changed_callback, Rtext_input_set_committed_callback, Rspin_box_set_changed_callback
-// Rcombo_box_set_changed_callback, Rcombo_box_set_text_changed_callback, Rlist_view_set_virtual_items
-// Rlist_view_set_item_color_callback, Rlist_view_set_selection_changed_callback
-// Rlist_view_set_activated_callback, Rtree_item_set_user_handle, Rtree_item_get_user_handle
-// Rtree_view_set_selection_changed_callback, Rtree_view_set_activated_callback
+// Rwidget_set_drop_callback, Rwidget_set_search_callback, Rtab_view_set_changed_callback
+// Rtab_view_set_close_callback, Rexpander_set_changed_callback, Rlabel_set_link_callback
+// Rbutton_set_clicked_callback, Rcheckbox_set_changed_callback, Rslider_set_changed_callback
+// Rimage_set_finished_callback, Rtext_input_set_changed_callback, Rtext_input_set_committed_callback
+// Rspin_box_set_changed_callback, Rcombo_box_set_changed_callback, Rcombo_box_set_text_changed_callback
+// Rlist_view_set_virtual_items, Rlist_view_set_item_color_callback
+// Rlist_view_set_selection_changed_callback, Rlist_view_set_activated_callback, Rtree_item_set_user_handle
+// Rtree_item_get_user_handle, Rtree_view_set_selection_changed_callback, Rtree_view_set_activated_callback
 // Rtree_view_set_context_callback, Rmenu_item_set_clicked_callback, Rtile_view_set_items
 // Rtile_view_set_sections, Rtile_view_set_section_toggled_callback, Rtile_view_set_drag_data_callback
 // Rtile_view_set_drag_out_callback, Rtile_view_set_selection_changed_callback

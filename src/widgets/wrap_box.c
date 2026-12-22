@@ -9,6 +9,7 @@
  */
 
 #include "common.h"
+#include "search.h"
 
 typedef struct rvn_wrap_box_t {
 	rvn_widget_t base;
@@ -77,5 +78,6 @@ const rvn_widget_class_t rvn_class_wrap_box = {
 	.flags = RVN_CF_NO_HIT,
 	.measure = rvn_wrap_box_measure,
 	.arrange = rvn_wrap_box_arrange,
-	.set_attribute = rvn_wrap_box_set_attribute
+	.set_attribute = rvn_wrap_box_set_attribute,
+	.search = &rvn_search_children
 };
