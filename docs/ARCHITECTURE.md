@@ -495,7 +495,11 @@ A widget asks `rvn_widget_color(widget, role)`: what was set on the widget,
 else what the rules of its theme give it, else the theme. The rules that
 apply to a widget (its type, its classes) are merged once into a "match"
 kept by the theme; the widget keeps a pointer to it and a generation number,
-and asks again when the styles or its classes changed. A theme given to a
+and asks again when the styles or its classes changed. Widgets that differ
+only by the rules about names and ancestors that apply to them have different
+matches; those rules are looked at only when a theme has some
+(`rvn_theme_t.contextual`). A style sheet (`widget/css.c`) is turned into the
+document its XML would give, so there is one reader and one cascade. A theme given to a
 widget (`Theme="..."`) is a pointer inherited down the tree when children
 are added; the island uses the "dark twin" of the current theme that way.
 
@@ -658,6 +662,7 @@ for the glass themes.
 | `test_shell` | header bar, drag and drop, hit testing, docking, island |
 | `test_dialogs` | dialogs, message boxes, the file browser on real folders |
 | `test_themes` | styles, classes, a theme for a part of the tree, theme files, files loaded again |
+| `test_style_sheets` | themes written as CSS: selectors, the cascade, variables, mistakes, damaged texts, changes of the tree, the ready-made sheets |
 | `test_markdown` | parsing, layout, links, the Markdown language of the editor |
 | `test_tools` | color picker, timeline, node graph (links pulled with the mouse, widgets inside zoomed nodes), background blur, windows seen through, tags made by code, destroy callback, image decoding |
 | `test_render` | real frames through Vulkan, pixels compared (shapes, clipping, textures, text, glass, materials, curves, blur, node graph); skipped without a Vulkan driver |

@@ -1,0 +1,49 @@
+/*
+ * A style sheet: a theme written with the syntax of CSS. The example watches
+ * this file: edit a value, save, look at the last window of the gallery.
+ */
+
+/* what the whole theme starts from: a look, an accent, colors, sizes; and
+   variables of its own, used below with var() */
+:root {
+	name: "Harbor";
+	look: raven-dark;
+	--night: #0E1726;
+	--deep: hsl(218 42% 15%);
+	--foam: rgb(255 255 255 / 9%);
+	--coral: #FF7A59;
+
+	accent: var(--coral);
+	accent-text: #1D0E09;
+	window: var(--night);
+	panel: var(--deep);
+	text: #DCE6F5;
+	separator: var(--foam);
+	input: #0A111D;
+	border: #25344D;
+	control: #1B2940;
+	control-hovered: #24365A;
+	control-border: #2C3F5F;
+	selection: #22406B;
+	border-radius: 8px;
+	control-height: 30px;
+}
+
+/* classes, as Class="card" gives them */
+.window { background: var(--night); }
+.toolbar, .sidebar { background: var(--deep); }
+.muted { color: #8094B5; }
+.title { font-size: 17px; }
+.danger { accent-color: #E5486B; }
+
+/* a state: the card lights up under the pointer */
+.card { background: var(--deep); border: 1px solid var(--foam); border-radius: 14px; }
+.card:hover { border-color: var(--coral); }
+
+/* what a widget is in: at any depth, or right under it (the buttons are in the HBox of the toolbar) */
+.sidebar ListView { background: transparent; border-width: 0; }
+.toolbar > HBox > Button { border-radius: 15px; }
+.card Slider:hover::part(thumb) { background: #FFFFFF; }
+
+/* a widget by its Name */
+#volume { accent-color: #4FC3F7; }

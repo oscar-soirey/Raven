@@ -558,7 +558,7 @@ under AddressSanitizer, UBSan and ThreadSanitizer; run on every push on Linux,
 macOS and Windows, with the static and the shared library, with the tests of
 the Cocoa and Win32 platforms, and on Linux once more under AddressSanitizer,
 UBSan and LeakSanitizer), the fuzzers of [tests/fuzz](tests/fuzz/README.md)
-(XML, fonts, SVG, images, the PNG encoder, diffs, Raven Script: libFuzzer,
+(XML, fonts, SVG, images, the PNG encoder, diffs, Raven Script, style sheets: libFuzzer,
 run on each pull request), the renderer and glass on
 real GPUs, Windows, macOS and Linux (X11), the screen readers of each system,
 `raven_web`, the designer, the build scripts, `dist.sh`/`dist.bat`, the CMake
@@ -708,6 +708,7 @@ The build trees are in `build\dist\`.
 | `examples/memory` | an allocator given by the application, the statistics of the library, the heap check |
 | `examples/studio` | a graph of nodes (widgets inside the nodes, links the application can refuse, nodes added from code), a timeline that plays, a color picker that colors the selected nodes; its XML is loaded again when saved |
 | `examples/themes` | the looks (Raven, Windows 11, macOS, GNOME), three theme files (one that follows the look, with styles of parts and states), styles and classes, a card that keeps its own theme, Markdown in a label and in an editor; every file of the example is watched |
+| `examples/style_sheets` | themes written with the syntax of CSS: one interface in the five ready-made style sheets and in one of its own, watched while it runs |
 | `examples/charts` | a dashboard of `Chart` widgets: KPI tiles with live sparklines, a pie, a donut with its total, gauges with bands, a heatmap of orders by weekday and hour; the shares glide when shuffled |
 | `examples/carousel` | an onboarding of five pages in a `Carousel`: swiped, dots, arrows, loop, autoplay, vertical |
 | `examples/transfer` | swatches dragged out of the window (a picture into a document, a PNG file into the Finder or the Explorer), copied and pasted as pictures, a name copied as HTML, text and a format of the application |
@@ -2732,6 +2733,35 @@ windows keep the theme of the application (`Rtheme_use`). Colors and metrics can
 still be set on one widget (`Rwidget_set_color`, `Color.Accent="..."`).
 [docs/THEMES.md](docs/THEMES.md) is the guide.
 
+### Style sheets
+
+A theme can also be written with the syntax of CSS, with variables and rules
+that depend on what a widget is in:
+
+```css
+:root { name: "Harbor"; look: raven-dark; --coral: #FF7A59; accent: var(--coral); }
+.card { background: #16243A; border: 1px solid #FFFFFF17; border-radius: 14px; }
+.card:hover { border-color: var(--coral); }
+.sidebar ListView { background: transparent; border-width: 0; }
+Slider:hover::part(thumb) { background: white; }
+```
+
+```c
+Rtheme_load("harbor.css");  Rtheme_use("Harbor");      /* or Theme="harbor.css"            */
+Rtheme_use("Graphite");                                /* a style sheet the library ships  */
+```
+
+Five looks come ready-made, used by name: `Graphite` (tools), `Atelier`
+(drawing), `Lounge` (conversations), `Phosphor` (terminals), `Vellum` (notes).
+There are no layout properties: a sheet says how things look, the interface
+where they are. The selectors, the properties and what is not supported are in
+[docs/THEMES.md](docs/THEMES.md#style-sheets).
+
+![One interface in the five ready-made style sheets, and in one of its own](docs/images/style_sheets.png)
+
+*`examples/style_sheets`: one interface, six style sheets; the last one is the
+file `harbor.css` of the example.*
+
 Fonts are TrueType files (`Rfont_create_from_file`, `Rtheme_set_font`,
 `Rfont_set_fallback`, `Rfont_set_variant` for real bold and italic faces);
 subsets of Roboto and of Roboto Mono covering Latin-1 and Latin Extended-A
@@ -2791,6 +2821,7 @@ web/                 web pages (raven_web.h), compiled into the Raven library
 examples/            sixteen programs (bevy_editor: a scene editor in Rust; languages: one program in eight languages)
 tools/designer/      raven_designer (main.c: the visual editor; files, island, strings, welcome, os)
 tools/theme_editor/  raven_theme_editor
+tools/embed_sheets.py  puts the style sheets of src/widget/sheets into the library
 tools/bindgen/       writes bindings/ from the headers
 bindings/            C++, Python, Rust, Go, C#, Zig, LuaJIT, Lua, Java, Odin, Bun, Node.js, D, Nim, C3, Swift, Haskell
 packaging/           Homebrew formula, vcpkg port, Conan recipe (raven.pc: cmake/RavenPkgConfig.cmake)
