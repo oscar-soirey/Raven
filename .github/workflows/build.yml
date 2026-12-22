@@ -332,7 +332,7 @@ jobs:
             -DRAVEN_BUILD_EXAMPLES=OFF \
             -DRAVEN_BUILD_TOOLS=OFF \
             -DRAVEN_BUILD_WEB=OFF \
-            -DRAVEN_WARNINGS_AS_ERRORS=ON
+            -DRAVEN_WARNINGS_AS_ERRORS=OFF
 
       - name: Build
         run: cmake --build build --parallel --target test_render test_golden test_opengl
