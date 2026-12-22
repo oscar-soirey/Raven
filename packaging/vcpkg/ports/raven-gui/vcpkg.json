@@ -1,7 +1,7 @@
 {
   "name": "raven-gui",
   "version": "0.3.0",
-  "description": "Raven: a lightweight multithreaded GUI library in C, drawn with Vulkan or Metal, interfaces in XML.",
+  "description": "Raven: a lightweight multithreaded GUI library in C, drawn with Vulkan, Metal or OpenGL, interfaces in XML.",
   "homepage": "https://github.com/oscar-soirey/Raven",
   "license": "Apache-2.0",
   "supports": "(windows & !uwp & !arm) | linux | osx",

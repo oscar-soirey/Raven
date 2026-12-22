@@ -2,7 +2,7 @@
  * Raven
  * raven_backend.h : rendering backend interface.
  *
- * Include this header only to write a backend (OpenGL, Direct3D, Metal, or on
+ * Include this header only to write a backend (Direct3D, or on
  * top of another renderer such as HRL). Applications do not need it.
  *
  * Raven turns the widget tree into a flat list of *instances*. Every primitive

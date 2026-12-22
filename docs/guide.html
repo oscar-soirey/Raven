@@ -297,8 +297,9 @@ do not do yet is in <a href="#limits">What Raven does not do yet</a>.</p>
 <tr><td><code>RAVEN_BUILD_TESTS</code></td><td>ON at top level</td><td>the tests, the tests of the bindings, <code>raven_benchmark</code></td></tr>
 <tr><td><code>RAVEN_BUILD_TOOLS</code></td><td>ON at top level</td><td><code>raven_designer</code> and <code>raven_theme_editor</code></td></tr>
 <tr><td><code>RAVEN_BUILD_WEB</code></td><td>ON</td><td>web pages (<code>raven_web.h</code>), compiled into the library</td></tr>
-<tr><td><code>RAVEN_BACKEND_VULKAN</code></td><td>ON</td><td>the Vulkan backend (through MoltenVK on macOS, only when asked for); OFF, with Metal off too, builds without any GPU code (a custom backend, or headless)</td></tr>
+<tr><td><code>RAVEN_BACKEND_VULKAN</code></td><td>ON</td><td>the Vulkan backend (through MoltenVK on macOS, only when asked for); OFF, with Metal and OpenGL off too, builds without any GPU code (a custom backend, or headless)</td></tr>
 <tr><td><code>RAVEN_BACKEND_METAL</code></td><td>ON on Apple</td><td>the Metal backend (macOS, iOS), the default there; it needs nothing</td></tr>
+<tr><td><code>RAVEN_BACKEND_OPENGL</code></td><td>ON on Windows, Linux, macOS</td><td>the OpenGL 3.3 backend, used on Windows and Linux when Vulkan cannot start, or when asked for (<code>R_BACKEND_OPENGL</code>); it needs nothing</td></tr>
 <tr><td><code>RAVEN_PLATFORM</code></td><td>auto</td><td><code>win32</code>, <code>x11</code>, <code>cocoa</code>, <code>uikit</code> (<a href="#build-mobile">iOS</a>), <code>android</code>, <code>emscripten</code> (the browser) or <code>null</code></td></tr>
 <tr><td><code>RAVEN_WAYLAND</code></td><td>ON</td><td>Linux and BSD: native Wayland beside X11 (<a href="#build-wayland">Wayland and X11</a>); nothing of Wayland is needed to build</td></tr>
 <tr><td><code>RAVEN_WITH_STB_IMAGE</code></td><td>ON</td><td>PNG, JPEG, BMP and TGA decoding</td></tr>
@@ -414,7 +415,7 @@ per frame, also while the system holds the thread in a loop of its own (on
 Windows, while a window is moved or resized).</p>
 
 <pre>RInitDesc desc = { 0 };               /* zero: the default of every field */
-desc.backend = R_BACKEND_DEFAULT;     /* Metal on macOS and iOS, Vulkan elsewhere */
+desc.backend = R_BACKEND_DEFAULT;     /* Metal on macOS and iOS, Vulkan elsewhere, or OpenGL without it */
 desc.app_name = "My tool";
 desc.worker_threads = 0;              /* one per spare core; negative: none */
 desc.ui_scale = 1.25f;                /* on top of the scale of the monitor */

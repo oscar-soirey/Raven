@@ -59,7 +59,7 @@ Raven builds with CMake and a C11 compiler, and has no dependency to install
 besides the X11 development package on Linux. The Vulkan *headers* are
 downloaded automatically during the configuration (git and an internet
 connection are needed for that), unless the [Vulkan SDK](https://vulkan.lunarg.com)
-is installed. No Vulkan library is linked.
+is installed. No Vulkan or OpenGL library is linked.
 
 Each build below gives the library, the designer, the examples and the
 tests. Add `-DRAVEN_BUILD_SHARED=ON` to the
@@ -128,6 +128,26 @@ cmake --install build --prefix install       # or: sudo cmake --install build
 The programs are in `build/bin` (`./build/bin/raven_editor`,
 `./build/bin/raven_designer`). At run time the Vulkan driver of the system
 is used (`libvulkan.so.1`, from the `libvulkan1` / `vulkan-loader` package).
+
+### Machines without Vulkan
+
+On Windows and Linux, when Vulkan cannot start (an older GPU, no driver) and
+the application left the choice to Raven (`backend = 0`), Raven draws with
+**OpenGL 3.3** instead and reports a warning. `R_BACKEND_OPENGL` asks for it
+directly, and an application that asks for `R_BACKEND_VULKAN` by name never
+gets another backend. `RAVEN_BACKEND=opengl` tries it with any example, or
+with any application driven headlessly. OpenGL is opened at run time
+(`opengl32.dll`; `libEGL.so.1` on Linux, for X11 and Wayland), so nothing more
+is needed to build. It is also compiled on macOS, where it is only useful to
+test it.
+
+It draws everything the other backends draw, glass and the built-in effects
+included. Effects given as SPIR-V are drawn as rounded rectangles, with a
+warning, as with Metal, and the functions of `raven_vulkan.h` fail. A viewport
+callback is called with the OpenGL context current and no Vulkan command
+buffer: check `RViewportDrawInfo::backend` before using one.
+
+![The glass example, drawn by OpenGL and by Metal](docs/images/opengl_backend.png)
 
 ### macOS
 
@@ -309,7 +329,7 @@ code of a working tree rather than a release, see
 - **Multithreaded.** A render thread owns the GPU, a job system paints large
   trees in parallel and runs your asynchronous work.
 - **Your loop.** Raven draws one frame per call: `while (Rdraw_frame()) { ... }`.
-- **Vulkan and Metal renderers behind an interface**: another backend is a table of functions.
+- **Vulkan, Metal and OpenGL renderers behind an interface**: another backend is a table of functions.
 - **Opaque handles** in the style of HRL: every object is a `Rid`,
   validated on every call, with errors reported through a callback.
 - **One header**: `#include <Raven.h>`.
@@ -634,8 +654,9 @@ options go after `--`: `generate-cmake.bat -- -DRAVEN_WARNINGS_AS_ERRORS=ON`.
 | `RAVEN_BUILD_TOOLS` | `ON` when top level | `raven_designer`, `raven_theme_editor` |
 | `RAVEN_BUILD_FUZZERS` | `OFF` | the libFuzzer programs of [tests/fuzz](tests/fuzz/README.md) (clang with libFuzzer, static library; everything is built with AddressSanitizer and UBSan) |
 | `RAVEN_BUILD_WEB` | `ON` | web pages (`raven_web.h`, [docs/WEB.md](docs/WEB.md)), compiled into the Raven library itself; it needs nothing more to build |
-| `RAVEN_BACKEND_VULKAN` | `ON` | the Vulkan backend (on macOS and iOS through MoltenVK, only when asked for); `OFF` with Metal off builds without any GPU code (custom backend or headless) |
+| `RAVEN_BACKEND_VULKAN` | `ON` | the Vulkan backend (on macOS and iOS through MoltenVK, only when asked for); `OFF` with Metal and OpenGL off builds without any GPU code (custom backend or headless) |
 | `RAVEN_BACKEND_METAL` | `ON` on Apple | the Metal backend (macOS, iOS), the default there; no dependency |
+| `RAVEN_BACKEND_OPENGL` | `ON` on Windows, Linux and macOS | the OpenGL 3.3 backend, used where Vulkan cannot start ([Machines without Vulkan](#machines-without-vulkan)); no dependency |
 | `RAVEN_PLATFORM` | `auto` | `win32`, `x11`, `cocoa` (macOS), `uikit` (iOS), `android`, `emscripten` (the browser, [docs/emscripten.md](docs/emscripten.md)) or `null` |
 | `RAVEN_ANDROID_JAVA` | `ON` | Android: compile Raven's Java part (target `raven_java`) and offer `raven_aar`; the SDK and the JDK are found as [examples/mobile](examples/mobile/README.md#packaging) says, or set with `RAVEN_ANDROID_SDK`, `RAVEN_ANDROID_BUILD_TOOLS`, `RAVEN_ANDROID_JAR` |
 | `RAVEN_WAYLAND` | `ON` | Linux and BSD: native Wayland compiled beside X11 ([Linux: Wayland and X11](#linux-wayland-and-x11)) |
@@ -2342,7 +2363,7 @@ When a golden does not match, `NAME.actual.png` (what was drawn) and
 beside it, or in `options.output_directory`. Run the tests with
 `RAVEN_UPDATE_GOLDENS=1` to write the goldens again. Headless tests use
 the null backend, which draws nothing; goldens need the GPU backend (Metal
-renders offscreen on macOS; Vulkan renders without a window system where
+and OpenGL render offscreen; Vulkan renders without a window system where
 the driver has `VK_EXT_headless_surface`, as `test_render` does). What a GPU draws differs slightly
 between backends, so keep one golden per OS and backend
 (`per_platform` names them `login.macos-metal.png`, `login.linux-vulkan.png`...)
@@ -2381,7 +2402,7 @@ RAVEN_HEADLESS=1 RAVEN_SCRIPT=examples/headless/music.script ./raven_music
 | `RAVEN_SIZE=800x600` | the size of the first window, in logical units |
 | `RAVEN_SCALE=2` | pixels per logical unit of the pictures (`Rset_ui_scale`) |
 | `RAVEN_THEME=Light` | a theme or a look (`Rtheme_use`) |
-| `RAVEN_BACKEND=metal`, `vulkan`, `null` | the renderer. Without it, a headless run whose GPU backend cannot start goes on with the null backend: the tree and the checks work, there are no pictures |
+| `RAVEN_BACKEND=metal`, `vulkan`, `opengl`, `null` | the renderer. Without it, a headless run whose GPU backend cannot start goes on with the null backend: the tree and the checks work, there are no pictures |
 | `RAVEN_TIMEOUT=2` | seconds a step waits for its widget, or a check to become true |
 | `RAVEN_STEP_FRAMES=12` | frames left after each input (12 by default with a film, else 0) |
 | `RAVEN_DETERMINISTIC=0` | the real clock instead of 1/60 s per frame (`Rtest_set_deterministic`) |
@@ -2450,7 +2471,7 @@ too.
 ```
 
 Pictures need a GPU backend: Metal renders offscreen on macOS, Vulkan where
-the driver can render without a window system. The null backend draws
+the driver can render without a window system, OpenGL otherwise. The null backend draws
 nothing, so with it `snap` writes nothing (and says so) while the tree and
 the checks still work. Raven does not encode video: make one from a film
 with a tool of your choice, for example
@@ -2783,6 +2804,7 @@ src/platform/        window systems behind one interface: win32/, x11/, wayland/
 src/render/          draw lists, fonts and glyph atlas, textures, render thread
 src/render/vulkan/   the Vulkan backend and its shaders (vk_glass.c: backdrop blur)
 src/render/metal/    the Metal backend (macOS, iOS) and its shaders in MSL, compiled at run time
+src/render/opengl/   the OpenGL backend (gl_context_*: WGL, EGL, macOS); gl_draw.c also draws for WebGL
 src/widget/          widget base: tree, layout, events, painting, animation, windows, style, themes
 src/widgets/         one file per widget type (text_editor.c, markdown.c, node_graph.c, timeline.c, dialogs.c...)
 src/media/           video and sound: the players, and the frameworks of the systems that play (AVFoundation, Media Foundation, GStreamer)

@@ -122,6 +122,7 @@ const (
 	R_BACKEND_CUSTOM  RBackend = 3
 	R_BACKEND_WEBGL   RBackend = 4
 	R_BACKEND_METAL   RBackend = 5
+	R_BACKEND_OPENGL  RBackend = 6
 )
 
 type RError int32
@@ -10558,7 +10559,7 @@ func TestSetFakeMedia(duration float64, width int, height int, fps float64) {
 }
 
 // TestGetPlatformTag: Returns: What the goldens of this run are made with, "OS-backend": "macos-metal",
-// "linux-vulkan", "windows-vulkan", "web-webgl"... and "null" with the null backend.
+// "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and "null" with the null backend.
 func TestGetPlatformTag() string {
 	return C.GoString(C.Rtest_get_platform_tag())
 }

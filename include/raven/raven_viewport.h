@@ -24,6 +24,11 @@
  *      attachment, no depth, one sample: make your pipeline states to match).
  *      Raven sets the encoder state it needs again after the callback (pipeline,
  *      viewport, scissor, cull and fill modes, buffers, textures).
+ *      With the OpenGL backend the context of Raven is current (3.3 core, no
+ *      depth buffer), and the framebuffer to draw into is bound: it is
+ *      RViewportDrawInfo::gl_framebuffer, bind it again after drawing into
+ *      another one. The rectangles below count from the top, OpenGL from the
+ *      bottom: glViewport and glScissor are already set.
  *      The callback runs on the render thread.
  *
  *   3. Native child window  (Rviewport_set_native)
@@ -64,6 +69,8 @@ typedef struct RViewportDrawInfo {
 	void* metal_command_buffer;
 	/** Metal: id<MTLDevice> of the backend, to make pipeline states that match color_format. */
 	void* metal_device;
+	/** OpenGL and WebGL: the framebuffer object of the frame (GL_FRAMEBUFFER), 0 when it is the back buffer of the window. */
+	Ruint gl_framebuffer;
 } RViewportDrawInfo;
 
 

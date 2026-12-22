@@ -603,7 +603,7 @@ type
     ## Optional settings for Rinit_ex. A zero-initialized structure selects the
     ## default for every field, so new fields can be added without breaking code.
     backend*: RBackend
-      ## Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+      ## Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise (OpenGL when Vulkan cannot start).
     app_name*: cstring
       ## Application name reported to the graphics driver. May be NULL.
     worker_threads*: cint
@@ -1087,6 +1087,8 @@ type
       ## Metal: id<MTLCommandBuffer> the encoder belongs to.
     metal_device*: pointer
       ## Metal: id<MTLDevice> of the backend, to make pipeline states that match color_format.
+    gl_framebuffer*: uint32
+      ## OpenGL and WebGL: the framebuffer object of the frame (GL_FRAMEBUFFER), 0 when it is the back buffer of the window.
   RSpring* {.bycopy.} = object
     ## State of one animated value. Zero-initialize it and keep it with the widget.
     value*: cfloat
@@ -1230,7 +1232,10 @@ const
 
   # RBackend
   R_BACKEND_DEFAULT*: RBackend = 0
-    ## The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+    ## The renderer of the platform: WebGL in browser builds, Metal on macOS
+    ## and iOS when it is compiled, Vulkan otherwise. When Vulkan cannot start
+    ## (an older machine, no driver), OpenGL is used instead, with a warning,
+    ## if it is compiled.
   R_BACKEND_VULKAN*: RBackend = 1
     ## Built-in Vulkan renderer.
   R_BACKEND_NULL*: RBackend = 2
@@ -1241,6 +1246,8 @@ const
     ## Browser renderer (Emscripten, WebGL 2).
   R_BACKEND_METAL*: RBackend = 5
     ## Built-in Metal renderer (macOS, iOS).
+  R_BACKEND_OPENGL*: RBackend = 6
+    ## Built-in OpenGL 3.3 renderer (Windows, Linux; on macOS, to test it: Apple deprecated OpenGL).
 
   # RError
   R_NO_ERROR*: RError = 0x0070
@@ -6822,7 +6829,7 @@ proc Rtest_set_fake_media*(duration: cdouble, width: cint, height: cint, fps: cd
   ## A duration of 0 or less gives the media of the system back.
 proc Rtest_get_platform_tag*(): cstring {.rapi.}
   ## Returns: What the goldens of this run are made with, "OS-backend":
-  ## "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+  ## "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
   ## "null" with the null backend.
 proc Rtest_find*(scope: Rid, path: cstring): Rid {.rapi.}
   ## Finds a widget by name (Rwidget_set_name, Name="" in XML). The

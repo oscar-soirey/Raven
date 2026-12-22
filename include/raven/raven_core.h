@@ -67,7 +67,12 @@ typedef uint32_t Ruint;
 
 
 typedef enum RBackend{
-	/** The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise. */
+	/**
+	 * The renderer of the platform: WebGL in browser builds, Metal on macOS
+	 * and iOS when it is compiled, Vulkan otherwise. When Vulkan cannot start
+	 * (an older machine, no driver), OpenGL is used instead, with a warning,
+	 * if it is compiled.
+	 */
 	R_BACKEND_DEFAULT = 0,
 	/** Built-in Vulkan renderer. */
 	R_BACKEND_VULKAN = 0x0001,
@@ -78,7 +83,9 @@ typedef enum RBackend{
     /** Browser renderer (Emscripten, WebGL 2). */
     R_BACKEND_WEBGL,
 	/** Built-in Metal renderer (macOS, iOS). */
-	R_BACKEND_METAL
+	R_BACKEND_METAL,
+	/** Built-in OpenGL 3.3 renderer (Windows, Linux; on macOS, to test it: Apple deprecated OpenGL). */
+	R_BACKEND_OPENGL
 }RBackend;
 
 typedef enum RError{
@@ -111,7 +118,7 @@ typedef enum RSeverity{
  * default for every field, so new fields can be added without breaking code.
  */
 typedef struct RInitDesc {
-	/** Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise. */
+	/** Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise (OpenGL when Vulkan cannot start). */
 	RBackend backend;
 	/** Application name reported to the graphics driver. May be NULL. */
 	const char* app_name;

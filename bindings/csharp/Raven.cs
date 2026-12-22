@@ -42,7 +42,10 @@ namespace Raven
     public enum RBackend : int
     {
         /// <summary>
-        /// The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+        /// The renderer of the platform: WebGL in browser builds, Metal on macOS
+        /// and iOS when it is compiled, Vulkan otherwise. When Vulkan cannot start
+        /// (an older machine, no driver), OpenGL is used instead, with a warning,
+        /// if it is compiled.
         /// </summary>
         R_BACKEND_DEFAULT = 0,
         /// <summary>
@@ -65,6 +68,10 @@ namespace Raven
         /// Built-in Metal renderer (macOS, iOS).
         /// </summary>
         R_BACKEND_METAL = 5,
+        /// <summary>
+        /// Built-in OpenGL 3.3 renderer (Windows, Linux; on macOS, to test it: Apple deprecated OpenGL).
+        /// </summary>
+        R_BACKEND_OPENGL = 6,
     }
 
     public enum RError : int
@@ -2684,7 +2691,7 @@ namespace Raven
     public struct RInitDesc
     {
         /// <summary>
-        /// Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+        /// Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise (OpenGL when Vulkan cannot start).
         /// </summary>
         public RBackend backend;
         /// <summary>
@@ -3632,6 +3639,10 @@ namespace Raven
         /// Metal: id&lt;MTLDevice&gt; of the backend, to make pipeline states that match color_format.
         /// </summary>
         public IntPtr metal_device;
+        /// <summary>
+        /// OpenGL and WebGL: the framebuffer object of the frame (GL_FRAMEBUFFER), 0 when it is the back buffer of the window.
+        /// </summary>
+        public uint gl_framebuffer;
     }
 
     /// <summary>
@@ -15236,7 +15247,7 @@ namespace Raven
 
         /// <summary>
         /// Returns: What the goldens of this run are made with, "OS-backend":
-        /// "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+        /// "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
         /// "null" with the null backend.
         /// </summary>
         [DllImport(Lib, EntryPoint = "Rtest_get_platform_tag", CallingConvention = CallingConvention.Cdecl)]

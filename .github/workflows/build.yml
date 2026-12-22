@@ -305,6 +305,68 @@ jobs:
           if-no-files-found: ignore
 
   # ---------------------------------------------------------------------------
+  #  OpenGL (Linux): built without Vulkan, then real frames drawn by Mesa on the
+  #  CPU (llvmpipe): without a window system, then in windows of X11 (xvfb).
+  #  A test that finds no OpenGL fails here (RAVEN_TEST_REQUIRE_GPU).
+  # ---------------------------------------------------------------------------
+  opengl:
+    name: tests (linux, opengl)
+    runs-on: ubuntu-latest
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      RAVEN_TEST_REQUIRE_GPU: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libx11-dev ninja-build libegl1 libgl1 libgl1-mesa-dri libegl-mesa0 xvfb xauth
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DRAVEN_BACKEND_VULKAN=OFF \
+            -DRAVEN_BUILD_TESTS=ON \
+            -DRAVEN_BUILD_EXAMPLES=OFF \
+            -DRAVEN_BUILD_TOOLS=OFF \
+            -DRAVEN_BUILD_WEB=OFF \
+            -DRAVEN_WARNINGS_AS_ERRORS=OFF
+
+      - name: Build
+        run: cmake --build build --parallel --target test_render test_golden test_opengl
+
+      - name: Test (no window system)
+        run: ctest --test-dir build -R opengl --no-tests=error --output-on-failure --timeout 300
+
+      - name: Test (windows of X11)
+        env:
+          RAVEN_TEST_WINDOWED: "1"
+        run: |
+          xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" \
+            ctest --test-dir build -R '^test_(render_)?opengl$' --no-tests=error --output-on-failure --timeout 300
+
+      # tells a mistake of Raven (GL errors, the same tests failing everywhere) from one of a driver
+      - name: The same windows with other drivers and settings
+        if: failure()
+        env:
+          RAVEN_TEST_WINDOWED: "1"
+          RAVEN_BACKEND: opengl
+        run: |
+          try() {
+            echo "== $*"
+            xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" env "$@" "$(find build -name test_render -type f)" > out.txt 2>&1 || true
+            grep -E "Mesa|GL_|checks" out.txt | sort | uniq -c | sort -rn | head -n 10
+            awk '/^test_/ { if (n) print "   " t ": " n; t = $0; n = 0 } /FAIL/ { n++ } END { if (n) print "   " t ": " n }' out.txt
+          }
+          try MESA_DEBUG=context
+          try MESA_DEBUG=context
+          try LP_NUM_THREADS=0
+          try GALLIUM_DRIVER=softpipe
+          try mesa_glthread=false
+
+  # ---------------------------------------------------------------------------
   #  Metal (macOS): built without Vulkan at all (no headers, no MoltenVK), with
   #  the examples and the tools, then the tests, test_render_metal drawing real
   #  frames with the GPU of the runner (skipped when it has none)

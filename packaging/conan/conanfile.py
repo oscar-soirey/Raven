@@ -24,11 +24,11 @@ class RavenGuiConan(ConanFile):
     name = "raven-gui"
     # written by bindings/set_version.py; the sources of each version are in conandata.yml
     version = "0.3.0"
-    description = "Raven: a lightweight multithreaded GUI library in C, drawn with Vulkan or Metal, interfaces in XML."
+    description = "Raven: a lightweight multithreaded GUI library in C, drawn with Vulkan, Metal or OpenGL, interfaces in XML."
     license = "Apache-2.0"
     url = "https://github.com/oscar-soirey/Raven"
     homepage = "https://github.com/oscar-soirey/Raven"
-    topics = ("gui", "ui", "widgets", "vulkan", "metal", "xml", "c")
+    topics = ("gui", "ui", "widgets", "vulkan", "metal", "opengl", "xml", "c")
     package_type = "library"
     settings = "os", "arch", "compiler", "build_type"
     options = {

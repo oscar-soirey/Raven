@@ -7574,7 +7574,7 @@ test_set_fake_media :: proc(duration: f64, width: i32, height: i32, fps: f64) {
 }
 
 // Returns: What the goldens of this run are made with, "OS-backend":
-// "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+// "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
 // "null" with the null backend.
 test_get_platform_tag :: proc() -> string {
 	return string(raw.Rtest_get_platform_tag())

@@ -104,6 +104,13 @@ static const RBackendVTable* rvn_select_backend(RBackend backend) {
 			rvn_error(R_ERROR_BACKEND, R_SEVERITY_FATAL, "Raven was built without the Metal backend");
 			return NULL;
 #endif
+		case R_BACKEND_OPENGL:
+#if defined(RAVEN_BACKEND_OPENGL_ENABLED)
+			return rvn_backend_opengl();
+#else
+			rvn_error(R_ERROR_BACKEND, R_SEVERITY_FATAL, "Raven was built without the OpenGL backend");
+			return NULL;
+#endif
         case R_BACKEND_NULL:
 			return rvn_backend_null();
 		case R_BACKEND_DEFAULT:
@@ -127,6 +134,17 @@ int Rinit(RBackend backend) {
 	return Rinit_ex(&desc);
 }
 
+#if defined(RAVEN_BACKEND_OPENGL_ENABLED)
+/* The application left the choice to Raven, and Vulkan cannot start (its errors were reported): OpenGL runs on older machines. */
+static int rvn_init_opengl_fallback(const RBackendVTable** backend, RBackendInitInfo* info, int threaded) {
+	rvn_error(R_ERROR_BACKEND, R_SEVERITY_WARNING, "Rinit: the %s backend cannot start: trying OpenGL", (*backend)->name);
+	*backend = rvn_backend_opengl();
+	g_rvn.backend = R_BACKEND_OPENGL;
+	info->vsync = rvn_present_vsync();
+	return rvn_renderer_init(*backend, info, threaded);
+}
+#endif
+
 /* A run driven by the environment without a GPU that works (a Linux machine without a Vulkan driver): the tree still can be read. */
 static int rvn_init_null_fallback(const RBackendVTable** backend, RBackendInitInfo* info, int threaded) {
 	fprintf(stderr, "raven: the %s backend cannot start: the run goes on with the null backend (the tree, no pictures)\n", (*backend)->name);
@@ -140,7 +158,10 @@ int Rinit_ex(const RInitDesc* user_desc) {
 	RInitDesc desc;
 	RBackendInitInfo info;
 	const RBackendVTable* backend;
-	int workers, threaded, driven;
+	int workers, threaded, driven, started;
+#if defined(RAVEN_BACKEND_OPENGL_ENABLED)
+	int is_default;
+#endif
 
 	if (g_rvn.initialized) {
 		rvn_error(R_ERROR_INVALID_OPERATION, R_SEVERITY_WARNING, "Rinit: already initialized");
@@ -150,11 +171,16 @@ int Rinit_ex(const RInitDesc* user_desc) {
 	if (user_desc) desc = *user_desc;
 	/* RAVEN_HEADLESS, RAVEN_SCRIPT...: the application is driven from outside (widget/headless.c) */
 	driven = rvn_headless_configure(&desc);
+#if defined(RAVEN_BACKEND_OPENGL_ENABLED)
+	is_default = desc.backend == R_BACKEND_DEFAULT;
+#endif
 	if (desc.backend == R_BACKEND_DEFAULT) {
 #if defined(RAVEN_BACKEND_WEBGL_ENABLED)
         desc.backend = R_BACKEND_WEBGL;
 #elif defined(RAVEN_BACKEND_METAL_ENABLED)
 		desc.backend = R_BACKEND_METAL;
+#elif defined(RAVEN_BACKEND_OPENGL_ENABLED) && !defined(RAVEN_BACKEND_VULKAN_ENABLED)
+		desc.backend = R_BACKEND_OPENGL;
 #else
         desc.backend = R_BACKEND_VULKAN;
 #endif
@@ -222,7 +248,11 @@ int Rinit_ex(const RInitDesc* user_desc) {
 	info.vsync = rvn_present_vsync();
 	info.window_system = g_rvn.platform->system;
 	info.native_display = g_rvn.platform->native_display();
-	if (!rvn_renderer_init(backend, &info, threaded) &&
+	started = rvn_renderer_init(backend, &info, threaded);
+#if defined(RAVEN_BACKEND_OPENGL_ENABLED)
+	if (!started && is_default && desc.backend == R_BACKEND_VULKAN) started = rvn_init_opengl_fallback(&backend, &info, threaded);
+#endif
+	if (!started &&
 		!(driven && desc.backend != R_BACKEND_NULL && rvn_headless_allows_null_fallback() && rvn_init_null_fallback(&backend, &info, threaded))) {
 		rvn_error(R_ERROR_BACKEND, R_SEVERITY_FATAL, "Rinit: cannot initialize the %s backend", backend->name);
 		goto fail_renderer;
@@ -951,8 +981,8 @@ void rvn_update(void) {
 }
 
 int rvn_frame_pacing(void) {
-	/* (only the Vulkan and Metal backends present to the window: a frame of the null backend would never be answered) */
-	return (g_rvn.backend == R_BACKEND_VULKAN || g_rvn.backend == R_BACKEND_METAL) && g_rvn.platform &&
+	/* (only these backends present to the window: a frame of the null backend would never be answered) */
+	return (g_rvn.backend == R_BACKEND_VULKAN || g_rvn.backend == R_BACKEND_METAL || g_rvn.backend == R_BACKEND_OPENGL) && g_rvn.platform &&
 		g_rvn.platform->window_frame_wait && g_rvn.platform->window_frame_begin;
 }
 

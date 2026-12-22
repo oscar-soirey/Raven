@@ -54,7 +54,10 @@ data RPainter
 newtype RBackend = RBackend CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
 
--- | The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+-- | The renderer of the platform: WebGL in browser builds, Metal on macOS
+-- and iOS when it is compiled, Vulkan otherwise. When Vulkan cannot start
+-- (an older machine, no driver), OpenGL is used instead, with a warning,
+-- if it is compiled.
 pattern R_BACKEND_DEFAULT :: RBackend
 pattern R_BACKEND_DEFAULT = RBackend 0
 -- | Built-in Vulkan renderer.
@@ -72,6 +75,9 @@ pattern R_BACKEND_WEBGL = RBackend 4
 -- | Built-in Metal renderer (macOS, iOS).
 pattern R_BACKEND_METAL :: RBackend
 pattern R_BACKEND_METAL = RBackend 5
+-- | Built-in OpenGL 3.3 renderer (Windows, Linux; on macOS, to test it: Apple deprecated OpenGL).
+pattern R_BACKEND_OPENGL :: RBackend
+pattern R_BACKEND_OPENGL = RBackend 6
 
 newtype RError = RError CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -3528,7 +3534,7 @@ foreign import ccall "wrapper" mkRAccessiblePressCallback :: (Rid -> Ptr () -> I
 -- default for every field, so new fields can be added without breaking code.
 data RInitDesc = RInitDesc
     { rInitDesc_backend :: RBackend
-      -- ^ Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+      -- ^ Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise (OpenGL when Vulkan cannot start).
     , rInitDesc_app_name :: CString
       -- ^ Application name reported to the graphics driver. May be NULL.
     , rInitDesc_worker_threads :: CInt
@@ -4716,14 +4722,16 @@ data RViewportDrawInfo = RViewportDrawInfo
       -- ^ Metal: id<MTLCommandBuffer> the encoder belongs to.
     , rViewportDrawInfo_metal_device :: Ptr ()
       -- ^ Metal: id<MTLDevice> of the backend, to make pipeline states that match color_format.
+    , rViewportDrawInfo_gl_framebuffer :: Word32
+      -- ^ OpenGL and WebGL: the framebuffer object of the frame (GL_FRAMEBUFFER), 0 when it is the back buffer of the window.
     } deriving (Eq, Show)
 
 -- | The zeroed structure (what @RViewportDrawInfo x = {0};@ is in C).
 rViewportDrawInfo :: RViewportDrawInfo
-rViewportDrawInfo = RViewportDrawInfo (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (nullPtr) (nullPtr) (0) (nullPtr) (nullPtr) (nullPtr)
+rViewportDrawInfo = RViewportDrawInfo (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (0) (nullPtr) (nullPtr) (0) (nullPtr) (nullPtr) (nullPtr) (0)
 
 instance Storable RViewportDrawInfo where
-    sizeOf _ = 112
+    sizeOf _ = 120
     alignment _ = 8
     peek p = RViewportDrawInfo
         <$> peekByteOff p 0
@@ -4746,6 +4754,7 @@ instance Storable RViewportDrawInfo where
         <*> peekByteOff p 88
         <*> peekByteOff p 96
         <*> peekByteOff p 104
+        <*> peekByteOff p 112
     poke p v = do
         pokeByteOff p 0 (rViewportDrawInfo_backend v)
         pokeByteOff p 4 (rViewportDrawInfo_viewport v)
@@ -4767,6 +4776,7 @@ instance Storable RViewportDrawInfo where
         pokeByteOff p 88 (rViewportDrawInfo_metal_encoder v)
         pokeByteOff p 96 (rViewportDrawInfo_metal_command_buffer v)
         pokeByteOff p 104 (rViewportDrawInfo_metal_device v)
+        pokeByteOff p 112 (rViewportDrawInfo_gl_framebuffer v)
 
 -- | State of one animated value. Zero-initialize it and keep it with the widget.
 data RSpring = RSpring
@@ -11077,7 +11087,7 @@ foreign import ccall safe "Rtest_is_deterministic" rtest_is_deterministic :: IO 
 foreign import ccall safe "Rtest_set_fake_media" rtest_set_fake_media :: CDouble -> CInt -> CInt -> CDouble -> IO ()
 
 -- | Returns: What the goldens of this run are made with, "OS-backend":
--- "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+-- "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
 -- "null" with the null backend.
 foreign import ccall safe "Rtest_get_platform_tag" rtest_get_platform_tag :: IO CString
 

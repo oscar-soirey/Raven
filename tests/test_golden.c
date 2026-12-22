@@ -6,11 +6,15 @@
  * backend (RGoldenOptions.per_platform): form.macos-metal.png...
  *
  * The test renders with the GPU backend of the platform (RAVEN_BACKEND=
- * vulkan or metal picks one), without a window system when it can. It is
+ * vulkan, metal or opengl picks one), without a window system when it can. It is
  * reported as skipped (exit code 77) without a usable driver, and when no
  * golden of this OS and backend is checked in yet: run it once with
  * RAVEN_UPDATE_GOLDENS=1 to write them, look at them, and add them.
  * What differs is written to the build folder (golden_failures/).
+ *
+ * OpenGL has no golden of its own: the text and the shapes are drawn by Raven,
+ * not by the system, so its frames are compared with those of Metal, on every
+ * OS (ctest: test_golden_opengl).
  */
 
 #include "test.h"
@@ -64,16 +68,23 @@ static RGoldenOptions golden_options(void) {
 	/* GPUs of the same backend round a little differently: a small tolerance, a few pixels */
 	options.channel_tolerance = 8;
 	options.max_diff_ratio = 0.002f;
-	options.per_platform = R_TRUE;
+	options.per_platform = g_backend != R_BACKEND_OPENGL;
 	options.output_directory = RAVEN_TEST_OUTPUT;
 	return options;
+}
+
+/* The golden `name`.png; with OpenGL, the one of Metal by its whole name. */
+static const char* golden_path(const char* name) {
+	static char path[512];
+	snprintf(path, sizeof(path), "%s/%s%s.png", RAVEN_TEST_GOLDENS, name, g_backend == R_BACKEND_OPENGL ? ".macos-metal" : "");
+	return path;
 }
 
 #define CHECK_GOLDEN(target, name) do { \
 	RGoldenOptions test_o_ = golden_options(); \
 	RGoldenResult test_r_; \
 	g_test_checks++; \
-	if (!Rtest_expect_golden((target), RAVEN_TEST_GOLDENS "/" name, &test_o_, &test_r_)) { \
+	if (!Rtest_expect_golden((target), golden_path(name), &test_o_, &test_r_)) { \
 		g_test_failures++; \
 		printf("  FAIL %s:%d: %s\n", __FILE__, __LINE__, test_r_.message ? test_r_.message : "golden"); \
 	} else { \
@@ -111,7 +122,7 @@ static void test_form(void) {
 	CHECK(Rwindow_is_valid(g_window));
 	Raction_bind("form.login", on_login, NULL);
 	CHECK(Rtest_settle(2.0));
-	CHECK_GOLDEN(g_window, "form.png");
+	CHECK_GOLDEN(g_window, "form");
 
 	/* typed, checked, clicked: the frame after the animations */
 	CHECK(Rtest_type_text(Rtest_find(g_window, "user"), "ada"));
@@ -122,9 +133,9 @@ static void test_form(void) {
 	CHECK(Rtest_settle(2.0));
 	CHECK_STR(Rtest_get_text(Rtest_find(g_window, "status")), "Welcome, ada");
 	CHECK(Rtest_is_checked(Rtest_find(g_window, "remember")));
-	CHECK_GOLDEN(g_window, "form_filled.png");
+	CHECK_GOLDEN(g_window, "form_filled");
 	/* one widget alone */
-	CHECK_GOLDEN(Rtest_find(g_window, "login"), "form_button.png");
+	CHECK_GOLDEN(Rtest_find(g_window, "login"), "form_button");
 
 	Raction_unbind("form.login");
 	Rwindow_destroy(g_window);
@@ -135,18 +146,20 @@ int main(void) {
 	char golden[512];
 	if (backend && strcmp(backend, "metal") == 0) g_backend = R_BACKEND_METAL;
 	else if (backend && strcmp(backend, "vulkan") == 0) g_backend = R_BACKEND_VULKAN;
+	else if (backend && strcmp(backend, "opengl") == 0) g_backend = R_BACKEND_OPENGL;
 	/* failures to start are expected on machines without a GPU: stay quiet */
 	EXPECT_ERRORS_BEGIN();
 	if (!start(R_TRUE) && !start(R_FALSE)) {
-		printf("test_golden: SKIPPED, no usable GPU backend\n");
-		return SKIP_CODE;
+		int required = getenv("RAVEN_TEST_REQUIRE_GPU") != NULL;
+		printf("test_golden: %s, no usable GPU backend\n", required ? "FAILED" : "SKIPPED");
+		return required ? 1 : SKIP_CODE;
 	}
 	g_test_expect_errors = 0;
 	g_test_checks = 0;
 	g_test_failures = 0;
 
 	snprintf(golden, sizeof(golden), "%s/form.%s.png", RAVEN_TEST_GOLDENS, Rtest_get_platform_tag());
-	if (!file_exists(golden) && !getenv("RAVEN_UPDATE_GOLDENS")) {
+	if (g_backend != R_BACKEND_OPENGL && !file_exists(golden) && !getenv("RAVEN_UPDATE_GOLDENS")) {
 		printf("test_golden: SKIPPED, no golden for %s (RAVEN_UPDATE_GOLDENS=1 writes them in %s)\n",
 			Rtest_get_platform_tag(), RAVEN_TEST_GOLDENS);
 		Rshutdown();

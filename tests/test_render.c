@@ -1,15 +1,16 @@
 /**
- * Raven tests - rendering with the Vulkan or the Metal backend.
+ * Raven tests - rendering with the Vulkan, the Metal or the OpenGL backend.
  *
  * Frames are rendered for real and read back with Rwindow_capture, then a
  * few well-chosen pixels are compared with the expected colors. The test
  * first tries to run without a window system (VK_EXT_headless_surface, or an
- * offscreen texture with Metal), then with a real window. Without a usable
+ * offscreen texture with Metal and OpenGL), then with a real window. Without a usable
  * driver it is skipped (exit code 77), so that the test suite still passes on
- * machines without a GPU.
+ * machines without a GPU (RAVEN_TEST_REQUIRE_GPU=1 makes that a failure).
  *
- * RAVEN_BACKEND=vulkan (the default) or metal picks the backend; ctest runs
- * test_render with Vulkan and test_render_metal with Metal. The tests of the
+ * RAVEN_BACKEND=vulkan (the default), metal or opengl picks the backend;
+ * ctest runs test_render with Vulkan, test_render_metal with Metal and
+ * test_render_opengl with OpenGL. The tests of the
  * Vulkan API only exist when the library has the Vulkan backend
  * (RAVEN_TEST_VULKAN=1, given by CMake).
  */
@@ -972,6 +973,10 @@ static void test_viewport(void) {
 		CHECK(g_callback_info.metal_encoder != NULL && g_callback_info.metal_command_buffer != NULL && g_callback_info.metal_device != NULL);
 		CHECK(g_callback_info.command_buffer == NULL && g_callback_info.render_pass == NULL);
 		CHECK(g_callback_info.color_format == 80);
+	} else if (g_backend == R_BACKEND_OPENGL) {
+		/* a capture is drawn into a framebuffer object */
+		CHECK(g_callback_info.gl_framebuffer != 0);
+		CHECK(g_callback_info.command_buffer == NULL && g_callback_info.metal_encoder == NULL);
 	} else {
 		CHECK(g_callback_info.command_buffer != NULL && g_callback_info.render_pass != NULL);
 		CHECK(g_callback_info.metal_encoder == NULL);
@@ -1268,6 +1273,15 @@ static void test_transparent_window(void) {
 		"    <BackgroundBlur Slot.Position=\"60,60\" Slot.Size=\"120,80\" Style=\"Native\" CornerRadius=\"0\" Tint=\"#00000000\" Shadow=\"0\"/>"
 		"  </Canvas>"
 		"</Window>");
+	{
+		RNativeWindow native;
+		memset(&native, 0, sizeof(native));
+		if (Rwindow_get_native_handle(window, &native) && native.system == R_WINDOW_SYSTEM_X11 && !native.transparent) {
+			printf("  skipped: no compositing manager, the window cannot be seen through\n");
+			Rwindow_destroy(window);
+			return;
+		}
+	}
 	capture(window);
 	/* outside the panel: nothing drawn, transparent */
 	CHECK(pixel_at(4, 4)[3] < 8);
@@ -1423,6 +1437,9 @@ int main(void) {
 	if (backend && strcmp(backend, "metal") == 0) {
 		g_backend = R_BACKEND_METAL;
 		g_backend_name = "Metal";
+	} else if (backend && strcmp(backend, "opengl") == 0) {
+		g_backend = R_BACKEND_OPENGL;
+		g_backend_name = "OpenGL";
 	}
 	EXPECT_ERRORS_BEGIN();
 	if (!windowed && start(R_TRUE)) {
@@ -1430,8 +1447,9 @@ int main(void) {
 	} else if (start(R_FALSE)) {
 		printf("test_render: %s with a real window\n", g_backend_name);
 	} else {
-		printf("test_render: SKIPPED, no usable %s driver or display\n", g_backend_name);
-		return SKIP_CODE;
+		int required = getenv("RAVEN_TEST_REQUIRE_GPU") != NULL;
+		printf("test_render: %s, no usable %s driver or display\n", required ? "FAILED" : "SKIPPED", g_backend_name);
+		return required ? 1 : SKIP_CODE;
 	}
 	g_test_expect_errors = 0;
 	g_test_checks = 0;
@@ -1477,5 +1495,5 @@ int main(void) {
 #if defined(__APPLE__)
 	if (g_backend == R_BACKEND_METAL) RUN(test_default_backend);
 #endif
-	return test_report(g_backend == R_BACKEND_METAL ? "test_render_metal" : "test_render");
+	return test_report(g_backend == R_BACKEND_METAL ? "test_render_metal" : g_backend == R_BACKEND_OPENGL ? "test_render_opengl" : "test_render");
 }
