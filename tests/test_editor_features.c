@@ -184,6 +184,87 @@ static void test_lost_release(void) {
 	Rwindow_destroy(window);
 }
 
+/* What the drag of the widget changes, as text. */
+static void drag_state(Rid widget, char* out, size_t size) {
+	double a = 0.0, b = 0.0;
+	float x = 0.0f, y = 0.0f, zoom = 0.0f;
+	out[0] = 0;
+	switch (Rwidget_get_type(widget)) {
+		case R_WIDGET_TIMELINE: snprintf(out, size, "%.3f", Rtimeline_get_time(widget)); break;
+		case R_WIDGET_NODE_GRAPH:
+			Rnode_graph_get_node_position(widget, Rnode_graph_get_node(widget, 0), &x, &y);
+			snprintf(out, size, "%.1f %.1f", x, y);
+			break;
+		case R_WIDGET_PLOT:
+			Rplot_get_axis_range(widget, R_PLOT_X, &a, &b);
+			snprintf(out, size, "%.4f %.4f", a, b);
+			break;
+		case R_WIDGET_SPIN_BOX: snprintf(out, size, "%.3f", Rspin_box_get_value(widget)); break;
+		case R_WIDGET_TEXT_EDITOR: snprintf(out, size, "%s", Rtext_editor_get_selected_text(widget)); break;
+		case R_WIDGET_DIFF_VIEW: snprintf(out, size, "%s", Rdiff_view_get_selected_text(widget)); break;
+		case R_WIDGET_LABEL: snprintf(out, size, "%s", Rlabel_get_selected_text(widget)); break;
+		case R_WIDGET_BLOCK_EDITOR:
+			Rblock_editor_get_view(widget, &x, &y, &zoom);
+			snprintf(out, size, "%.1f %.1f", x, y);
+			break;
+		default: CHECK(!"a widget this test does not know"); break;
+	}
+}
+
+/* The same for the widgets with a drag of their own: moved by the pointer while held, left alone once it is lost. */
+static void test_lost_release_drags(void) {
+	static const struct { const char* xml; float x, y, dx, dy; } cases[] = {
+		{ "<Timeline Name=\"w\" Duration=\"10\" HeaderWidth=\"100\"><Track Name=\"A\"/></Timeline>", 200.0f, 15.0f, 60.0f, 0.0f },
+		{ "<NodeGraph Name=\"w\"><Node Title=\"Node\" X=\"60\" Y=\"60\"/></NodeGraph>", 100.0f, 72.0f, 50.0f, 30.0f },
+		{ "<Plot Name=\"w\"><Series X=\"0 1 2\" Y=\"0 1 0\"/></Plot>", 300.0f, 200.0f, 60.0f, 0.0f },
+		{ "<SpinBox Name=\"w\" Min=\"0\" Max=\"1000\" Value=\"500\"/>", 200.0f, 200.0f, 60.0f, 0.0f },
+		{ "<TextEditor Name=\"w\">one two three four five six seven eight</TextEditor>", 60.0f, 12.0f, 60.0f, 0.0f },
+		{ "<Label Name=\"w\" Selectable=\"true\">one two three four five six seven eight</Label>", 10.0f, 10.0f, 60.0f, 0.0f },
+		{ "<BlockEditor Name=\"w\"/>", 400.0f, 200.0f, 60.0f, 20.0f },
+	};
+	size_t i;
+	int pass;
+	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		for (pass = 0; pass < 2; pass++) {
+			char xml[512], start[256], held[256], lost[256], after[256];
+			Rid window, widget;
+			/* the block editor pans with the middle button */
+			snprintf(xml, sizeof(xml), "<Window Width=\"600\" Height=\"400\">%s</Window>", cases[i].xml);
+			window = Rwindow_create_from_xml(xml, strlen(xml));
+			widget = Rwidget_find(window, "w");
+			CHECK(widget != R_INVALID_ID);
+			Rdraw_frame();
+			Rwindow_set_event_hook(window, on_hook, NULL);
+			g_hook_consume = R_FALSE;
+			drag_state(widget, start, sizeof(start));
+			{
+				RMouseButton button = Rwidget_get_type(widget) == R_WIDGET_BLOCK_EDITOR ? R_MOUSE_MIDDLE : R_MOUSE_LEFT;
+				Rwindow_inject_mouse_move(window, cases[i].x, cases[i].y);
+				Rwindow_inject_mouse_button(window, button, R_TRUE);
+				Rwindow_inject_mouse_move(window, cases[i].x + cases[i].dx * 0.5f, cases[i].y + cases[i].dy * 0.5f);
+				Rwindow_inject_mouse_move(window, cases[i].x + cases[i].dx, cases[i].y + cases[i].dy);
+				/* (the test means something: held, the widget follows) */
+				drag_state(widget, held, sizeof(held));
+				if (strcmp(start, held) == 0) printf("  %s is not dragged\n", cases[i].xml);
+				CHECK(strcmp(start, held) != 0);
+				if (pass) CHECK(Rdrag_begin(widget, "asset", "a", "a"));
+				else g_hook_consume = R_TRUE;
+				Rwindow_inject_mouse_button(window, button, R_FALSE);
+				g_hook_consume = R_FALSE;
+			}
+			/* it may keep what the drag did or undo it, once; then the pointer means nothing to it */
+			Rwindow_inject_mouse_move(window, cases[i].x + cases[i].dx + 1.0f, cases[i].y + cases[i].dy);
+			drag_state(widget, lost, sizeof(lost));
+			CHECK(strcmp(lost, held) == 0 || strcmp(lost, start) == 0);
+			Rwindow_inject_mouse_move(window, cases[i].x + cases[i].dx * 2.5f, cases[i].y + cases[i].dy * 2.5f);
+			drag_state(widget, after, sizeof(after));
+			CHECK_STR(after, lost);
+			Rwindow_set_event_hook(window, NULL, NULL);
+			Rwindow_destroy(window);
+		}
+	}
+}
+
 /* ---------------------------------------------------------------------------
  *  Drag and drop inside the application
  * ------------------------------------------------------------------------- */
@@ -629,6 +710,7 @@ int main(void) {
 	}
 	RUN(test_input_state);
 	RUN(test_lost_release);
+	RUN(test_lost_release_drags);
 	RUN(test_internal_drag);
 	RUN(test_tree_multi);
 	RUN(test_tree_context_cleared);

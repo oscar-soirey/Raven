@@ -1613,6 +1613,15 @@ static int rvn_dock_area_event(rvn_widget_t* widget, const REvent* event) {
 
 	switch (event->type) {
 		case R_EVENT_MOUSE_MOVE: {
+			if (!rvn_widget_has_mouse(widget) && (area->resize_node || area->press_panel || area->middle_panel)) {
+				/* (the release went elsewhere) */
+				int resized = area->resize_node != NULL;
+				area->resize_node = NULL;
+				area->middle_panel = NULL;
+				rvn_dock_end_press(widget);
+				if (resized) rvn_dock_changed(widget);
+				if (!rvn_widget_alive(widget)) return R_TRUE;
+			}
 			area->pointer_x = x;
 			area->pointer_y = y;
 			if (area->resize_node) {

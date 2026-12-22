@@ -548,6 +548,15 @@ static int rvn_tile_view_event(rvn_widget_t* widget, const REvent* event) {
 	rvn_tile_reserve(tiles);
 	switch (event->type) {
 		case R_EVENT_MOUSE_MOVE:
+			if ((tiles->band_active || tiles->press_pending) && !rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere) */
+				tiles->band_active = R_FALSE;
+				rvn_free(tiles->band_base);
+				tiles->band_base = NULL;
+				tiles->press_pending = R_FALSE;
+				tiles->press_reduce = R_FALSE;
+				rvn_widget_invalidate_paint(widget);
+			}
 			index = rvn_tile_at(widget, event->local_x, event->local_y);
 			if (index != tiles->hot) {
 				tiles->hot = index;

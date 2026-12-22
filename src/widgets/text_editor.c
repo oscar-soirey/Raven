@@ -4737,6 +4737,13 @@ static int rvn_text_editor_event(rvn_widget_t* widget, const REvent* event) {
 			rvn_ed_pos_t pos;
 			float tx, ty;
 			int used;
+			if ((ed->selecting || ed->find_dragging) && event->type != R_EVENT_MOUSE_UP && !rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere) */
+				ed->selecting = R_FALSE;
+				ed->box_selecting = R_FALSE;
+				ed->find_dragging = R_FALSE;
+				if (ed->find_focus) rvn_ed_find_field(ed, ed->find_focus)->mouse_selecting = R_FALSE;
+			}
 			/* the find bar lies over the text and its scrollbar */
 			if (!ed->selecting && rvn_ed_find_mouse(ed, event)) return R_TRUE;
 			rvn_ed_metrics(ed, &m);

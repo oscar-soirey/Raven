@@ -2221,6 +2221,11 @@ static int rvn_node_graph_event(rvn_widget_t* widget, const REvent* event) {
 			return R_FALSE;
 		case R_EVENT_MOUSE_MOVE:
 			graph->mouse_in = R_TRUE;
+			if (graph->drag != RVN_NG_DRAG_NONE && !rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere: as Escape) */
+				rvn_ng_end_drag(widget, R_TRUE);
+				if (!rvn_widget_alive(widget)) return R_TRUE;
+			}
 			if (graph->drag != RVN_NG_DRAG_NONE) {
 				rvn_ng_drag_to(widget, x, y);
 				return R_TRUE;

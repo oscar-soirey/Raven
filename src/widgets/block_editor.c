@@ -1613,6 +1613,19 @@ static int rvn_block_editor_event(rvn_widget_t* widget, const REvent* event) {
 	switch (event->type) {
 		case R_EVENT_MOUSE_MOVE: {
 			int moved;
+			if (e->drag != RVN_BE_NONE && !rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere: what is carried goes back) */
+				if (e->drag == RVN_BE_BLOCKS) {
+					rvn_be_end_carry(e, R_TRUE);
+				} else if (e->drag == RVN_BE_GROUP) {
+					e->drag = RVN_BE_NONE;
+					rvn_be_changed(e);
+					rvn_be_notify(e, 0);
+				}
+				if (!rvn_widget_alive(widget)) return R_TRUE;
+				e->drag = RVN_BE_NONE;
+				rvn_widget_invalidate_paint(widget);
+			}
 			e->pointer_x = x;
 			e->pointer_y = y;
 			moved = fabsf(x - e->press_x) + fabsf(y - e->press_y) > 5.0f;

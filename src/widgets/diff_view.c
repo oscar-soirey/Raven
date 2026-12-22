@@ -1226,6 +1226,8 @@ static int rvn_dv_event(rvn_widget_t* widget, const REvent* event) {
 	}
 	switch (event->type) {
 		case R_EVENT_MOUSE_MOVE:
+			/* (the release went elsewhere) */
+			if (dv->selecting && !rvn_widget_has_mouse(widget)) dv->selecting = R_FALSE;
 			if (dv->selecting) {
 				float y = rvn_clampf(event->local_y, m.body.y, m.body.y + m.body.h - 1.0f);
 				/* past the top or the bottom edge: the rows come to the pointer */
