@@ -722,6 +722,13 @@ void rvn_widget_fire_action(rvn_widget_t* widget);
 /** Sends all further mouse events to the widget until the capture is released. */
 void rvn_widget_capture_mouse(rvn_widget_t* widget);
 void rvn_widget_release_mouse(rvn_widget_t* widget);
+/**
+ * R_TRUE while the widget still has the capture it took. It loses it without
+ * a release when the hook of the window keeps the release, or when a drag
+ * (Rdrag_begin) starts: a widget that remembers it is held asks on each move,
+ * and lets go.
+ */
+int rvn_widget_has_mouse(const rvn_widget_t* widget);
 void rvn_widget_focus(rvn_widget_t* widget);
 
 /* ---------------------------------------------------------------------------

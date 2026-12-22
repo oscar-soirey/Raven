@@ -162,6 +162,11 @@ static int rvn_splitter_event(rvn_widget_t* widget, const REvent* event) {
 			return R_TRUE;
 		}
 		case R_EVENT_MOUSE_MOVE:
+			if (splitter->drag_handle >= 0 && !rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere) */
+				splitter->drag_handle = -1;
+				rvn_widget_invalidate_paint(widget);
+			}
 			if (splitter->drag_handle >= 0) {
 				/* right to left, the panes follow each other from the right: moving left grows the previous one */
 				float delta = (horizontal && rvn_widget_is_rtl(widget)) ? splitter->drag_origin - along : along - splitter->drag_origin;

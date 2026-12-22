@@ -436,6 +436,12 @@ static int rvn_checkbox_event(rvn_widget_t* widget, const REvent* event) {
 			return R_TRUE;
 		case R_EVENT_MOUSE_MOVE:
 			if (!(widget->flags & RVN_WF_PRESSED)) return R_FALSE;
+			if (!rvn_widget_has_mouse(widget)) {
+				/* (the release went elsewhere) */
+				widget->flags &= ~RVN_WF_PRESSED;
+				rvn_widget_invalidate_paint(widget);
+				return R_FALSE;
+			}
 			if (checkbox->armed != inside) {
 				checkbox->armed = inside;
 				rvn_widget_invalidate_paint(widget);

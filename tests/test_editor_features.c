@@ -97,6 +97,93 @@ static void test_input_state(void) {
 	Rwindow_destroy(window);
 }
 
+/* Presses at (x, y), moves by (dx, dy), and loses the release: to the hook of the window, or to a drag that starts. */
+static void press_and_lose(Rid window, float x, float y, float dx, float dy, Rid drag_source) {
+	Rwindow_inject_mouse_move(window, x, y);
+	Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_TRUE);
+	Rwindow_inject_mouse_move(window, x + dx, y + dy);
+	if (drag_source != R_INVALID_ID) CHECK(Rdrag_begin(drag_source, "asset", "a", "a"));
+	else g_hook_consume = R_TRUE;
+	Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_FALSE);
+	g_hook_consume = R_FALSE;
+	Rdraw_frame();
+}
+
+/* A widget held with the button lets go when it does not see the release (#323: the scrollbar went on scrolling). */
+static void test_lost_release(void) {
+	const char* xml =
+		"<Window Title=\"Lost\" Width=\"400\" Height=\"500\"><VBox>"
+		"<ScrollBox Name=\"scroll\" Slot.Fill=\"1\"><SizeBox Height=\"3000\"><Label>Tall</Label></SizeBox></ScrollBox>"
+		"<Slider Name=\"slider\" Min=\"0\" Max=\"100\"/>"
+		"<SizeBox Height=\"60\"><Splitter Name=\"splitter\"><Border Name=\"left\"/><Border/></Splitter></SizeBox>"
+		"<ColorPicker Name=\"picker\"/>"
+		"<Button Name=\"button\" Text=\"Press\"/>"
+		"</VBox></Window>";
+	Rid window = Rwindow_create_from_xml(xml, strlen(xml));
+	Rid scroll = Rwidget_find(window, "scroll"), slider = Rwidget_find(window, "slider");
+	Rid left = Rwidget_find(window, "left"), picker = Rwidget_find(window, "picker"), button = Rwidget_find(window, "button");
+	int pass;
+	Rdraw_frame();
+	Rbutton_set_clicked_callback(button, on_button, NULL);
+	Rwindow_set_event_hook(window, on_hook, NULL);
+	g_hook_consume = R_FALSE;
+	/* first the hook keeps the release, then a drag inside the application takes it */
+	for (pass = 0; pass < 2; pass++) {
+		Rid source = pass ? button : R_INVALID_ID;
+		float x, y, w, h, ox, before, after, w2, r, g, b, a, r2, g2, b2, a2;
+
+		Rwidget_get_rect(scroll, &x, &y, &w, &h);
+		press_and_lose(window, x + w - 5.0f, y + 6.0f, 0.0f, 20.0f, source);
+		Rscroll_box_get_offset(scroll, &ox, &before);
+		CHECK(before > 0.0f);
+		Rwindow_inject_mouse_move(window, x + w - 5.0f, y + h * 0.7f);
+		Rwindow_inject_mouse_move(window, x + w * 0.5f, y + h * 0.9f);
+		Rscroll_box_get_offset(scroll, &ox, &after);
+		CHECK_NEAR(after, before);
+		/* and it can be taken again */
+		Rwindow_inject_mouse_move(window, x + w - 5.0f, y + h * 0.5f);
+		Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_TRUE);
+		Rwindow_inject_mouse_move(window, x + w - 5.0f, y);
+		Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_FALSE);
+		Rscroll_box_get_offset(scroll, &ox, &after);
+		CHECK_NEAR(after, 0.0f);
+
+		Rwidget_get_rect(slider, &x, &y, &w, &h);
+		press_and_lose(window, x + w * 0.3f, y + h * 0.5f, 10.0f, 0.0f, source);
+		before = Rslider_get_value(slider);
+		Rwindow_inject_mouse_move(window, x + w * 0.8f, y + h * 0.5f);
+		CHECK_NEAR(Rslider_get_value(slider), before);
+
+		Rwidget_get_rect(left, &x, &y, &w, &h);
+		press_and_lose(window, x + w + 2.0f, y + h * 0.5f, 20.0f, 0.0f, source);
+		Rwidget_get_rect(left, &x, &y, &before, &h);
+		CHECK(before > w + 10.0f);
+		Rwindow_inject_mouse_move(window, x + 60.0f, y + h * 0.5f);
+		Rdraw_frame();
+		Rwidget_get_rect(left, &x, &y, &w2, &h);
+		CHECK_NEAR(w2, before);
+
+		Rwidget_get_rect(picker, &x, &y, &w, &h);
+		press_and_lose(window, x + 30.0f, y + 30.0f, 10.0f, 0.0f, source);
+		Rcolor_picker_get_color(picker, &r, &g, &b, &a);
+		Rwindow_inject_mouse_move(window, x + 70.0f, y + 60.0f);
+		Rcolor_picker_get_color(picker, &r2, &g2, &b2, &a2);
+		CHECK(r == r2 && g == g2 && b == b2 && a == a2);
+
+		/* a button whose release was lost is not clicked by the next one that comes over it */
+		g_button_clicks = 0;
+		Rwidget_get_rect(button, &x, &y, &w, &h);
+		press_and_lose(window, x + 10.0f, y + h * 0.5f, 2.0f, 0.0f, source);
+		Rwindow_inject_mouse_move(window, x + 20.0f, y + h * 0.5f);
+		Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_FALSE);
+		CHECK(g_button_clicks == 0);
+		test_click(window, button);
+		CHECK(g_button_clicks == 1);
+	}
+	Rwindow_set_event_hook(window, NULL, NULL);
+	Rwindow_destroy(window);
+}
+
 /* ---------------------------------------------------------------------------
  *  Drag and drop inside the application
  * ------------------------------------------------------------------------- */
@@ -541,6 +628,7 @@ int main(void) {
 		return 1;
 	}
 	RUN(test_input_state);
+	RUN(test_lost_release);
 	RUN(test_internal_drag);
 	RUN(test_tree_multi);
 	RUN(test_tree_context_cleared);

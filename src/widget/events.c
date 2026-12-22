@@ -101,6 +101,10 @@ void rvn_widget_release_mouse(rvn_widget_t* widget) {
 	if (widget->window && widget->window->capture == widget) widget->window->capture = NULL;
 }
 
+int rvn_widget_has_mouse(const rvn_widget_t* widget) {
+	return widget->window && widget->window->capture == widget;
+}
+
 void rvn_widget_focus(rvn_widget_t* widget) {
 	if (!widget->window) return;
 	if (!(widget->flags & RVN_WF_FOCUSABLE) || !rvn_widget_is_enabled(widget) || !rvn_widget_is_shown(widget)) return;
