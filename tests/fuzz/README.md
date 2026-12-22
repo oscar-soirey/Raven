@@ -11,6 +11,7 @@ libFuzzer targets for what Raven reads from files it does not control:
 | `fuzz_png` | `Rimage_encode_png` then `Rimage_decode` (the input is a picture: 2 bytes of size, then pixels) | the picture comes back pixel for pixel |
 | `fuzz_diff` | `rvn_patch_parse` (unified patches), and `Rdiff_unified` of two texts (the input split at its first 0 byte) | the patch Raven writes reads back and, applied, gives the right text |
 | `fuzz_script` | Raven Script compiled, installed, its functions run within small limits; analysis, completion, formatter | the stack is empty after each call; the formatter's output formats to itself |
+| `fuzz_regex` | `rvn_regex_compile`, `rvn_regex_search`, `rvn_regex_expand` (a byte of options, the pattern, the text and the replacement, separated by 0 bytes) | the matches are inside the text, never empty, in order; the groups are inside the match |
 
 ## Building and running
 
