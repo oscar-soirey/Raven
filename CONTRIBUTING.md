@@ -12,7 +12,7 @@ A pull request is merged when its three summary checks are green:
 
 | Check | What it says |
 |---|---|
-| `Build OK` | every job of the `Build` workflow passed (the Android emulator aside) |
+| `Build OK` | every job of the `Build` workflow passed, the Android emulator and the macOS and iOS jobs aside: those may get no runner, look at them before merging |
 | `Browsers OK` | the tests passed in Chromium, Firefox and WebKit |
 | `Merges OK` | no merge of the branch dropped changes (`tools/check_merges.py`) |
 
