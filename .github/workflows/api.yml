@@ -1,0 +1,23 @@
+# Raven - the C API against the last release: a break has to be written in
+# CHANGELOG.md, under "### Breaking" (docs/API_STABILITY.md).
+
+name: API
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API (against the last release)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the tags
+      - name: Compare the headers
+        run: python3 tools/check_api.py --added

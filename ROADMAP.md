@@ -53,9 +53,11 @@ is a plan, not a promise: issues and pull requests can change the order.
   how long a returned `const char*` stays valid (until the next call, until
   the widget changes, until it is destroyed), and make the rule uniform
   where possible.
-- [ ] **Deprecation policy.** How a name is retired (an alias kept for one
-  minor version, a warning in the error callback).
-- [ ] **CHANGELOG.md** kept with each pull request, from which the release
+- [x] **Deprecation policy** ([docs/API_STABILITY.md](docs/API_STABILITY.md)):
+  what each version may break, how a name is retired, and
+  `tools/check_api.py`, which compares the headers with the last release in
+  CI. Still to decide: a warning in the error callback for a deprecated name.
+- [x] **CHANGELOG.md** kept with each pull request, from which the release
   notes are written.
 
 ## 2. Reliability
