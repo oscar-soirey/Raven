@@ -42,10 +42,10 @@ is a plan, not a promise: issues and pull requests can change the order.
 
 ## 1. Before 1.0: the API that cannot change afterwards
 
-- [ ] **ABI of the structures.** Give every public structure passed by
-  pointer (`RInitDesc`, `RWindowDesc`, `RFileDialogDesc`, `RTileItem`...) a
-  `size` (or `version`) first field, so that fields can be added without
-  breaking applications built against an older Raven.
+- [x] **ABI of the structures** (#281): the ones a program fills or has
+  filled (`RInitDesc`, `RFileDialogDesc`, `RTouchSettings`, `RFrameStats`...)
+  start with their `size`, so that fields can be added without breaking
+  applications built against an older Raven; 0 is the first version.
 - [ ] **Naming review.** One pass over the 1000+ functions: getters
   `_get_` / `_is_`, plural / singular, `_set_..._callback` everywhere, the
   same parameter names for the same things. Done once, before 1.0.

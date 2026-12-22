@@ -2497,6 +2497,8 @@ alias WebShutdownCallback = fn void();
 *>
 struct InitDesc
 {
+	<* sizeof(RInitDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. *>
+	uint size;
 	<* Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise. *>
 	Backend backend;
 	<* Application name reported to the graphics driver. May be NULL. *>
@@ -2533,6 +2535,8 @@ struct Allocator
 <* What the library holds. See Rmemory_get_stats. *>
 struct MemoryStats
 {
+	<* To set before the call: sizeof(RMemoryStats). Raven fills no more than that, and sets it to what it filled. 0: the first version. *>
+	uint size;
 	<* Bytes in the blocks currently allocated. 0 with the allocator of the application. *>
 	usz used_bytes;
 	<* Highest value of used_bytes since the start. *>
@@ -2548,6 +2552,8 @@ struct MemoryStats
 <* Timings and counters of the last frame produced for a window. *>
 struct FrameStats
 {
+	<* To set before the call: sizeof(RFrameStats). Raven fills no more than that, and sets it to what it filled. 0: the first version. *>
+	uint size;
 	double layout_ms;
 	double paint_ms;
 	double render_ms;
@@ -2604,6 +2610,8 @@ struct Insets
 <* What the platform needs to know of the focused text input to set up the on-screen keyboard. *>
 struct TextInputInfo
 {
+	<* To set before the call: sizeof(RTextInputInfo). Raven fills no more than that, and sets it to what it filled. 0: the first version. *>
+	uint size;
 	TextInputType type;
 	ReturnKey return_key;
 	<* R_TRUE: the text is hidden (no suggestions, no autocorrection, no learning). *>
@@ -2711,6 +2719,8 @@ struct DropEvent
 <* How the library treats fingers and pens (Rtouch_set_settings, Rwindow_set_touch_settings). *>
 struct TouchSettings
 {
+	<* sizeof(RTouchSettings), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version. *>
+	uint size;
 	<* R_TRUE (default): one finger drives the widgets as the mouse does: a tap clicks, a drag drags. *>
 	CInt mouse_emulation;
 	<* How far a finger moves (logical units) before a press becomes a drag or a scroll. Default 8. *>
@@ -2843,6 +2853,8 @@ struct GestureEvent
 <* How a PDF document is printed. Every field may be left to zero. *>
 struct PdfPrintDesc
 {
+	<* sizeof(RPdfPrintDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. *>
+	uint size;
 	<* Window the print dialog belongs to (0 or R_INVALID_ID: none). *>
 	Id window;
 	<* Name of the print job, shown in the queue of the printer. NULL: the title of the document or the name of the file. *>
@@ -2902,6 +2914,8 @@ struct TileSection
 *>
 struct LanguageDesc
 {
+	<* sizeof(RLanguageDesc), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version. *>
+	uint size;
 	<* "Rust". Compared without case. *>
 	ZString name;
 	<* Extensions of its files, separated by ';': "rs". *>
@@ -2960,14 +2974,12 @@ struct NotificationAction
 }
 
 <*
- A notification for Rnotification_show_desc. `size` must be
- sizeof(RNotificationDesc): the fields that later versions of Raven add
- come after the others, and a smaller size tells Raven they were not
- given. The other fields may be left to zero.
+ A notification for Rnotification_show_desc. Every field may be left to
+ zero.
 *>
 struct NotificationDesc
 {
-	<* sizeof(RNotificationDesc). *>
+	<* sizeof(RNotificationDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. *>
 	uint size;
 	<*
 	 Names the notification: shown again with the same tag, it replaces the
@@ -3001,6 +3013,8 @@ struct FileFilter
 <* Every field may be left to zero. *>
 struct FileDialogDesc
 {
+	<* sizeof(RFileDialogDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. *>
+	uint size;
 	<* Window the dialog belongs to. R_INVALID_ID: none (a window is opened when Raven needs one). *>
 	Id parent;
 	<* NULL: "Open", "Save as"... *>
@@ -3042,6 +3056,8 @@ struct PickedFile
 <* What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them. *>
 struct ShareDesc
 {
+	<* sizeof(RShareDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. *>
+	uint size;
 	<* Text, or a link ("https://..."). May be NULL. *>
 	ZString text;
 	<* A file to send (a path Raven can read), or NULL. *>
@@ -3153,6 +3169,8 @@ struct XmlAttributeInfo
 <* What the system asks for. *>
 struct AccessibilitySettings
 {
+	<* To set before the call: sizeof(RAccessibilitySettings). Raven fills no more than that, and sets it to what it filled. 0: the first version. *>
+	uint size;
 	<* Size of the texts asked by the user (1 = normal). *>
 	float text_scale;
 	CInt high_contrast;
@@ -3215,6 +3233,8 @@ alias HostPlatformDescHapticFn = fn CInt(Haptic haptic, void* user_data);
 alias HostPlatformDescDownloadFn = fn void*(ZString url, usz* size, void* user_data);
 struct HostPlatformDesc
 {
+	<* sizeof(RHostPlatformDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. *>
+	uint size;
 	<* The pointer over `window` should look like `cursor`. May be NULL. *>
 	HostPlatformDescSetCursorFn set_cursor;
 	<* Copies UTF-8 text to the clipboard of the application. NULL: the clipboard stays in the process. *>
@@ -3247,6 +3267,8 @@ struct HostPlatformDesc
 <* How Rtest_expect_golden compares. NULL options: a tolerance of 2 per channel and no different pixel. *>
 struct GoldenOptions
 {
+	<* sizeof(RGoldenOptions): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. *>
+	uint size;
 	<* Largest difference on one channel (0..255) for which two pixels are still the same. *>
 	CInt channel_tolerance;
 	<* Share of the pixels (0..1) that may differ while the images still match. *>
@@ -3260,6 +3282,8 @@ struct GoldenOptions
 <* What Rtest_expect_golden found. *>
 struct GoldenResult
 {
+	<* To set before the call: sizeof(RGoldenResult). Raven fills no more than that, and sets it to what it filled. 0: the first version. *>
+	uint size;
 	GoldenStatus status;
 	<* Size of the capture, in pixels. *>
 	CInt width;

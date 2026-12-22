@@ -401,7 +401,7 @@ def generate_struct(api, s, out):
     out.append("")
     out.append("\tconstructor(pointer?: Pointer) {")
     out.append("\t\tsuper(%s.SIZE, pointer);" % s.name)
-    defaults = DEFAULTS.get(s.name)
+    defaults = dict(DEFAULTS.get(s.name, {}), **({"size": "%s.SIZE" % s.name} if s.sized else {}))
     if defaults:
         out.append("\t\tif (!pointer) {")
         for name, value in defaults.items():

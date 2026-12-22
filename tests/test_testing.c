@@ -439,7 +439,7 @@ static void test_compare_pixels(void) {
 }
 
 static void test_goldens(void) {
-	RGoldenResult result;
+	RGoldenResult result = { 0 };
 	RGoldenOptions options;
 	char path[512];
 	Rid window = window_from(

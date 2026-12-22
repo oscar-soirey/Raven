@@ -134,6 +134,8 @@ typedef enum RPdfPrintFlags{
 
 /** How a PDF document is printed. Every field may be left to zero. */
 typedef struct RPdfPrintDesc {
+	/** sizeof(RPdfPrintDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	Ruint size;
 	/** Window the print dialog belongs to (0 or R_INVALID_ID: none). */
 	Rid window;
 	/** Name of the print job, shown in the queue of the printer. NULL: the title of the document or the name of the file. */

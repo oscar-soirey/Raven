@@ -1180,6 +1180,7 @@ typedef void (*RScriptDiagnosticCallback)(RSeverity severity, const char* code, 
 typedef void (*RLocaleChangedCallback)(const char* language, void* user_data);
 typedef void (*RAccessiblePressCallback)(Rid widget, void* user_data);
 struct RInitDesc {
+	Ruint size;
 	RBackend backend;
 	const char* app_name;
 	int worker_threads;
@@ -1196,6 +1197,7 @@ struct RAllocator {
 	void* user_data;
 };
 struct RMemoryStats {
+	Ruint size;
 	size_t used_bytes;
 	size_t peak_bytes;
 	size_t reserved_bytes;
@@ -1203,6 +1205,7 @@ struct RMemoryStats {
 	uint64_t total_allocations;
 };
 struct RFrameStats {
+	Ruint size;
 	double layout_ms;
 	double paint_ms;
 	double render_ms;
@@ -1225,6 +1228,7 @@ struct RInsets {
 	float left;
 };
 struct RTextInputInfo {
+	Ruint size;
 	RTextInputType type;
 	RReturnKey return_key;
 	int password;
@@ -1272,6 +1276,7 @@ struct RDropEvent {
 	Rid drag_source;
 };
 struct RTouchSettings {
+	Ruint size;
 	int mouse_emulation;
 	float slop;
 	float long_press;
@@ -1341,6 +1346,7 @@ struct RGestureEvent {
 	int cancelled;
 };
 struct RPdfPrintDesc {
+	Ruint size;
 	Rid window;
 	const char* title;
 	const char* printer;
@@ -1367,6 +1373,7 @@ struct RTileSection {
 	const char* detail;
 };
 struct RLanguageDesc {
+	Ruint size;
 	const char* name;
 	const char* extensions;
 	const char* keywords;
@@ -1407,6 +1414,7 @@ struct RFileFilter {
 	const char* patterns;
 };
 struct RFileDialogDesc {
+	Ruint size;
 	Rid parent;
 	const char* title;
 	const char* directory;
@@ -1425,6 +1433,7 @@ struct RPickedFile {
 	int height;
 };
 struct RShareDesc {
+	Ruint size;
 	const char* text;
 	const char* path;
 	const char* mime_type;
@@ -1482,6 +1491,7 @@ struct RXmlAttributeInfo {
 	const char* description;
 };
 struct RAccessibilitySettings {
+	Ruint size;
 	float text_scale;
 	int high_contrast;
 	int reduce_motion;
@@ -1510,6 +1520,7 @@ struct RHostServiceRequest {
 	const char* share_title;
 };
 struct RHostPlatformDesc {
+	Ruint size;
 	void* set_cursor;
 	void* clipboard_set;
 	void* clipboard_get;
@@ -1524,12 +1535,14 @@ struct RHostPlatformDesc {
 	void* download;
 };
 struct RGoldenOptions {
+	Ruint size;
 	int channel_tolerance;
 	float max_diff_ratio;
 	int per_platform;
 	const char* output_directory;
 };
 struct RGoldenResult {
+	Ruint size;
 	RGoldenStatus status;
 	int width;
 	int height;

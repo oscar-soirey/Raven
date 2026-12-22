@@ -2570,6 +2570,9 @@ export class RInitDesc extends RStruct {
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RInitDesc | null;
+	/** sizeof(RInitDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	/** Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise. */
 	get backend(): RBackend;
 	set backend(value: RBackend);
@@ -2614,10 +2617,13 @@ export class RAllocator extends RStruct {
 
 /** What the library holds. See Rmemory_get_stats. */
 export class RMemoryStats extends RStruct {
-	static readonly SIZE = 40;
+	static readonly SIZE = 48;
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RMemoryStats | null;
+	/** To set before the call: sizeof(RMemoryStats). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	/** Bytes in the blocks currently allocated. 0 with the allocator of the application. */
 	get used_bytes(): number;
 	set used_bytes(value: number);
@@ -2637,10 +2643,13 @@ export class RMemoryStats extends RStruct {
 
 /** Timings and counters of the last frame produced for a window. */
 export class RFrameStats extends RStruct {
-	static readonly SIZE = 56;
+	static readonly SIZE = 64;
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RFrameStats | null;
+	/** To set before the call: sizeof(RFrameStats). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	get layout_ms(): number;
 	set layout_ms(value: number);
 	get paint_ms(): number;
@@ -2718,10 +2727,13 @@ export class RInsets extends RStruct {
 
 /** What the platform needs to know of the focused text input to set up the on-screen keyboard. */
 export class RTextInputInfo extends RStruct {
-	static readonly SIZE = 20;
+	static readonly SIZE = 24;
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RTextInputInfo | null;
+	/** To set before the call: sizeof(RTextInputInfo). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	get type(): RTextInputType;
 	set type(value: RTextInputType);
 	get return_key(): RReturnKey;
@@ -2875,10 +2887,13 @@ export class RDropEvent extends RStruct {
 
 /** How the library treats fingers and pens (Rtouch_set_settings, Rwindow_set_touch_settings). */
 export class RTouchSettings extends RStruct {
-	static readonly SIZE = 56;
+	static readonly SIZE = 60;
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RTouchSettings | null;
+	/** sizeof(RTouchSettings), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	/** R_TRUE (default): one finger drives the widgets as the mouse does: a tap clicks, a drag drags. */
 	get mouse_emulation(): number;
 	set mouse_emulation(value: number);
@@ -3084,6 +3099,9 @@ export class RPdfPrintDesc extends RStruct {
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RPdfPrintDesc | null;
+	/** sizeof(RPdfPrintDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	/** Window the print dialog belongs to (0 or R_INVALID_ID: none). */
 	get window(): Rid;
 	set window(value: Rid);
@@ -3168,10 +3186,13 @@ export class RTileSection extends RStruct {
  * Lists of words are separated by spaces.
  */
 export class RLanguageDesc extends RStruct {
-	static readonly SIZE = 112;
+	static readonly SIZE = 120;
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RLanguageDesc | null;
+	/** sizeof(RLanguageDesc), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	/** "Rust". Compared without case. */
 	get name(): string | null;
 	set name(value: string | null);
@@ -3255,17 +3276,15 @@ export class RNotificationAction extends RStruct {
 }
 
 /**
- * A notification for Rnotification_show_desc. `size` must be
- * sizeof(RNotificationDesc): the fields that later versions of Raven add
- * come after the others, and a smaller size tells Raven they were not
- * given. The other fields may be left to zero.
+ * A notification for Rnotification_show_desc. Every field may be left to
+ * zero.
  */
 export class RNotificationDesc extends RStruct {
 	static readonly SIZE = 64;
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RNotificationDesc | null;
-	/** sizeof(RNotificationDesc). */
+	/** sizeof(RNotificationDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
 	get size(): number;
 	set size(value: number);
 	/**
@@ -3316,6 +3335,9 @@ export class RFileDialogDesc extends RStruct {
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RFileDialogDesc | null;
+	/** sizeof(RFileDialogDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	/** Window the dialog belongs to. R_INVALID_ID: none (a window is opened when Raven needs one). */
 	get parent(): Rid;
 	set parent(value: Rid);
@@ -3373,10 +3395,13 @@ export class RPickedFile extends RStruct {
 
 /** What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them. */
 export class RShareDesc extends RStruct {
-	static readonly SIZE = 40;
+	static readonly SIZE = 48;
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RShareDesc | null;
+	/** sizeof(RShareDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	/** Text, or a link ("https://..."). May be NULL. */
 	get text(): string | null;
 	set text(value: string | null);
@@ -3546,10 +3571,13 @@ export class RXmlAttributeInfo extends RStruct {
 
 /** What the system asks for. */
 export class RAccessibilitySettings extends RStruct {
-	static readonly SIZE = 16;
+	static readonly SIZE = 20;
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RAccessibilitySettings | null;
+	/** To set before the call: sizeof(RAccessibilitySettings). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	/** Size of the texts asked by the user (1 = normal). */
 	get text_scale(): number;
 	set text_scale(value: number);
@@ -3618,10 +3646,13 @@ export class RHostServiceRequest extends RStruct {
 }
 
 export class RHostPlatformDesc extends RStruct {
-	static readonly SIZE = 96;
+	static readonly SIZE = 104;
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RHostPlatformDesc | null;
+	/** sizeof(RHostPlatformDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	/** The pointer over `window` should look like `cursor`. May be NULL. */
 	get set_cursor(): Pointer | null;
 	set set_cursor(value: PointerLike | null);
@@ -3669,6 +3700,9 @@ export class RGoldenOptions extends RStruct {
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RGoldenOptions | null;
+	/** sizeof(RGoldenOptions): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	/** Largest difference on one channel (0..255) for which two pixels are still the same. */
 	get channel_tolerance(): number;
 	set channel_tolerance(value: number);
@@ -3689,6 +3723,9 @@ export class RGoldenResult extends RStruct {
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RGoldenResult | null;
+	/** To set before the call: sizeof(RGoldenResult). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	get size(): number;
+	set size(value: number);
 	get status(): RGoldenStatus;
 	set status(value: RGoldenStatus);
 	/** Size of the capture, in pixels. */

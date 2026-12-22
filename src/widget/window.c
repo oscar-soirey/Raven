@@ -3332,10 +3332,11 @@ uint8_t* Rwindow_capture(Rid id, int* width, int* height) {
 
 void Rwindow_get_frame_stats(Rid id, RFrameStats* stats) {
 	rvn_window_t* window;
+	RFrameStats none = { 0 };
 	if (!stats) return;
-	memset(stats, 0, sizeof(*stats));
 	window = rvn_window_check(id, __func__);
-	if (window) *stats = window->stats;
+	if (window) RVN_STRUCT_WRITE(stats, window->stats, frame_index);
+	else RVN_STRUCT_WRITE(stats, none, frame_index);
 }
 
 /* ---------------------------------------------------------------------------

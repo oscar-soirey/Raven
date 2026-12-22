@@ -52,6 +52,8 @@
 
 /** How Rtest_expect_golden compares. NULL options: a tolerance of 2 per channel and no different pixel. */
 typedef struct RGoldenOptions {
+	/** sizeof(RGoldenOptions): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	Ruint size;
 	/** Largest difference on one channel (0..255) for which two pixels are still the same. */
 	int channel_tolerance;
 	/** Share of the pixels (0..1) that may differ while the images still match. */
@@ -79,6 +81,8 @@ typedef enum RGoldenStatus{
 
 /** What Rtest_expect_golden found. */
 typedef struct RGoldenResult {
+	/** To set before the call: sizeof(RGoldenResult). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	Ruint size;
 	RGoldenStatus status;
 	/** Size of the capture, in pixels. */
 	int width, height;

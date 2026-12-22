@@ -85,7 +85,7 @@ static int rvn_memory_mode(void) {
 }
 
 void Rset_allocator(const RAllocator* allocator) {
-	RMemoryStats stats;
+	RMemoryStats stats = { 0 };
 	Rmemory_get_stats(&stats);
 	if (Ris_initialized() || stats.allocation_count != 0) {
 		rvn_error(R_ERROR_INVALID_OPERATION, R_SEVERITY_ERROR,
@@ -106,14 +106,16 @@ void Rset_allocator(const RAllocator* allocator) {
 	}
 }
 
-void Rmemory_get_stats(RMemoryStats* stats) {
-	if (!stats) return;
+void Rmemory_get_stats(RMemoryStats* user_stats) {
+	RMemoryStats read, *stats = &read;
+	if (!user_stats) return;
 	rvn_heap_get_stats(stats);
 	if (rvn_atomic_load(&g_memory_mode) == RVN_MEMORY_USER) {
 		/* sizes are only known to the allocator of the application */
 		stats->allocation_count = (size_t)rvn_atomic_load(&g_user_live);
 		stats->total_allocations = (uint64_t)(uint32_t)rvn_atomic_load(&g_user_total);
 	}
+	RVN_STRUCT_WRITE(user_stats, read, total_allocations);
 }
 
 int Rmemory_check(void) {

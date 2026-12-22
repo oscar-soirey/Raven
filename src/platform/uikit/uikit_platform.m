@@ -346,7 +346,7 @@ static void rvn_uikit_post_key(rvn_pwindow_t* window, RKey key) {
 }
 /* R_TRUE when the focus is in a TextInput: the document is its text (otherwise it is empty, typing goes as events) */
 - (BOOL)ravenField:(RTextInputInfo*)info {
-	RTextInputInfo found;
+	RTextInputInfo found = { 0 };
 	Rid window = [self ravenCore];
 	if (info) memset(info, 0, sizeof(*info));
 	if (window == R_INVALID_ID || !ravenWantsKeyboard || !Rwindow_get_text_input_info(window, &found)) return NO;
@@ -636,7 +636,7 @@ static void rvn_uikit_post_key(rvn_pwindow_t* window, RKey key) {
 /* the width of the first `units` UTF-16 units, in points */
 - (CGFloat)ravenWidthOf:(NSString*)text units:(NSUInteger)units {
 	Rid window = [self ravenCore];
-	RTextInputInfo info;
+	RTextInputInfo info = { 0 };
 	NSString* prefix = [text substringToIndex:rvn_uikit_clamp_units(text, (NSInteger)units)];
 	float width = 0.0f;
 	if ([self ravenField:&info] && info.password) {
@@ -717,7 +717,7 @@ static void rvn_uikit_post_key(rvn_pwindow_t* window, RKey key) {
 /* ---- the keyboard for the field (UITextInputTraits), from Rwindow_get_text_input_info ---- */
 /* (no field: SpinBox, TextEditor: the system cannot see the text, so no corrections and no capitals of its own) */
 - (UIKeyboardType)keyboardType {
-	RTextInputInfo info;
+	RTextInputInfo info = { 0 };
 	if (![self ravenField:&info]) return UIKeyboardTypeDefault;
 	switch (info.type) {
 		case R_TEXT_INPUT_TYPE_EMAIL: return UIKeyboardTypeEmailAddress;
@@ -730,7 +730,7 @@ static void rvn_uikit_post_key(rvn_pwindow_t* window, RKey key) {
 	}
 }
 - (UIReturnKeyType)returnKeyType {
-	RTextInputInfo info;
+	RTextInputInfo info = { 0 };
 	if (![self ravenField:&info]) return UIReturnKeyDefault;
 	switch (info.return_key) {
 		case R_RETURN_KEY_DONE: return UIReturnKeyDone;
@@ -742,7 +742,7 @@ static void rvn_uikit_post_key(rvn_pwindow_t* window, RKey key) {
 	}
 }
 - (UITextContentType)textContentType {
-	RTextInputInfo info;
+	RTextInputInfo info = { 0 };
 	if (![self ravenField:&info]) return nil;
 	if (info.password) return UITextContentTypePassword;
 	switch (info.type) {
@@ -754,12 +754,12 @@ static void rvn_uikit_post_key(rvn_pwindow_t* window, RKey key) {
 }
 /* words: free text (Text, Search) that is not a password */
 - (BOOL)ravenWords {
-	RTextInputInfo info;
+	RTextInputInfo info = { 0 };
 	if (![self ravenField:&info] || info.password) return NO;
 	return info.type == R_TEXT_INPUT_TYPE_TEXT || info.type == R_TEXT_INPUT_TYPE_SEARCH;
 }
 - (UITextAutocapitalizationType)autocapitalizationType {
-	RTextInputInfo info;
+	RTextInputInfo info = { 0 };
 	if (![self ravenField:&info] || info.password || info.type != R_TEXT_INPUT_TYPE_TEXT) return UITextAutocapitalizationTypeNone;
 	return UITextAutocapitalizationTypeSentences;
 }
@@ -771,7 +771,7 @@ static void rvn_uikit_post_key(rvn_pwindow_t* window, RKey key) {
 /* (inline predictions draw their grey text in the field: Raven cannot show them) */
 - (UITextInlinePredictionType)inlinePredictionType API_AVAILABLE(ios(17.0)) { return UITextInlinePredictionTypeNo; }
 - (BOOL)isSecureTextEntry {
-	RTextInputInfo info;
+	RTextInputInfo info = { 0 };
 	return [self ravenField:&info] && info.password;
 }
 - (BOOL)enablesReturnKeyAutomatically { return NO; }
@@ -780,7 +780,7 @@ static void rvn_uikit_post_key(rvn_pwindow_t* window, RKey key) {
  * them carries it (Done, Next...), as Enter.
  */
 - (UIView*)inputAccessoryView {
-	RTextInputInfo info;
+	RTextInputInfo info = { 0 };
 	UIToolbar* bar;
 	UIBarButtonItem* key;
 	if (self.traitCollection.userInterfaceIdiom != UIUserInterfaceIdiomPhone || ![self ravenField:&info]) return nil;

@@ -107,8 +107,6 @@ static void test_invalid_descriptions(void) {
 	memset(&desc, 0, sizeof(desc));
 	desc.title = "Title";
 	EXPECT_ERRORS_BEGIN();
-	/* the size must be given */
-	CHECK(!Rnotification_show_desc(&desc));
 	CHECK(!Rnotification_show_desc(NULL));
 	desc.size = (Ruint)sizeof(desc);
 	/* at most 3 buttons */
@@ -300,6 +298,11 @@ static void test_larger_size(void) {
 	bigger.desc.body = "From a later version";
 	bigger.later_field = 7;
 	reset_events();
+	CHECK(!Rnotification_show_desc(&bigger.desc));
+	CHECK(Rtoast_get_count(g_toast) == 1);
+	Rnotification_close("bigger");
+	/* no size: the first version */
+	bigger.desc.size = 0;
 	CHECK(!Rnotification_show_desc(&bigger.desc));
 	CHECK(Rtoast_get_count(g_toast) == 1);
 	Rnotification_close("bigger");

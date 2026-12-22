@@ -78,13 +78,11 @@ typedef struct RNotificationAction {
 } RNotificationAction;
 
 /**
- * A notification for Rnotification_show_desc. `size` must be
- * sizeof(RNotificationDesc): the fields that later versions of Raven add
- * come after the others, and a smaller size tells Raven they were not
- * given. The other fields may be left to zero.
+ * A notification for Rnotification_show_desc. Every field may be left to
+ * zero.
  */
 typedef struct RNotificationDesc {
-	/** sizeof(RNotificationDesc). */
+	/** sizeof(RNotificationDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
 	Ruint size;
 	/**
 	 * Names the notification: shown again with the same tag, it replaces the
@@ -124,6 +122,8 @@ typedef enum RFileDialogFlags{
 
 /** Every field may be left to zero. */
 typedef struct RFileDialogDesc {
+	/** sizeof(RFileDialogDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	Ruint size;
 	/** Window the dialog belongs to. R_INVALID_ID: none (a window is opened when Raven needs one). */
 	Rid parent;
 	/** NULL: "Open", "Save as"... */

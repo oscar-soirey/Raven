@@ -384,7 +384,7 @@ void Rhost_platform_register(const RHostPlatformDesc* desc) {
 		return;
 	}
 	if (desc) {
-		g_host_desc.desc = *desc;
+		RVN_STRUCT_READ(g_host_desc.desc, desc, download);
 		g_host_desc.registered = R_TRUE;
 	} else {
 		memset(&g_host_desc, 0, sizeof(g_host_desc));

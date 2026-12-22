@@ -1273,7 +1273,7 @@ static int rvn_android_info_same(const RTextInputInfo* a, const RTextInputInfo* 
 static void rvn_android_text_sync(void) {
 	JNIEnv* env = g_android.env;
 	rvn_window_t* core = rvn_android_core_window();
-	RTextInputInfo info;
+	RTextInputInfo info = { 0 };
 	int kind, start = 0, end = 0;
 	Rid widget;
 	const char* text = NULL;

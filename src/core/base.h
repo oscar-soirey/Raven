@@ -93,6 +93,44 @@ RVN_INLINE int rvn_box_overlaps(rvn_box_t a, rvn_box_t b) {
 }
 
 /* ---------------------------------------------------------------------------
+ *  Structures of the API that start with their size
+ *
+ *  The program and the library may come from two versions of Raven: each copy
+ *  stops at the shorter of the two structures. `last` is the last field of
+ *  the FIRST version of the structure: it does not change when fields are
+ *  added after it. A size that cannot be one (0, or what was in a structure
+ *  never set) stands for that first version.
+ * ------------------------------------------------------------------------- */
+
+/** Bytes of `s` up to the end of its field `last`. */
+#define RVN_STRUCT_UP_TO(s, last) ((size_t)((const char*)&(s).last - (const char*)&(s)) + sizeof((s).last))
+
+RVN_INLINE size_t rvn_struct_size(const void* user, size_t first) {
+	Ruint size;
+	memcpy(&size, user, sizeof(size));
+	return size >= first && size <= 65536u ? (size_t)size : first;
+}
+/** `out` (all the `known` bytes of it) from the structure of the program, zero where that one has nothing; NULL: all zero. */
+RVN_INLINE void rvn_struct_read(void* out, size_t known, const void* user, size_t first) {
+	Ruint size = (Ruint)known;
+	memset(out, 0, known);
+	if (user) {
+		size_t given = rvn_struct_size(user, first);
+		memcpy(out, user, given < known ? given : known);
+	}
+	memcpy(out, &size, sizeof(size));
+}
+/** The structure of the program from `value`; its size becomes the bytes that were filled. */
+RVN_INLINE void rvn_struct_write(void* user, const void* value, size_t known, size_t first) {
+	size_t given = rvn_struct_size(user, first);
+	Ruint size = (Ruint)(given < known ? given : known);
+	memcpy(user, value, size);
+	memcpy(user, &size, sizeof(size));
+}
+#define RVN_STRUCT_READ(out, user, last) rvn_struct_read(&(out), sizeof(out), (user), RVN_STRUCT_UP_TO(out, last))
+#define RVN_STRUCT_WRITE(user, value, last) rvn_struct_write((user), &(value), sizeof(value), RVN_STRUCT_UP_TO(value, last))
+
+/* ---------------------------------------------------------------------------
  *  Colors: packed RGBA8, R in the lowest byte (bytes R, G, B, A in memory on
  *  little-endian machines, which is what the backend expects).
  * ------------------------------------------------------------------------- */

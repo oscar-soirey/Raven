@@ -85,7 +85,7 @@ static inline int test_init(int worker_threads) {
 
 /* Called after Rshutdown: besides the checks of the test, the library must have freed everything. */
 static inline int test_report(const char* name) {
-	RMemoryStats memory;
+	RMemoryStats memory = { 0 };
 	Rmemory_get_stats(&memory);
 	g_test_checks++;
 	if (memory.allocation_count != 0) {

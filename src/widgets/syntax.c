@@ -1090,7 +1090,7 @@ static void rvn_language_add(const RLanguageDesc* desc) {
 	"int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t wchar_t FILE va_list"
 
 static void rvn_languages_built_in(void) {
-	RLanguageDesc d;
+	RLanguageDesc d = { 0 };
 	if (g_languages.built_in) return;
 	g_languages.built_in = R_TRUE;
 
@@ -1331,26 +1331,28 @@ const rvn_language_t* rvn_language_find(const char* name) {
  *  Public API
  * ------------------------------------------------------------------------- */
 
-int Rlanguage_register(const RLanguageDesc* desc) {
+int Rlanguage_register(const RLanguageDesc* user_desc) {
+	RLanguageDesc desc = { 0 };
 	RVN_API_GUARD(R_FALSE);
-	if (!desc || !desc->name || !desc->name[0]) {
+	RVN_STRUCT_READ(desc, user_desc, script_language);
+	if (!desc.name || !desc.name[0]) {
 		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rlanguage_register: a language needs a name");
 		return R_FALSE;
 	}
 	rvn_languages_built_in();
-	rvn_language_add(desc);
+	rvn_language_add(&desc);
 	rvn_repaint_all_windows();
 	return R_TRUE;
 }
 
 int Rlanguage_get(const char* name, RLanguageDesc* desc) {
 	const rvn_language_t* language;
-	if (desc) memset(desc, 0, sizeof(*desc));
-	if (!g_rvn.initialized || !desc) return R_FALSE;
-	language = rvn_language_find(name);
-	if (!language) return R_FALSE;
-	*desc = language->desc;
-	return R_TRUE;
+	RLanguageDesc none = { 0 };
+	if (!desc) return R_FALSE;
+	language = g_rvn.initialized ? rvn_language_find(name) : NULL;
+	if (language) RVN_STRUCT_WRITE(desc, language->desc, script_language);
+	else RVN_STRUCT_WRITE(desc, none, script_language);
+	return language != NULL;
 }
 
 int Rlanguage_get_count(void) {

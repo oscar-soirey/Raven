@@ -659,7 +659,7 @@ static RToken tok_of(int line, const char* word) {
 
 static void test_languages(void) {
 	int i, found_rust = 0;
-	RLanguageDesc desc;
+	RLanguageDesc desc = { 0 };
 	open_editor("Language=\"C\"");
 
 	/* the built-in languages, by name, by another name, by extension */
@@ -899,7 +899,7 @@ static void test_languages(void) {
 
 	/* a markup language of the program whose <script> blocks are in another language (script_language) */
 	{
-		RLanguageDesc markup;
+		RLanguageDesc markup = { 0 };
 		memset(&markup, 0, sizeof(markup));
 		markup.name = "MarkupC";
 		markup.extensions = "markupc";
@@ -991,7 +991,7 @@ static void test_languages(void) {
 }
 
 static void test_custom_language(void) {
-	RLanguageDesc desc, read;
+	RLanguageDesc desc = { 0 }, read = { 0 };
 	int count;
 	open_editor("");
 	count = Rlanguage_get_count();

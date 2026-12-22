@@ -1937,6 +1937,8 @@ pub const RAccessiblePressCallback = ?*const fn (widget: Rid, user_data: ?*anyop
 /// Optional settings for Rinit_ex. A zero-initialized structure selects the
 /// default for every field, so new fields can be added without breaking code.
 pub const RInitDesc = extern struct {
+    /// sizeof(RInitDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    size: u32 = @sizeOf(RInitDesc),
     /// Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
     backend: RBackend = 0,
     /// Application name reported to the graphics driver. May be NULL.
@@ -1965,6 +1967,8 @@ pub const RAllocator = extern struct {
 
 /// What the library holds. See Rmemory_get_stats.
 pub const RMemoryStats = extern struct {
+    /// To set before the call: sizeof(RMemoryStats). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    size: u32 = @sizeOf(RMemoryStats),
     /// Bytes in the blocks currently allocated. 0 with the allocator of the application.
     used_bytes: usize = 0,
     /// Highest value of used_bytes since the start.
@@ -1979,6 +1983,8 @@ pub const RMemoryStats = extern struct {
 
 /// Timings and counters of the last frame produced for a window.
 pub const RFrameStats = extern struct {
+    /// To set before the call: sizeof(RFrameStats). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    size: u32 = @sizeOf(RFrameStats),
     layout_ms: f64 = 0,
     paint_ms: f64 = 0,
     render_ms: f64 = 0,
@@ -2030,6 +2036,8 @@ pub const RInsets = extern struct {
 
 /// What the platform needs to know of the focused text input to set up the on-screen keyboard.
 pub const RTextInputInfo = extern struct {
+    /// To set before the call: sizeof(RTextInputInfo). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    size: u32 = @sizeOf(RTextInputInfo),
     type_: RTextInputType = 0,
     return_key: RReturnKey = 0,
     /// R_TRUE: the text is hidden (no suggestions, no autocorrection, no learning).
@@ -2123,6 +2131,8 @@ pub const RDropEvent = extern struct {
 
 /// How the library treats fingers and pens (Rtouch_set_settings, Rwindow_set_touch_settings).
 pub const RTouchSettings = extern struct {
+    /// sizeof(RTouchSettings), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version.
+    size: u32 = @sizeOf(RTouchSettings),
     /// R_TRUE (default): one finger drives the widgets as the mouse does: a tap clicks, a drag drags.
     mouse_emulation: c_int = 0,
     /// How far a finger moves (logical units) before a press becomes a drag or a scroll. Default 8.
@@ -2249,6 +2259,8 @@ pub const RGestureEvent = extern struct {
 
 /// How a PDF document is printed. Every field may be left to zero.
 pub const RPdfPrintDesc = extern struct {
+    /// sizeof(RPdfPrintDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    size: u32 = @sizeOf(RPdfPrintDesc),
     /// Window the print dialog belongs to (0 or R_INVALID_ID: none).
     window: Rid = 0,
     /// Name of the print job, shown in the queue of the printer. NULL: the title of the document or the name of the file.
@@ -2301,6 +2313,8 @@ pub const RTileSection = extern struct {
 /// What the editor knows of a language. Every field but the name may be NULL.
 /// Lists of words are separated by spaces.
 pub const RLanguageDesc = extern struct {
+    /// sizeof(RLanguageDesc), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version.
+    size: u32 = @sizeOf(RLanguageDesc),
     /// "Rust". Compared without case.
     name: ?[*:0]const u8 = null,
     /// Extensions of its files, separated by ';': "rs".
@@ -2352,13 +2366,11 @@ pub const RNotificationAction = extern struct {
     label: ?[*:0]const u8 = null,
 };
 
-/// A notification for Rnotification_show_desc. `size` must be
-/// sizeof(RNotificationDesc): the fields that later versions of Raven add
-/// come after the others, and a smaller size tells Raven they were not
-/// given. The other fields may be left to zero.
+/// A notification for Rnotification_show_desc. Every field may be left to
+/// zero.
 pub const RNotificationDesc = extern struct {
-    /// sizeof(RNotificationDesc).
-    size: u32 = 0,
+    /// sizeof(RNotificationDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    size: u32 = @sizeOf(RNotificationDesc),
     /// Names the notification: shown again with the same tag, it replaces the
     /// one still shown instead of adding another; Rnotification_close takes it
     /// away; the callback is given it. NULL or "": a tag of its own
@@ -2387,6 +2399,8 @@ pub const RFileFilter = extern struct {
 
 /// Every field may be left to zero.
 pub const RFileDialogDesc = extern struct {
+    /// sizeof(RFileDialogDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    size: u32 = @sizeOf(RFileDialogDesc),
     /// Window the dialog belongs to. R_INVALID_ID: none (a window is opened when Raven needs one).
     parent: Rid = 0,
     /// NULL: "Open", "Save as"...
@@ -2424,6 +2438,8 @@ pub const RPickedFile = extern struct {
 
 /// What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them.
 pub const RShareDesc = extern struct {
+    /// sizeof(RShareDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    size: u32 = @sizeOf(RShareDesc),
     /// Text, or a link ("https://..."). May be NULL.
     text: ?[*:0]const u8 = null,
     /// A file to send (a path Raven can read), or NULL.
@@ -2527,6 +2543,8 @@ pub const RXmlAttributeInfo = extern struct {
 
 /// What the system asks for.
 pub const RAccessibilitySettings = extern struct {
+    /// To set before the call: sizeof(RAccessibilitySettings). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    size: u32 = @sizeOf(RAccessibilitySettings),
     /// Size of the texts asked by the user (1 = normal).
     text_scale: f32 = 0,
     high_contrast: c_int = 0,
@@ -2567,6 +2585,8 @@ pub const RHostServiceRequest = extern struct {
 };
 
 pub const RHostPlatformDesc = extern struct {
+    /// sizeof(RHostPlatformDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    size: u32 = @sizeOf(RHostPlatformDesc),
     /// The pointer over `window` should look like `cursor`. May be NULL.
     set_cursor: ?*const anyopaque = null,
     /// Copies UTF-8 text to the clipboard of the application. NULL: the clipboard stays in the process.
@@ -2596,6 +2616,8 @@ pub const RHostPlatformDesc = extern struct {
 
 /// How Rtest_expect_golden compares. NULL options: a tolerance of 2 per channel and no different pixel.
 pub const RGoldenOptions = extern struct {
+    /// sizeof(RGoldenOptions): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    size: u32 = @sizeOf(RGoldenOptions),
     /// Largest difference on one channel (0..255) for which two pixels are still the same.
     channel_tolerance: c_int = 0,
     /// Share of the pixels (0..1) that may differ while the images still match.
@@ -2608,6 +2630,8 @@ pub const RGoldenOptions = extern struct {
 
 /// What Rtest_expect_golden found.
 pub const RGoldenResult = extern struct {
+    /// To set before the call: sizeof(RGoldenResult). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    size: u32 = @sizeOf(RGoldenResult),
     status: RGoldenStatus = 0,
     /// Size of the capture, in pixels.
     width: c_int = 0,

@@ -102,7 +102,7 @@ static void example_capture(Rid window, const char* path) {
 
 static void example_report(Rid window) {
 	if (Rwindow_is_valid(window)) {
-		RFrameStats stats;
+		RFrameStats stats = { 0 };
 		Rwindow_get_frame_stats(window, &stats);
 		printf("last frame: %u widgets, %u primitives, %u draw calls, %u backdrop captures, paint %.2f ms, render %.2f ms\n",
 			stats.widget_count, stats.instance_count, stats.draw_call_count, stats.backdrop_count,

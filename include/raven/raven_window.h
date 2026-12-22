@@ -138,6 +138,8 @@ typedef enum RReturnKey {
 
 /** What the platform needs to know of the focused text input to set up the on-screen keyboard. */
 typedef struct RTextInputInfo {
+	/** To set before the call: sizeof(RTextInputInfo). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	Ruint size;
 	RTextInputType type;
 	RReturnKey return_key;
 	/** R_TRUE: the text is hidden (no suggestions, no autocorrection, no learning). */

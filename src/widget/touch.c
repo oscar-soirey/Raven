@@ -1354,11 +1354,14 @@ int rvn_touch_window_attribute(RTouchSettings* settings, const char* name, const
  * ------------------------------------------------------------------------- */
 
 void Rtouch_get_default_settings(RTouchSettings* settings) {
-	if (settings) rvn_touch_defaults(settings);
+	RTouchSettings defaults = { 0 };
+	if (!settings) return;
+	rvn_touch_defaults(&defaults);
+	RVN_STRUCT_WRITE(settings, defaults, min_touch_size);
 }
 
 void Rtouch_get_settings(RTouchSettings* settings) {
-	if (settings) *settings = *rvn_touch_global();
+	if (settings) RVN_STRUCT_WRITE(settings, *rvn_touch_global(), min_touch_size);
 }
 
 void Rtouch_set_settings(const RTouchSettings* settings) {
@@ -1366,7 +1369,7 @@ void Rtouch_set_settings(const RTouchSettings* settings) {
 	if (!rvn_api_check(__func__)) return;
 	before = rvn_touch_global()->min_touch_size;
 	if (settings) {
-		g_touch_settings = *settings;
+		RVN_STRUCT_READ(g_touch_settings, settings, min_touch_size);
 		rvn_touch_sanitize(&g_touch_settings);
 	} else {
 		rvn_touch_defaults(&g_touch_settings);
@@ -1384,7 +1387,7 @@ void Rwindow_set_touch_settings(Rid id, const RTouchSettings* settings) {
 	state = rvn_touch_state(window);
 	state->has_settings = settings != NULL;
 	if (settings) {
-		state->settings = *settings;
+		RVN_STRUCT_READ(state->settings, settings, min_touch_size);
 		rvn_touch_sanitize(&state->settings);
 	}
 	rvn_touch_sizes_changed(before, rvn_touch_min_size(window));
@@ -1393,9 +1396,9 @@ void Rwindow_set_touch_settings(Rid id, const RTouchSettings* settings) {
 void Rwindow_get_touch_settings(Rid id, RTouchSettings* settings) {
 	rvn_window_t* window;
 	if (!settings) return;
-	rvn_touch_defaults(settings);
 	window = rvn_window_check(id, __func__);
-	if (window) *settings = *rvn_touch_settings(window);
+	if (window) RVN_STRUCT_WRITE(settings, *rvn_touch_settings(window), min_touch_size);
+	else Rtouch_get_default_settings(settings);
 }
 
 void Rwidget_set_touch_mode(Rid id, RTouchMode mode) {

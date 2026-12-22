@@ -758,7 +758,7 @@ static void test_materials(void) {
 		"  </Overlay>"
 		"</Window>");
 	Rid stripes = Rwidget_find(window, "stripes");
-	RFrameStats stats;
+	RFrameStats stats = { 0 };
 	const uint8_t* p;
 	int i, behind, solid, clear, frosted;
 

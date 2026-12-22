@@ -135,7 +135,7 @@ static Rid build_big_tree(void) {
 }
 
 static RFrameStats paint_big_tree(int workers) {
-	RFrameStats stats;
+	RFrameStats stats = { 0 };
 	Rid window;
 	int frame;
 	memset(&stats, 0, sizeof(stats));

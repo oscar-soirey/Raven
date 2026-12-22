@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
 	int vulkan = argc > 3 && strcmp(argv[3], "vulkan") == 0;
 	const int frames = 30;
 	RInitDesc desc;
-	RFrameStats stats;
+	RFrameStats stats = { 0 };
 	Rid window, label;
 	double start, build_ms, best = 1e9, sum = 0.0, render = 0.0;
 	int i;

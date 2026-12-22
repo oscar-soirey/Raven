@@ -52,7 +52,7 @@ static void on_submit(Rid sender, const char* action, void* user_data) {
 int main(void) {
 	RInitDesc desc;
 	RGoldenOptions options;
-	RGoldenResult result;
+	RGoldenResult result = { 0 };
 	char golden[512];
 	FILE* file;
 

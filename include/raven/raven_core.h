@@ -111,6 +111,8 @@ typedef enum RSeverity{
  * default for every field, so new fields can be added without breaking code.
  */
 typedef struct RInitDesc {
+	/** sizeof(RInitDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	Ruint size;
 	/** Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise. */
 	RBackend backend;
 	/** Application name reported to the graphics driver. May be NULL. */
@@ -139,6 +141,8 @@ typedef struct RAllocator {
 
 /** What the library holds. See Rmemory_get_stats. */
 typedef struct RMemoryStats {
+	/** To set before the call: sizeof(RMemoryStats). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	Ruint size;
 	/** Bytes in the blocks currently allocated. 0 with the allocator of the application. */
 	size_t used_bytes;
 	/** Highest value of used_bytes since the start. */
@@ -153,6 +157,8 @@ typedef struct RMemoryStats {
 
 /** Timings and counters of the last frame produced for a window. */
 typedef struct RFrameStats {
+	/** To set before the call: sizeof(RFrameStats). Raven fills no more than that, and sets it to what it filled. 0: the first version. */
+	Ruint size;
 	double layout_ms;
 	double paint_ms;
 	double render_ms;

@@ -4634,7 +4634,12 @@ static void rl_get_RFileFilter(lua_State* L, int t, RFileFilter* s) {
 static void rl_get_RInitDesc(lua_State* L, int t, RInitDesc* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 12, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 13, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RInitDesc.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "backend");
 	v = lua_gettop(L);
 	if (!lua_isnil(L, v)) s->backend = (RBackend)rl_enum(L, v, "RInitDesc.backend");
@@ -4701,6 +4706,8 @@ static void rl_get_RAllocator(lua_State* L, int t, RAllocator* s) {
 
 static void rl_set_RMemoryStats(lua_State* L, int t, const RMemoryStats* s) {
 	luaL_checkstack(L, 4, "raven");
+	rl_push_u32(L, (uint32_t)s->size);
+	lua_setfield(L, t, "size");
 	rl_push_u64(L, (uint64_t)s->used_bytes);
 	lua_setfield(L, t, "used_bytes");
 	rl_push_u64(L, (uint64_t)s->peak_bytes);
@@ -4718,14 +4725,19 @@ static void rl_push_RMemoryStats(lua_State* L, const RMemoryStats* s) {
 		lua_pushnil(L);
 		return;
 	}
-	lua_createtable(L, 0, 5);
+	lua_createtable(L, 0, 6);
 	rl_set_RMemoryStats(L, lua_gettop(L), s);
 }
 
 static void rl_get_RMemoryStats(lua_State* L, int t, RMemoryStats* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 9, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 10, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RMemoryStats.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "used_bytes");
 	v = lua_gettop(L);
 	if (!lua_isnil(L, v)) s->used_bytes = (size_t)rl_u64(L, v, "RMemoryStats.used_bytes");
@@ -4750,6 +4762,8 @@ static void rl_get_RMemoryStats(lua_State* L, int t, RMemoryStats* s) {
 
 static void rl_set_RFrameStats(lua_State* L, int t, const RFrameStats* s) {
 	luaL_checkstack(L, 4, "raven");
+	rl_push_u32(L, (uint32_t)s->size);
+	lua_setfield(L, t, "size");
 	lua_pushnumber(L, (lua_Number)s->layout_ms);
 	lua_setfield(L, t, "layout_ms");
 	lua_pushnumber(L, (lua_Number)s->paint_ms);
@@ -4775,14 +4789,19 @@ static void rl_push_RFrameStats(lua_State* L, const RFrameStats* s) {
 		lua_pushnil(L);
 		return;
 	}
-	lua_createtable(L, 0, 9);
+	lua_createtable(L, 0, 10);
 	rl_set_RFrameStats(L, lua_gettop(L), s);
 }
 
 static void rl_get_RFrameStats(lua_State* L, int t, RFrameStats* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 13, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 14, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RFrameStats.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "layout_ms");
 	v = lua_gettop(L);
 	if (!lua_isnil(L, v)) s->layout_ms = rl_number(L, v, "RFrameStats.layout_ms");
@@ -4882,6 +4901,8 @@ static void rl_get_RInsets(lua_State* L, int t, RInsets* s) {
 
 static void rl_set_RTextInputInfo(lua_State* L, int t, const RTextInputInfo* s) {
 	luaL_checkstack(L, 4, "raven");
+	rl_push_u32(L, (uint32_t)s->size);
+	lua_setfield(L, t, "size");
 	lua_pushinteger(L, (lua_Integer)s->type);
 	lua_setfield(L, t, "type");
 	lua_pushinteger(L, (lua_Integer)s->return_key);
@@ -4899,14 +4920,19 @@ static void rl_push_RTextInputInfo(lua_State* L, const RTextInputInfo* s) {
 		lua_pushnil(L);
 		return;
 	}
-	lua_createtable(L, 0, 5);
+	lua_createtable(L, 0, 6);
 	rl_set_RTextInputInfo(L, lua_gettop(L), s);
 }
 
 static void rl_get_RTextInputInfo(lua_State* L, int t, RTextInputInfo* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 9, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 10, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RTextInputInfo.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "type");
 	v = lua_gettop(L);
 	if (!lua_isnil(L, v)) s->type = (RTextInputType)rl_enum(L, v, "RTextInputInfo.type");
@@ -5071,6 +5097,8 @@ static void rl_push_RDropEvent(lua_State* L, const RDropEvent* s) {
 
 static void rl_set_RTouchSettings(lua_State* L, int t, const RTouchSettings* s) {
 	luaL_checkstack(L, 4, "raven");
+	rl_push_u32(L, (uint32_t)s->size);
+	lua_setfield(L, t, "size");
 	lua_pushinteger(L, (lua_Integer)s->mouse_emulation);
 	lua_setfield(L, t, "mouse_emulation");
 	lua_pushnumber(L, (lua_Number)s->slop);
@@ -5106,14 +5134,19 @@ static void rl_push_RTouchSettings(lua_State* L, const RTouchSettings* s) {
 		lua_pushnil(L);
 		return;
 	}
-	lua_createtable(L, 0, 14);
+	lua_createtable(L, 0, 15);
 	rl_set_RTouchSettings(L, lua_gettop(L), s);
 }
 
 static void rl_get_RTouchSettings(lua_State* L, int t, RTouchSettings* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 18, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 19, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RTouchSettings.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "mouse_emulation");
 	v = lua_gettop(L);
 	if (!lua_isnil(L, v)) s->mouse_emulation = rl_int(L, v, "RTouchSettings.mouse_emulation");
@@ -5308,7 +5341,12 @@ static void rl_push_RGestureEvent(lua_State* L, const RGestureEvent* s) {
 static void rl_get_RPdfPrintDesc(lua_State* L, int t, RPdfPrintDesc* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 11, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 12, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RPdfPrintDesc.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "window");
 	v = lua_gettop(L);
 	if (!lua_isnil(L, v)) s->window = rl_u32(L, v, "RPdfPrintDesc.window");
@@ -5503,6 +5541,8 @@ static void rl_get_RTileSection(lua_State* L, int t, RTileSection* s) {
 
 static void rl_set_RLanguageDesc(lua_State* L, int t, const RLanguageDesc* s) {
 	luaL_checkstack(L, 4, "raven");
+	rl_push_u32(L, (uint32_t)s->size);
+	lua_setfield(L, t, "size");
 	rl_push_text(L, s->name);
 	lua_setfield(L, t, "name");
 	rl_push_text(L, s->extensions);
@@ -5538,14 +5578,19 @@ static void rl_push_RLanguageDesc(lua_State* L, const RLanguageDesc* s) {
 		lua_pushnil(L);
 		return;
 	}
-	lua_createtable(L, 0, 14);
+	lua_createtable(L, 0, 15);
 	rl_set_RLanguageDesc(L, lua_gettop(L), s);
 }
 
 static void rl_get_RLanguageDesc(lua_State* L, int t, RLanguageDesc* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 18, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 19, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RLanguageDesc.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "name");
 	v = lua_gettop(L);
 	s->name = rl_str(L, v, "RLanguageDesc.name");
@@ -5609,6 +5654,7 @@ static void rl_get_RJumpTask(lua_State* L, int t, RJumpTask* s) {
 static void rl_get_RNotificationDesc(lua_State* L, int t, RNotificationDesc* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
+	s->size = (Ruint)sizeof(*s);
 	luaL_checkstack(L, 13, "raven");
 	lua_getfield(L, t, "size");
 	v = lua_gettop(L);
@@ -5651,7 +5697,12 @@ static void rl_get_RNotificationDesc(lua_State* L, int t, RNotificationDesc* s) 
 static void rl_get_RFileDialogDesc(lua_State* L, int t, RFileDialogDesc* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 12, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 13, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RFileDialogDesc.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "parent");
 	v = lua_gettop(L);
 	if (!lua_isnil(L, v)) s->parent = rl_u32(L, v, "RFileDialogDesc.parent");
@@ -5741,7 +5792,12 @@ static void rl_get_RPickedFile(lua_State* L, int t, RPickedFile* s) {
 static void rl_get_RShareDesc(lua_State* L, int t, RShareDesc* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 9, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 10, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RShareDesc.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "text");
 	v = lua_gettop(L);
 	s->text = rl_str(L, v, "RShareDesc.text");
@@ -6001,6 +6057,8 @@ static void rl_get_RXmlAttributeInfo(lua_State* L, int t, RXmlAttributeInfo* s) 
 
 static void rl_set_RAccessibilitySettings(lua_State* L, int t, const RAccessibilitySettings* s) {
 	luaL_checkstack(L, 4, "raven");
+	rl_push_u32(L, (uint32_t)s->size);
+	lua_setfield(L, t, "size");
 	lua_pushnumber(L, (lua_Number)s->text_scale);
 	lua_setfield(L, t, "text_scale");
 	lua_pushinteger(L, (lua_Integer)s->high_contrast);
@@ -6016,14 +6074,19 @@ static void rl_push_RAccessibilitySettings(lua_State* L, const RAccessibilitySet
 		lua_pushnil(L);
 		return;
 	}
-	lua_createtable(L, 0, 4);
+	lua_createtable(L, 0, 5);
 	rl_set_RAccessibilitySettings(L, lua_gettop(L), s);
 }
 
 static void rl_get_RAccessibilitySettings(lua_State* L, int t, RAccessibilitySettings* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 8, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 9, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RAccessibilitySettings.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "text_scale");
 	v = lua_gettop(L);
 	if (!lua_isnil(L, v)) s->text_scale = (float)rl_number(L, v, "RAccessibilitySettings.text_scale");
@@ -6045,7 +6108,12 @@ static void rl_get_RAccessibilitySettings(lua_State* L, int t, RAccessibilitySet
 static void rl_get_RHostPlatformDesc(lua_State* L, int t, RHostPlatformDesc* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 16, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 17, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RHostPlatformDesc.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "set_cursor");
 	v = lua_gettop(L);
 	{
@@ -6129,7 +6197,12 @@ static void rl_get_RHostPlatformDesc(lua_State* L, int t, RHostPlatformDesc* s) 
 static void rl_get_RGoldenOptions(lua_State* L, int t, RGoldenOptions* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 8, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 9, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RGoldenOptions.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "channel_tolerance");
 	v = lua_gettop(L);
 	if (!lua_isnil(L, v)) s->channel_tolerance = rl_int(L, v, "RGoldenOptions.channel_tolerance");
@@ -6149,6 +6222,8 @@ static void rl_get_RGoldenOptions(lua_State* L, int t, RGoldenOptions* s) {
 
 static void rl_set_RGoldenResult(lua_State* L, int t, const RGoldenResult* s) {
 	luaL_checkstack(L, 4, "raven");
+	rl_push_u32(L, (uint32_t)s->size);
+	lua_setfield(L, t, "size");
 	lua_pushinteger(L, (lua_Integer)s->status);
 	lua_setfield(L, t, "status");
 	lua_pushinteger(L, (lua_Integer)s->width);
@@ -6170,14 +6245,19 @@ static void rl_push_RGoldenResult(lua_State* L, const RGoldenResult* s) {
 		lua_pushnil(L);
 		return;
 	}
-	lua_createtable(L, 0, 7);
+	lua_createtable(L, 0, 8);
 	rl_set_RGoldenResult(L, lua_gettop(L), s);
 }
 
 static void rl_get_RGoldenResult(lua_State* L, int t, RGoldenResult* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 11, "raven");
+	s->size = (Ruint)sizeof(*s);
+	luaL_checkstack(L, 12, "raven");
+	lua_getfield(L, t, "size");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->size = rl_u32(L, v, "RGoldenResult.size");
+	lua_settop(L, v - 1);
 	lua_getfield(L, t, "status");
 	v = lua_gettop(L);
 	if (!lua_isnil(L, v)) s->status = (RGoldenStatus)rl_enum(L, v, "RGoldenResult.status");

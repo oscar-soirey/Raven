@@ -821,8 +821,7 @@ static const char* rvn_file_dialog(const RFileDialogDesc* user_desc, RFileBrowse
 	char* directory = NULL;
 	int shown = R_FALSE;
 
-	memset(&desc, 0, sizeof(desc));
-	if (user_desc) desc = *user_desc;
+	RVN_STRUCT_READ(desc, user_desc, flags);
 	if (desc.filter_count < 0 || !desc.filters) desc.filter_count = 0;
 	rvn_dialogs_clear_results();
 	/* (a dialog that waits needs frames inside a frame, which the system's loop of a phone never gives) */

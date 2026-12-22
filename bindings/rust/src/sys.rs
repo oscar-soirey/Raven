@@ -1923,6 +1923,8 @@ pub type RAccessiblePressCallback = Option<unsafe extern "C" fn(widget: Rid, use
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RInitDesc {
+    /// sizeof(RInitDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    pub size: u32,
     /// Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
     pub backend: RBackend,
     /// Application name reported to the graphics driver. May be NULL.
@@ -1955,6 +1957,8 @@ pub struct RAllocator {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RMemoryStats {
+    /// To set before the call: sizeof(RMemoryStats). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    pub size: u32,
     /// Bytes in the blocks currently allocated. 0 with the allocator of the application.
     pub used_bytes: usize,
     /// Highest value of used_bytes since the start.
@@ -1971,6 +1975,8 @@ pub struct RMemoryStats {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RFrameStats {
+    /// To set before the call: sizeof(RFrameStats). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    pub size: u32,
     pub layout_ms: f64,
     pub paint_ms: f64,
     pub render_ms: f64,
@@ -2028,6 +2034,8 @@ pub struct RInsets {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RTextInputInfo {
+    /// To set before the call: sizeof(RTextInputInfo). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    pub size: u32,
     pub type_: RTextInputType,
     pub return_key: RReturnKey,
     /// R_TRUE: the text is hidden (no suggestions, no autocorrection, no learning).
@@ -2129,6 +2137,8 @@ pub struct RDropEvent {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RTouchSettings {
+    /// sizeof(RTouchSettings), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version.
+    pub size: u32,
     /// R_TRUE (default): one finger drives the widgets as the mouse does: a tap clicks, a drag drags.
     pub mouse_emulation: c_int,
     /// How far a finger moves (logical units) before a press becomes a drag or a scroll. Default 8.
@@ -2263,6 +2273,8 @@ pub struct RGestureEvent {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RPdfPrintDesc {
+    /// sizeof(RPdfPrintDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    pub size: u32,
     /// Window the print dialog belongs to (0 or R_INVALID_ID: none).
     pub window: Rid,
     /// Name of the print job, shown in the queue of the printer. NULL: the title of the document or the name of the file.
@@ -2321,6 +2333,8 @@ pub struct RTileSection {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RLanguageDesc {
+    /// sizeof(RLanguageDesc), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version.
+    pub size: u32,
     /// "Rust". Compared without case.
     pub name: *const c_char,
     /// Extensions of its files, separated by ';': "rs".
@@ -2376,14 +2390,12 @@ pub struct RNotificationAction {
     pub label: *const c_char,
 }
 
-/// A notification for Rnotification_show_desc. `size` must be
-/// sizeof(RNotificationDesc): the fields that later versions of Raven add
-/// come after the others, and a smaller size tells Raven they were not
-/// given. The other fields may be left to zero.
+/// A notification for Rnotification_show_desc. Every field may be left to
+/// zero.
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RNotificationDesc {
-    /// sizeof(RNotificationDesc).
+    /// sizeof(RNotificationDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
     pub size: u32,
     /// Names the notification: shown again with the same tag, it replaces the
     /// one still shown instead of adding another; Rnotification_close takes it
@@ -2417,6 +2429,8 @@ pub struct RFileFilter {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RFileDialogDesc {
+    /// sizeof(RFileDialogDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    pub size: u32,
     /// Window the dialog belongs to. R_INVALID_ID: none (a window is opened when Raven needs one).
     pub parent: Rid,
     /// NULL: "Open", "Save as"...
@@ -2458,6 +2472,8 @@ pub struct RPickedFile {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RShareDesc {
+    /// sizeof(RShareDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    pub size: u32,
     /// Text, or a link ("https://..."). May be NULL.
     pub text: *const c_char,
     /// A file to send (a path Raven can read), or NULL.
@@ -2573,6 +2589,8 @@ pub struct RXmlAttributeInfo {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RAccessibilitySettings {
+    /// To set before the call: sizeof(RAccessibilitySettings). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    pub size: u32,
     /// Size of the texts asked by the user (1 = normal).
     pub text_scale: f32,
     pub high_contrast: c_int,
@@ -2617,6 +2635,8 @@ pub struct RHostServiceRequest {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RHostPlatformDesc {
+    /// sizeof(RHostPlatformDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    pub size: u32,
     /// The pointer over `window` should look like `cursor`. May be NULL.
     pub set_cursor: *const c_void,
     /// Copies UTF-8 text to the clipboard of the application. NULL: the clipboard stays in the process.
@@ -2648,6 +2668,8 @@ pub struct RHostPlatformDesc {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RGoldenOptions {
+    /// sizeof(RGoldenOptions): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
+    pub size: u32,
     /// Largest difference on one channel (0..255) for which two pixels are still the same.
     pub channel_tolerance: c_int,
     /// Share of the pixels (0..1) that may differ while the images still match.
@@ -2662,6 +2684,8 @@ pub struct RGoldenOptions {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RGoldenResult {
+    /// To set before the call: sizeof(RGoldenResult). Raven fills no more than that, and sets it to what it filled. 0: the first version.
+    pub size: u32,
     pub status: RGoldenStatus,
     /// Size of the capture, in pixels.
     pub width: c_int,

@@ -138,7 +138,7 @@ def generate(api):
             t = zig_type(api, f.ctype)
             if f.array:
                 t = "[%d]%s" % (f.array, t)
-            w("    %s: %s = %s," % (safe(f.name), t, zero(api, f)))
+            w("    %s: %s = %s," % (safe(f.name), t, "@sizeOf(%s)" % s.name if s.sized and f is s.fields[0] else zero(api, f)))
         w("};")
         w("")
     for f in api.functions:

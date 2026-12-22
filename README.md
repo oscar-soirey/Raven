@@ -783,6 +783,25 @@ one by one.
 Names that do not start this way (`rvn_...`, `RVN_...`) are internal to the
 library and are not exported.
 
+### Structures with a size
+
+The structures a program gives to Raven, or has Raven fill, start with their
+size:
+
+```c
+RInitDesc desc = { sizeof(RInitDesc) };
+desc.app_name = "Notes";
+Rinit_ex(&desc);
+```
+
+Later versions of Raven add fields after the others. The size tells the
+library which ones the program knows, so a program built with older headers
+keeps working with a newer shared library, and the other way round. A size of
+0 (`RInitDesc desc = { 0 };`) stands for the first version of the structure:
+everything works, but fields added since are not read or filled. After Raven
+fills a structure, its `size` is what was filled. Python, Zig, Java, Bun,
+Node.js, Lua and Haskell set the size of a new structure themselves.
+
 ### Handles and errors
 
 Every object is a `Rid`. Handles carry a generation, so using a deleted
@@ -2323,7 +2342,7 @@ Rtest_settle(2.0);                              /* frames until animations and l
 if (strcmp(Rtest_get_text(Rtest_find(window, "status")), "Welcome, ada") != 0) return 1;
 
 RGoldenOptions options = { .channel_tolerance = 8, .per_platform = R_TRUE };
-RGoldenResult result;
+RGoldenResult result = { 0 };
 if (!Rtest_expect_golden(window, "goldens/login.png", &options, &result)) {
     printf("%s\n", result.message);             /* what differs, and where the pictures are */
     return 1;
@@ -2648,7 +2667,7 @@ merged when freed); the bundled font and image decoders use it too.
 RAllocator mine = { my_alloc, my_realloc, my_free, my_data };
 Rset_allocator(&mine);                 /* before Rinit: every block goes through your functions */
 
-RMemoryStats stats;
+RMemoryStats stats = { 0 };
 Rmemory_get_stats(&stats);             /* blocks, bytes in use, peak, taken from the system     */
 ```
 

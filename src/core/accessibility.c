@@ -1529,18 +1529,20 @@ RColorFilter Raccessibility_get_color_filter(void) {
 	return g_a11y.filter;
 }
 
-void Raccessibility_get_system_settings(RAccessibilitySettings* settings) {
+void Raccessibility_get_system_settings(RAccessibilitySettings* user_settings) {
+	RAccessibilitySettings read, *settings = &read;
 	RVN_API_GUARD_VOID();
-	if (!settings) return;
+	if (!user_settings) return;
 	memset(settings, 0, sizeof(*settings));
 	settings->text_scale = 1.0f;
 	if (g_rvn.platform && g_rvn.platform->a11y_settings) g_rvn.platform->a11y_settings(settings);
 	if (!(settings->text_scale >= 0.5f && settings->text_scale <= 4.0f)) settings->text_scale = 1.0f;
 	if (g_rvn.platform && g_rvn.platform->a11y_active) settings->screen_reader = g_rvn.platform->a11y_active();
+	RVN_STRUCT_WRITE(user_settings, read, screen_reader);
 }
 
 void Raccessibility_follow_system(void) {
-	RAccessibilitySettings settings;
+	RAccessibilitySettings settings = { 0 };
 	RVN_API_GUARD_VOID();
 	Raccessibility_get_system_settings(&settings);
 	Raccessibility_set_text_scale(settings.text_scale);

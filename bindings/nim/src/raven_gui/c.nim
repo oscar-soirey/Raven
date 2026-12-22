@@ -602,6 +602,8 @@ type
   RInitDesc* {.bycopy.} = object
     ## Optional settings for Rinit_ex. A zero-initialized structure selects the
     ## default for every field, so new fields can be added without breaking code.
+    size*: uint32
+      ## sizeof(RInitDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
     backend*: RBackend
       ## Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
     app_name*: cstring
@@ -626,6 +628,8 @@ type
     user_data*: pointer
   RMemoryStats* {.bycopy.} = object
     ## What the library holds. See Rmemory_get_stats.
+    size*: uint32
+      ## To set before the call: sizeof(RMemoryStats). Raven fills no more than that, and sets it to what it filled. 0: the first version.
     used_bytes*: csize_t
       ## Bytes in the blocks currently allocated. 0 with the allocator of the application.
     peak_bytes*: csize_t
@@ -638,6 +642,8 @@ type
       ## Allocations made since the start.
   RFrameStats* {.bycopy.} = object
     ## Timings and counters of the last frame produced for a window.
+    size*: uint32
+      ## To set before the call: sizeof(RFrameStats). Raven fills no more than that, and sets it to what it filled. 0: the first version.
     layout_ms*: cdouble
     paint_ms*: cdouble
     render_ms*: cdouble
@@ -683,6 +689,8 @@ type
     left*: cfloat
   RTextInputInfo* {.bycopy.} = object
     ## What the platform needs to know of the focused text input to set up the on-screen keyboard.
+    size*: uint32
+      ## To set before the call: sizeof(RTextInputInfo). Raven fills no more than that, and sets it to what it filled. 0: the first version.
     `type`*: RTextInputType
     return_key*: RReturnKey
     password*: cint
@@ -768,6 +776,8 @@ type
       ## Widget the drag started from, or R_INVALID_ID.
   RTouchSettings* {.bycopy.} = object
     ## How the library treats fingers and pens (Rtouch_set_settings, Rwindow_set_touch_settings).
+    size*: uint32
+      ## sizeof(RTouchSettings), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version.
     mouse_emulation*: cint
       ## R_TRUE (default): one finger drives the widgets as the mouse does: a tap clicks, a drag drags.
     slop*: cfloat
@@ -886,6 +896,8 @@ type
       ## R_GESTURE_END: R_TRUE when the system took the gesture back (nothing must happen as for an end).
   RPdfPrintDesc* {.bycopy.} = object
     ## How a PDF document is printed. Every field may be left to zero.
+    size*: uint32
+      ## sizeof(RPdfPrintDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
     window*: Rid
       ## Window the print dialog belongs to (0 or R_INVALID_ID: none).
     title*: cstring
@@ -932,6 +944,8 @@ type
   RLanguageDesc* {.bycopy.} = object
     ## What the editor knows of a language. Every field but the name may be NULL.
     ## Lists of words are separated by spaces.
+    size*: uint32
+      ## sizeof(RLanguageDesc), to set before the structure is read or filled: fields that later versions of Raven add come after the others. 0: the first version.
     name*: cstring
       ## "Rust". Compared without case.
     extensions*: cstring
@@ -978,12 +992,10 @@ type
     label*: cstring
       ## Shown to the user ("Reply").
   RNotificationDesc* {.bycopy.} = object
-    ## A notification for Rnotification_show_desc. `size` must be
-    ## sizeof(RNotificationDesc): the fields that later versions of Raven add
-    ## come after the others, and a smaller size tells Raven they were not
-    ## given. The other fields may be left to zero.
+    ## A notification for Rnotification_show_desc. Every field may be left to
+    ## zero.
     size*: uint32
-      ## sizeof(RNotificationDesc).
+      ## sizeof(RNotificationDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
     tag*: cstring
       ## Names the notification: shown again with the same tag, it replaces the
       ## one still shown instead of adding another; Rnotification_close takes it
@@ -1008,6 +1020,8 @@ type
       ## Patterns separated by ';': "*.png;*.jpg". "*" matches everything.
   RFileDialogDesc* {.bycopy.} = object
     ## Every field may be left to zero.
+    size*: uint32
+      ## sizeof(RFileDialogDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
     parent*: Rid
       ## Window the dialog belongs to. R_INVALID_ID: none (a window is opened when Raven needs one).
     title*: cstring
@@ -1041,6 +1055,8 @@ type
       ## Pixels of a photo (Rcamera_take_photo, Rphoto_pick) when known, else 0.
   RShareDesc* {.bycopy.} = object
     ## What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them.
+    size*: uint32
+      ## sizeof(RShareDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
     text*: cstring
       ## Text, or a link ("https://..."). May be NULL.
     path*: cstring
@@ -1132,6 +1148,8 @@ type
       ## One line saying what it does.
   RAccessibilitySettings* {.bycopy.} = object
     ## What the system asks for.
+    size*: uint32
+      ## To set before the call: sizeof(RAccessibilitySettings). Raven fills no more than that, and sets it to what it filled. 0: the first version.
     text_scale*: cfloat
       ## Size of the texts asked by the user (1 = normal).
     high_contrast*: cint
@@ -1168,6 +1186,8 @@ type
     mime_type*: cstring
     share_title*: cstring
   RHostPlatformDesc* {.bycopy.} = object
+    size*: uint32
+      ## sizeof(RHostPlatformDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
     set_cursor*: pointer
       ## The pointer over `window` should look like `cursor`. May be NULL.
     clipboard_set*: pointer
@@ -1195,6 +1215,8 @@ type
       ## threads, several at a time, and may block. NULL: as on desktops.
   RGoldenOptions* {.bycopy.} = object
     ## How Rtest_expect_golden compares. NULL options: a tolerance of 2 per channel and no different pixel.
+    size*: uint32
+      ## sizeof(RGoldenOptions): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version.
     channel_tolerance*: cint
       ## Largest difference on one channel (0..255) for which two pixels are still the same.
     max_diff_ratio*: cfloat
@@ -1205,6 +1227,8 @@ type
       ## Folder of the .actual.png and .diff.png written on a mismatch. NULL: beside the golden.
   RGoldenResult* {.bycopy.} = object
     ## What Rtest_expect_golden found.
+    size*: uint32
+      ## To set before the call: sizeof(RGoldenResult). Raven fills no more than that, and sets it to what it filled. 0: the first version.
     status*: RGoldenStatus
     width*: cint
       ## Size of the capture, in pixels.

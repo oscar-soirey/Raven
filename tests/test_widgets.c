@@ -457,7 +457,7 @@ static void test_combo_box(void) {
 static int animated_frames(Rid window, int limit) {
 	int frames = 0, quiet = 0;
 	while (frames < limit && quiet < 3) {
-		RFrameStats a, b;
+		RFrameStats a = { 0 }, b = { 0 };
 		Rwindow_get_frame_stats(window, &a);
 		Rdraw_frame();
 		Rwindow_get_frame_stats(window, &b);
@@ -1234,7 +1234,7 @@ static void test_text_input_services(void) {
 	Rid box = column();
 	Rid input = Rwidget_add_child(box, Rwidget_create(R_WIDGET_TEXT_INPUT));
 	Rid label = Rwidget_add_child(box, Rwidget_create(R_WIDGET_BUTTON));
-	RTextInputInfo info;
+	RTextInputInfo info = { 0 };
 	int start = -1, end = -1;
 	Rtext_input_set_changed_callback(input, on_text, NULL);
 

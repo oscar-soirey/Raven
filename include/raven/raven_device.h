@@ -167,6 +167,8 @@ typedef struct RPickedFile {
 
 /** What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them. */
 typedef struct RShareDesc {
+	/** sizeof(RShareDesc): the fields that later versions of Raven add come after the others, and are read only when the size says they are there. 0: the first version. */
+	Ruint size;
 	/** Text, or a link ("https://..."). May be NULL. */
 	const char* text;
 	/** A file to send (a path Raven can read), or NULL. */

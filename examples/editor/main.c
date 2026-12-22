@@ -440,7 +440,7 @@ static void on_frame(double delta_seconds, void* user_data) {
 
 	stats_timer += delta_seconds;
 	if (stats_timer > 0.25) {
-		RFrameStats stats;
+		RFrameStats stats = { 0 };
 		char text[160];
 		stats_timer = 0.0;
 		Rwindow_get_frame_stats(ui.window, &stats);

@@ -65,6 +65,8 @@ class Struct:
         self.name = name
         self.fields = fields
         self.doc = doc
+        # its first field is its size in C: the languages that can give a new structure a value there set it
+        self.sized = bool(fields) and fields[0].name == "size" and fields[0].ctype == "Ruint"
 
 
 class Api:
