@@ -1093,6 +1093,7 @@ type RSearchFlags int32
 const (
 	R_SEARCH_MATCH_CASE RSearchFlags = 1
 	R_SEARCH_WHOLE_WORD RSearchFlags = 2
+	R_SEARCH_REGEX      RSearchFlags = 4
 )
 
 // RMarkerKind: What a marker says about the text it underlines.
@@ -7221,6 +7222,12 @@ func TextEditorGetSearchFlags(editor ID) uint32 {
 	return uint32(C.Rtext_editor_get_search_flags(C.Rid(editor)))
 }
 
+// TextEditorGetSearchError: Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX),
+// in English; "" when it is valid. An expression that is not valid finds nothing.
+func TextEditorGetSearchError(editor ID) string {
+	return C.GoString(C.Rtext_editor_get_search_error(C.Rid(editor)))
+}
+
 // TextEditorFindNext: Selects the next match after the selection (or the cursor), going on from the start of
 // the text after its end, and scrolls to it. Returns R_FALSE when the text has no match.
 func TextEditorFindNext(editor ID) int {
@@ -7264,10 +7271,10 @@ func TextEditorSelectMatch(editor ID, index int) int {
 	return int(C.Rtext_editor_select_match(C.Rid(editor), C.int(index)))
 }
 
-// TextEditorReplace: Replaces the selected match by `replacement`, as one step of the history, then selects
-// the next match. When the selection is not a match, only selects the next one (the user sees what will be
-// replaced). Returns R_TRUE when something was replaced. As with Rtext_editor_insert_text, the changed
-// callback is called.
+// TextEditorReplace: Replaces the selected match by `replacement` (where $1 is a group of a regular
+// expression: R_SEARCH_REGEX), as one step of the history, then selects the next match. When the selection is
+// not a match, only selects the next one (the user sees what will be replaced). Returns R_TRUE when something
+// was replaced. As with Rtext_editor_insert_text, the changed callback is called.
 func TextEditorReplace(editor ID, replacement string) int {
 	replacement_ := C.CString(replacement)
 	defer C.free(unsafe.Pointer(replacement_))

@@ -1704,6 +1704,15 @@ public final class R {
      * A match is a whole word: "for" does not find the start of "format".
      */
     public static final int R_SEARCH_WHOLE_WORD = 2;
+    /**
+     * The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+     * (...) (?:...) a|b * + ? {n,m}, and lazy with a ? after. No back
+     * reference inside the expression and no look-around: in exchange, the
+     * time of a search only grows with the text, whatever the expression.
+     * A match is never empty. In the replacement, $1 to $9 are the groups,
+     * $0 the whole match, $$ a dollar, \n a line break, \t a tab.
+     */
+    public static final int R_SEARCH_REGEX = 4;
 
     // RMarkerKind: What a marker says about the text it underlines.
     public static final int R_MARKER_ERROR = 0x0350;
@@ -25822,6 +25831,22 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rtext_editor_get_search_error$;
+
+    /**
+     * Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing.
+     */
+    public static String Rtext_editor_get_search_error(int editor) {
+        MethodHandle $h = Rtext_editor_get_search_error$;
+        if ($h == null) Rtext_editor_get_search_error$ = $h = find("Rtext_editor_get_search_error", FunctionDescriptor.of(ADDRESS, JAVA_INT));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact(editor);
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rtext_editor_find_next$;
 
     /**
@@ -25930,8 +25955,9 @@ public final class R {
     private static MethodHandle Rtext_editor_replace$;
 
     /**
-     * Replaces the selected match by `replacement`, as one step of
-     * the history, then selects the next match. When the selection is not a
+     * Replaces the selected match by `replacement` (where $1 is a
+     * group of a regular expression: R_SEARCH_REGEX), as one step of the
+     * history, then selects the next match. When the selection is not a
      * match, only selects the next one (the user sees what will be replaced).
      * Returns R_TRUE when something was replaced. As with
      * Rtext_editor_insert_text, the changed callback is called.

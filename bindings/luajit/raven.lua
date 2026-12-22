@@ -734,6 +734,7 @@ typedef enum RToken {
 typedef enum RSearchFlags {
 	R_SEARCH_MATCH_CASE = 1,
 	R_SEARCH_WHOLE_WORD = 2,
+	R_SEARCH_REGEX = 4,
 } RSearchFlags;
 typedef enum RMarkerKind {
 	R_MARKER_ERROR = 848,
@@ -2669,6 +2670,7 @@ void Rtext_editor_set_hover_callback(Rid editor, RTextEditorHoverCallback callba
 void Rtext_editor_set_search(Rid editor, const char* query, Ruint flags);
 const char* Rtext_editor_get_search(Rid editor);
 Ruint Rtext_editor_get_search_flags(Rid editor);
+const char* Rtext_editor_get_search_error(Rid editor);
 int Rtext_editor_find_next(Rid editor);
 int Rtext_editor_find_previous(Rid editor);
 int Rtext_editor_get_match_count(Rid editor);

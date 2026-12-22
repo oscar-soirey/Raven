@@ -1145,6 +1145,13 @@ RSearchFlags :: i32
 R_SEARCH_MATCH_CASE :: 1
 // A match is a whole word: "for" does not find the start of "format".
 R_SEARCH_WHOLE_WORD :: 2
+// The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+// (...) (?:...) a|b * + ? {n,m}, and lazy with a ? after. No back
+// reference inside the expression and no look-around: in exchange, the
+// time of a search only grows with the text, whatever the expression.
+// A match is never empty. In the replacement, $1 to $9 are the groups,
+// $0 the whole match, $$ a dollar, \n a line break, \t a tab.
+R_SEARCH_REGEX :: 4
 
 // What a marker says about the text it underlines.
 RMarkerKind :: i32
@@ -5241,6 +5248,8 @@ foreign lib {
 	Rtext_editor_get_search :: proc(editor: Rid) -> cstring ---
 	// Returns: The RSearchFlags of the search.
 	Rtext_editor_get_search_flags :: proc(editor: Rid) -> u32 ---
+	// Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing.
+	Rtext_editor_get_search_error :: proc(editor: Rid) -> cstring ---
 	// Selects the next match after the selection (or the cursor),
 	// going on from the start of the text after its end, and scrolls to it.
 	// Returns R_FALSE when the text has no match.
@@ -5256,8 +5265,9 @@ foreign lib {
 	Rtext_editor_get_match :: proc(editor: Rid, index: i32, line: ^i32, from_column: ^i32, to_column: ^i32) -> i32 ---
 	// Selects a match by its index and scrolls to it. Returns R_FALSE when `index` is out of range.
 	Rtext_editor_select_match :: proc(editor: Rid, index: i32) -> i32 ---
-	// Replaces the selected match by `replacement`, as one step of
-	// the history, then selects the next match. When the selection is not a
+	// Replaces the selected match by `replacement` (where $1 is a
+	// group of a regular expression: R_SEARCH_REGEX), as one step of the
+	// history, then selects the next match. When the selection is not a
 	// match, only selects the next one (the user sees what will be replaced).
 	// Returns R_TRUE when something was replaced. As with
 	// Rtext_editor_insert_text, the changed callback is called.

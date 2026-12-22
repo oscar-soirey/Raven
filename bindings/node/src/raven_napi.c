@@ -1162,6 +1162,7 @@ static struct {
 	void (*Rtext_editor_set_search)(Rid, const char*, Ruint);
 	const char* (*Rtext_editor_get_search)(Rid);
 	Ruint (*Rtext_editor_get_search_flags)(Rid);
+	const char* (*Rtext_editor_get_search_error)(Rid);
 	int (*Rtext_editor_find_next)(Rid);
 	int (*Rtext_editor_find_previous)(Rid);
 	int (*Rtext_editor_get_match_count)(Rid);
@@ -2973,6 +2974,7 @@ static const struct {
 	{"Rtext_editor_set_search", offsetof(__typeof__(rn), Rtext_editor_set_search)},
 	{"Rtext_editor_get_search", offsetof(__typeof__(rn), Rtext_editor_get_search)},
 	{"Rtext_editor_get_search_flags", offsetof(__typeof__(rn), Rtext_editor_get_search_flags)},
+	{"Rtext_editor_get_search_error", offsetof(__typeof__(rn), Rtext_editor_get_search_error)},
 	{"Rtext_editor_find_next", offsetof(__typeof__(rn), Rtext_editor_find_next)},
 	{"Rtext_editor_find_previous", offsetof(__typeof__(rn), Rtext_editor_find_previous)},
 	{"Rtext_editor_get_match_count", offsetof(__typeof__(rn), Rtext_editor_get_match_count)},
@@ -24609,6 +24611,18 @@ static napi_value rn_w_Rtext_editor_get_search_flags(napi_env env, napi_callback
 	return result_;
 }
 
+static napi_value rn_w_Rtext_editor_get_search_error(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rtext_editor_get_search_error((Rid)a0));
+	return result_;
+}
+
 static napi_value rn_w_Rtext_editor_find_next(napi_env env, napi_callback_info info) {
 	size_t argc = 1;
 	napi_value argv[1];
@@ -37252,6 +37266,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtext_editor_set_search", NULL, rn_w_Rtext_editor_set_search, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_search", NULL, rn_w_Rtext_editor_get_search, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_search_flags", NULL, rn_w_Rtext_editor_get_search_flags, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_search_error", NULL, rn_w_Rtext_editor_get_search_error, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_find_next", NULL, rn_w_Rtext_editor_find_next, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_find_previous", NULL, rn_w_Rtext_editor_find_previous, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_match_count", NULL, rn_w_Rtext_editor_get_match_count, NULL, NULL, NULL, napi_enumerable, NULL},

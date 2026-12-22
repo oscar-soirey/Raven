@@ -1630,6 +1630,9 @@ public:
 	/// Returns: The RSearchFlags of the search.
 	Ruint get_search_flags() const { return Rtext_editor_get_search_flags(id_); }
 
+	/// Returns: What is wrong with the regular expression searched for (R_SEARCH_REGEX), in English; "" when it is valid. An expression that is not valid finds nothing.
+	const char* get_search_error() const { return Rtext_editor_get_search_error(id_); }
+
 	/// Selects the next match after the selection (or the cursor),
 	/// going on from the start of the text after its end, and scrolls to it.
 	/// Returns R_FALSE when the text has no match.
@@ -1651,8 +1654,9 @@ public:
 	/// Selects a match by its index and scrolls to it. Returns R_FALSE when `index` is out of range.
 	int select_match(int index) const { return Rtext_editor_select_match(id_, index); }
 
-	/// Replaces the selected match by `replacement`, as one step of
-	/// the history, then selects the next match. When the selection is not a
+	/// Replaces the selected match by `replacement` (where $1 is a
+	/// group of a regular expression: R_SEARCH_REGEX), as one step of the
+	/// history, then selects the next match. When the selection is not a
 	/// match, only selects the next one (the user sees what will be replaced).
 	/// Returns R_TRUE when something was replaced. As with
 	/// Rtext_editor_insert_text, the changed callback is called.

@@ -1179,6 +1179,13 @@ Search_Flag :: enum u32 {
 	Match_Case = 0,
 	// A match is a whole word: "for" does not find the start of "format".
 	Whole_Word = 1,
+	// The query is a regular expression: . [a-z] [^a-z] \d \w \s \b ^ $
+	// (...) (?:...) a|b * + ? {n,m}, and lazy with a ? after. No back
+	// reference inside the expression and no look-around: in exchange, the
+	// time of a search only grows with the text, whatever the expression.
+	// A match is never empty. In the replacement, $1 to $9 are the groups,
+	// $0 the whole match, $$ a dollar, \n a line break, \t a tab.
+	Regex = 2,
 }
 Search_Flags :: bit_set[Search_Flag; u32]
 

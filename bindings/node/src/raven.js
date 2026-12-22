@@ -998,8 +998,9 @@ export const { R_TOKEN_TEXT, R_TOKEN_COMMENT, R_TOKEN_STRING, R_TOKEN_NUMBER, R_
 export const RSearchFlags = _enum({
 	R_SEARCH_MATCH_CASE: 1,
 	R_SEARCH_WHOLE_WORD: 2,
+	R_SEARCH_REGEX: 4,
 });
-export const { R_SEARCH_MATCH_CASE, R_SEARCH_WHOLE_WORD } = RSearchFlags;
+export const { R_SEARCH_MATCH_CASE, R_SEARCH_WHOLE_WORD, R_SEARCH_REGEX } = RSearchFlags;
 
 export const RMarkerKind = _enum({
 	R_MARKER_ERROR: 848,
@@ -5223,6 +5224,7 @@ export const Rtext_editor_set_hover_callback = _lib.Rtext_editor_set_hover_callb
 export const Rtext_editor_set_search = _lib.Rtext_editor_set_search;
 export const Rtext_editor_get_search = _lib.Rtext_editor_get_search;
 export const Rtext_editor_get_search_flags = _lib.Rtext_editor_get_search_flags;
+export const Rtext_editor_get_search_error = _lib.Rtext_editor_get_search_error;
 export const Rtext_editor_find_next = _lib.Rtext_editor_find_next;
 export const Rtext_editor_find_previous = _lib.Rtext_editor_find_previous;
 export const Rtext_editor_get_match_count = _lib.Rtext_editor_get_match_count;

@@ -2010,6 +2010,76 @@ static void on_find_shortcut(Rid sender, const char* action, void* user_data) {
 	g_find_shortcuts++;
 }
 
+static void test_regex_search(void) {
+	int line, from, to;
+	open_editor("");
+	Rtext_editor_set_text(g_editor, "foo(1, 22)\nbar(333, 4)\nfoobar");
+	Rtext_editor_set_search(g_editor, "\\w+\\((\\d+), (\\d+)\\)", R_SEARCH_REGEX);
+	CHECK(Rtext_editor_get_search_flags(g_editor) == R_SEARCH_REGEX);
+	CHECK_STR(Rtext_editor_get_search_error(g_editor), "");
+	CHECK(Rtext_editor_get_match_count(g_editor) == 2);
+	CHECK(Rtext_editor_find_next(g_editor));
+	CHECK_SELECTION(0, 0, 0, 10);
+	CHECK(Rtext_editor_get_match_index(g_editor) == 0);
+	CHECK(Rtext_editor_find_previous(g_editor));
+	CHECK_SELECTION(1, 0, 1, 11);
+	Rdraw_frame();
+
+	/* the groups in the replacement: one match, then all of them in one step */
+	CHECK(Rtext_editor_replace(g_editor, "$2-$1"));
+	CHECK_STR(Rtext_editor_get_text(g_editor), "foo(1, 22)\n4-333\nfoobar");
+	Rtext_editor_undo(g_editor);
+	CHECK(Rtext_editor_replace_all(g_editor, "$0 // $1\\n") == 2);
+	CHECK_STR(Rtext_editor_get_text(g_editor), "foo(1, 22) // 1\n\nbar(333, 4) // 333\n\nfoobar");
+	Rtext_editor_undo(g_editor);
+	CHECK_STR(Rtext_editor_get_text(g_editor), "foo(1, 22)\nbar(333, 4)\nfoobar");
+
+	/* the case, the words, the ends of the lines */
+	Rtext_editor_set_search(g_editor, "FOO|BAR", R_SEARCH_REGEX);
+	CHECK(Rtext_editor_get_match_count(g_editor) == 4);
+	Rtext_editor_set_search(g_editor, "FOO|BAR", R_SEARCH_REGEX | R_SEARCH_MATCH_CASE);
+	CHECK(Rtext_editor_get_match_count(g_editor) == 0);
+	Rtext_editor_set_search(g_editor, "foo|bar", R_SEARCH_REGEX | R_SEARCH_WHOLE_WORD);
+	CHECK(Rtext_editor_get_match_count(g_editor) == 2);
+	Rtext_editor_set_search(g_editor, "[)r]$", R_SEARCH_REGEX);
+	CHECK(Rtext_editor_get_match_count(g_editor) == 3);
+	CHECK(Rtext_editor_get_match(g_editor, 1, &line, &from, &to) && line == 1 && from == 10 && to == 11);
+	/* the count follows the edits */
+	Rtext_editor_set_cursor(g_editor, 2, 0);
+	Rtext_editor_insert_text(g_editor, "r\n");
+	CHECK(Rtext_editor_get_match_count(g_editor) == 4);
+
+	/* not valid: nothing is found, nothing is replaced, and it is said why */
+	Rtext_editor_set_search(g_editor, "(foo", R_SEARCH_REGEX);
+	CHECK_STR(Rtext_editor_get_search_error(g_editor), "Missing )");
+	CHECK(Rtext_editor_get_match_count(g_editor) == 0 && !Rtext_editor_find_next(g_editor));
+	CHECK(Rtext_editor_replace_all(g_editor, "x") == 0);
+	/* the same text searched as it is */
+	Rtext_editor_set_search(g_editor, "(1", 0);
+	CHECK_STR(Rtext_editor_get_search_error(g_editor), "");
+	CHECK(Rtext_editor_get_match_count(g_editor) == 1);
+	/* without the option, $1 is only text */
+	CHECK(Rtext_editor_replace_all(g_editor, "$1") == 1);
+	CHECK(strncmp(Rtext_editor_get_text(g_editor), "foo$1, 22)", 10) == 0);
+
+	/* the bar: a selection becomes an expression that finds it, and a match does not take the place of the expression */
+	Rtext_editor_set_text(g_editor, "a.b axb a.b");
+	Rtext_editor_set_search(g_editor, "", R_SEARCH_REGEX);
+	Rtext_editor_select(g_editor, 0, 0, 0, 3);
+	key(R_KEY_F, R_MOD_CTRL);
+	Rdraw_frame();
+	CHECK_STR(Rtext_editor_get_search(g_editor), "a\\.b");
+	CHECK(Rtext_editor_get_match_count(g_editor) == 2);
+	type("a.b");
+	CHECK(Rtext_editor_get_match_count(g_editor) == 3);
+	key(R_KEY_F, R_MOD_CTRL);
+	CHECK_STR(Rtext_editor_get_search(g_editor), "a.b");
+	type("[a");
+	Rdraw_frame();
+	CHECK_STR(Rtext_editor_get_search_error(g_editor), "Missing ]");
+	Rwindow_destroy(g_window);
+}
+
 static void test_find_bar(void) {
 	open_editor("");
 	Rtext_editor_set_text(g_editor, "alpha beta\ngamma alpha\nbeta alpha");
@@ -3114,6 +3184,7 @@ int main(void) {
 	RUN(test_search_utf8);
 	RUN(test_search_navigation);
 	RUN(test_replace);
+	RUN(test_regex_search);
 	RUN(test_find_bar);
 	RUN(test_find_replace_keys);
 	RUN(test_search_large);
