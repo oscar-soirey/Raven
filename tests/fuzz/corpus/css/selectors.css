@@ -1,0 +1,8 @@
+* { panel: #000001 }
+Button, .b, #c { panel: #000002 }
+Button.b.big:hover:active::part(focus) { border: 2px solid #445566; border-radius: 7px }
+#root > Border .toolbar Button { control-height: 40px }
+.sidebar ListView { background: transparent; border-width: 0; selection: #6B3F80 }
+VBox > Border > HBox > * { color: red }
+Slider:hover::part(thumb) { background: #fff; size: 20px; shape: square; box-shadow: 0 4px 12px rgb(0 0 0 / 40%) }
+Checkbox:checked::part(indicator) { opacity: 50%; glow: 0.4 }

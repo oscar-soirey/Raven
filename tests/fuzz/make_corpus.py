@@ -306,6 +306,42 @@ fn app.flags(on: bool, name: string, values: number[]): bool {
 #  Fonts (fontTools): TrueType, CFF, a collection, COLR v0 and v1, sbix
 # ---------------------------------------------------------------------------
 
+def sheets():
+    write("css", "root.css", """@charset "utf-8";
+/* a theme */
+:root {
+	name: "Seed"; look: raven-dark; color-scheme: dark; motion: smooth; font: monospace;
+	--brand: #FF6A00; --deep: var(--brand, #102030); --loop: var(--loop);
+	accent: var(--deep); background: #010203; color: hsl(120, 100%, 50%);
+	popup: rgba(255 0 0 / 50%); header: var(--missing, rgb(10, 11, 12)); input: transparent; track: #abc; handle: #11223344;
+	border-radius: 9px; control-height: 31px; font-size: 15; glass-frost: 50%; syntax-keyword: #F00;
+}
+""")
+    write("css", "selectors.css", """* { panel: #000001 }
+Button, .b, #c { panel: #000002 }
+Button.b.big:hover:active::part(focus) { border: 2px solid #445566; border-radius: 7px }
+#root > Border .toolbar Button { control-height: 40px }
+.sidebar ListView { background: transparent; border-width: 0; selection: #6B3F80 }
+VBox > Border > HBox > * { color: red }
+Slider:hover::part(thumb) { background: #fff; size: 20px; shape: square; box-shadow: 0 4px 12px rgb(0 0 0 / 40%) }
+Checkbox:checked::part(indicator) { opacity: 50%; glow: 0.4 }
+""")
+    write("css", "properties.css", """.card { background: #112233; border: 1px solid #334455; box-shadow: 0 1px 8px #00000055; material: tinted-glass }
+.title { font-size: 20px; color: white; }
+Button { accent-color: #C00; border-top-color: #ffffff20; outline-color: #0F0; gradient: #223344 }
+Border { box-shadow: none; border: none }
+Button { radius: 7px; border: 2px solid red }
+""")
+    write("css", "damaged.css", """:root { name: Odd; panel: red-ish; speed: 3; track: var(--nowhere }
+Buton { panel: #111111 }
+Button:hovering, Button + Label, Button[a=b], a:hover b { panel: #111111 }
+Button { margin: 4px; border-radius: 2em; panel #222222; popup: #333333 !important; Label { a: b } header: #444 }
+@media print { Button { panel: #111 } }
+Label { --local: 1; background: "un
+closed }
+TextInput { selection: #666666""")
+
+
 def fonts():
     try:
         from fontTools.fontBuilder import FontBuilder
@@ -423,4 +459,5 @@ if __name__ == "__main__":
     png_roundtrip()
     diffs()
     scripts()
+    sheets()
     fonts()

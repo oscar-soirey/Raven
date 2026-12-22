@@ -1,7 +1,7 @@
 # Tests.
 #
 #   test_layout, test_widgets, test_xml, test_threads, test_memory, test_animation,
-#   test_text_editor, test_shell, test_dialogs, test_themes, test_markdown, test_tools,
+#   test_text_editor, test_shell, test_dialogs, test_themes, test_style_sheets, test_markdown, test_tools,
 #   test_locale, test_datetime, test_fonts, test_touch, test_more_widgets, test_date_range, test_notifications,
 #   test_pdf, test_pdf_document, test_chart, test_carousel, test_animated_images, test_diff_view,
 #   test_diff_engine, test_regex, test_mermaid, test_system_web_view, test_deep_trees, test_lifecycle, test_package,
@@ -103,6 +103,8 @@ if(NOT RAVEN_BUILD_SHARED)
 endif()
 raven_add_test(test_dialogs)
 raven_add_test(test_themes)
+raven_add_test(test_style_sheets)
+target_compile_definitions(test_style_sheets PRIVATE "RAVEN_TEST_SHEETS=\"${PROJECT_SOURCE_DIR}/src/widget/sheets\"")
 raven_add_test(test_markdown)
 raven_add_test(test_tools)
 if(NOT RAVEN_BUILD_SHARED)

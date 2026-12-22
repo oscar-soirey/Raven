@@ -1,0 +1,9 @@
+@charset "utf-8";
+/* a theme */
+:root {
+	name: "Seed"; look: raven-dark; color-scheme: dark; motion: smooth; font: monospace;
+	--brand: #FF6A00; --deep: var(--brand, #102030); --loop: var(--loop);
+	accent: var(--deep); background: #010203; color: hsl(120, 100%, 50%);
+	popup: rgba(255 0 0 / 50%); header: var(--missing, rgb(10, 11, 12)); input: transparent; track: #abc; handle: #11223344;
+	border-radius: 9px; control-height: 31px; font-size: 15; glass-frost: 50%; syntax-keyword: #F00;
+}
