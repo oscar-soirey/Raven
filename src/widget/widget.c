@@ -289,6 +289,7 @@ void rvn_widget_detach(rvn_widget_t* widget) {
 	}
 	if (window) rvn_widget_set_window(widget, NULL);
 	if (parent) {
+		rvn_widget_ancestors_changed(widget);
 		if (parent->cls->children_changed) parent->cls->children_changed(parent);
 		rvn_widget_invalidate_layout(parent);
 	}
@@ -320,6 +321,7 @@ int rvn_widget_add_child(rvn_widget_t* parent, rvn_widget_t* child, int index) {
 	rvn_widget_spread_font(child, parent->font_scope);
 	rvn_widget_add_counts(parent, (int)child->subtree_count, (int)child->ui_paint_count);
 	rvn_widget_set_window(child, parent->window);
+	rvn_widget_ancestors_changed(child);
 	rvn_widget_appear(child);
 	if (parent->cls->children_changed) parent->cls->children_changed(parent);
 	rvn_widget_invalidate_layout(parent);
@@ -498,7 +500,7 @@ Rid Rwidget_get_window(Rid id) {
 
 void Rwidget_set_name(Rid id, const char* name) {
 	RVN_WIDGET_VOID(widget, id, 0);
-	rvn_str_set(&widget->name, name);
+	if (rvn_str_set(&widget->name, name)) rvn_widget_name_changed(widget);
 }
 
 const char* Rwidget_get_name(Rid id) {

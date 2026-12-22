@@ -177,6 +177,12 @@ void rvn_paint_surface(RPainter* painter, const rvn_widget_t* widget, rvn_rect_t
 	painter->opacity = opacity;
 }
 
+rvn_color_t rvn_row_dimmed(const rvn_widget_t* widget, rvn_color_t selection, float amount) {
+	rvn_color_t back = rvn_widget_color(widget, R_COLOR_INPUT);
+	/* (nothing to blend with, but black: the selection is seen through) */
+	return rvn_color_a(back) == 0 ? rvn_color_fade(selection, 1.0f - amount) : rvn_color_mix(selection, back, amount);
+}
+
 void rvn_paint_row(RPainter* painter, const rvn_widget_t* widget, rvn_rect_t row, rvn_color_t color) {
 	if (rvn_widget_glass(widget)) {
 		rvn_paint_box(painter, rvn_rect(row.x + 4.0f, row.y + 1.0f, row.w - 8.0f, row.h - 2.0f), 8.0f, color, 0.0f, 0);

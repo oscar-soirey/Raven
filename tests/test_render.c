@@ -1334,6 +1334,43 @@ static void test_windows_look(void) {
 	Rtheme_apply(R_THEME_DARK);
 }
 
+/* A style sheet: what its properties name is what is drawn, whatever the widget draws it from. */
+static void test_style_sheet(void) {
+	Rid window = window_from(
+		"<Window Width=\"300\" Height=\"200\">"
+		"  <Canvas>"
+		"    <Border Class=\"card\" Slot.Position=\"20,20\" Slot.Size=\"100,40\"/>"
+		"    <Button Text=\"\" Slot.Position=\"20,80\" Slot.Size=\"100,32\"/>"
+		"    <ListView Class=\"card\" Slot.Position=\"160,20\" Slot.Size=\"100,40\"/>"
+		"    <Border Class=\"card\" Background=\"#0000FF\" Slot.Position=\"160,80\" Slot.Size=\"100,40\"/>"
+		"    <Border Class=\"line\" Slot.Position=\"20,140\" Slot.Size=\"100,40\"/>"
+		"  </Canvas>"
+		"</Window>");
+	CHECK(Rtheme_load_from_memory(
+		":root { name: Drawn; look: raven-dark; window: #000000; }"
+		".card { background: #FF0000; border: 4px solid #00FF00; }"
+		".card:hover { background: #FFFF00; }"
+		".line { border-width: 4px; border-color: #00FFFF; }"
+		"Canvas > Button { background: #FF00FF; border-radius: 0; }", 0) != NULL);
+	CHECK(Rtheme_use("Drawn"));
+	capture(window);
+	CHECK_PIXEL(70, 40, 0xFF, 0x00, 0x00);
+	CHECK_PIXEL(22, 40, 0x00, 0xFF, 0x00);
+	CHECK_PIXEL(70, 96, 0xFF, 0x00, 0xFF);
+	CHECK_PIXEL(210, 40, 0xFF, 0x00, 0x00);
+	CHECK_PIXEL(162, 40, 0x00, 0xFF, 0x00);
+	/* what the border was given itself comes first */
+	CHECK_PIXEL(210, 100, 0x00, 0x00, 0xFF);
+	/* an outline alone */
+	CHECK_PIXEL(22, 160, 0x00, 0xFF, 0xFF);
+	/* a state */
+	Rwindow_inject_mouse_move(window, 70.0f, 40.0f);
+	capture(window);
+	CHECK_PIXEL(70, 40, 0xFF, 0xFF, 0x00);
+	Rwindow_destroy(window);
+	Rtheme_apply(R_THEME_DARK);
+}
+
 /* The pixels of a label that are mostly red, and those mostly green. */
 static void count_label_colors(Rid window, const char* name, int* red, int* green) {
 	float x, y, w, h, lx, ly;
@@ -1449,6 +1486,7 @@ int main(void) {
 	RUN(test_custom_shadow);
 	RUN(test_glass);
 	RUN(test_windows_look);
+	RUN(test_style_sheet);
 	RUN(test_glass_theme);
 	RUN(test_materials);
 	RUN(test_curves_and_blur);

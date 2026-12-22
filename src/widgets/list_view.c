@@ -180,7 +180,7 @@ static void rvn_list_view_paint(rvn_widget_t* widget, RPainter* painter) {
 		/* the selection slides from the previous row to the new one; a list without the keyboard focus shows it dimmer */
 		float y = rvn_paint_spring(painter, &list->select_y, row * (float)list->selected, R_MOTION_SNAPPY);
 		rvn_paint_row(painter, widget, rvn_rect(1.0f, 1.0f + y - offset, content_width, row),
-			focused ? selection : rvn_color_mix(selection, rvn_widget_color(widget, R_COLOR_INPUT), 0.45f));
+			focused ? selection : rvn_row_dimmed(widget, selection, 0.45f));
 	} else {
 		list->select_y.started = R_FALSE;
 	}

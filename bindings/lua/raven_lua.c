@@ -325,6 +325,8 @@ typedef struct rl_table {
 	const char* (*Rtheme_load_from_memory)(const char*, size_t);
 	int (*Rtheme_use)(const char*);
 	const char* (*Rtheme_get_name)(void);
+	int (*Rtheme_get_style_sheet_count)(void);
+	const char* (*Rtheme_get_style_sheet_name)(int);
 	int (*Rtheme_get_count)(void);
 	const char* (*Rtheme_get_name_at)(int);
 	int (*Rtheme_save)(const char*, const char*);
@@ -2139,6 +2141,8 @@ static const struct {
 	{"Rtheme_load_from_memory", offsetof(rl_table, Rtheme_load_from_memory)},
 	{"Rtheme_use", offsetof(rl_table, Rtheme_use)},
 	{"Rtheme_get_name", offsetof(rl_table, Rtheme_get_name)},
+	{"Rtheme_get_style_sheet_count", offsetof(rl_table, Rtheme_get_style_sheet_count)},
+	{"Rtheme_get_style_sheet_name", offsetof(rl_table, Rtheme_get_style_sheet_name)},
 	{"Rtheme_get_count", offsetof(rl_table, Rtheme_get_count)},
 	{"Rtheme_get_name_at", offsetof(rl_table, Rtheme_get_name_at)},
 	{"Rtheme_save", offsetof(rl_table, Rtheme_save)},
@@ -13314,6 +13318,31 @@ static int rl_w_Rtheme_get_name(lua_State* L) {
 	(void)L;
 	{
 		const char* value_ = RL(Rtheme_get_name)();
+		rl_push_text(L, value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rtheme_get_style_sheet_count(lua_State* L) {
+	int results_ = 0;
+	(void)L;
+	{
+		int value_ = RL(Rtheme_get_style_sheet_count)();
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rtheme_get_style_sheet_name(lua_State* L) {
+	int a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_int(L, 1, NULL);
+	{
+		const char* value_ = RL(Rtheme_get_style_sheet_name)((int)a0);
 		rl_push_text(L, value_);
 		results_++;
 	}
@@ -37289,6 +37318,8 @@ static const luaL_Reg rl_functions[] = {
 	{"Rtheme_load_from_memory", rl_w_Rtheme_load_from_memory},
 	{"Rtheme_use", rl_w_Rtheme_use},
 	{"Rtheme_get_name", rl_w_Rtheme_get_name},
+	{"Rtheme_get_style_sheet_count", rl_w_Rtheme_get_style_sheet_count},
+	{"Rtheme_get_style_sheet_name", rl_w_Rtheme_get_style_sheet_name},
 	{"Rtheme_get_count", rl_w_Rtheme_get_count},
 	{"Rtheme_get_name_at", rl_w_Rtheme_get_name_at},
 	{"Rtheme_save", rl_w_Rtheme_save},

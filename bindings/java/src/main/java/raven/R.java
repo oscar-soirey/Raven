@@ -12099,6 +12099,9 @@ public final class R {
      * attribute, else the name of the file). It does not change the theme in
      * use unless a theme of that name is the one in use.
      *
+     * A file is XML (&lt;Theme&gt;), or a style sheet with the syntax of CSS
+     * (docs/THEMES.md): what it starts with tells which.
+     *
      * The file is watched like the interface files (Rxml_set_live_reload):
      * saving it updates every widget that uses the theme.
      * Returns: The name of the theme, valid until Rshutdown, or NULL after
@@ -12119,7 +12122,7 @@ public final class R {
     private static MethodHandle Rtheme_load_from_memory$;
 
     /**
-     * Same, from a text. `size` may be 0 for a null-terminated text.
+     * Same, from a text, XML or a style sheet. `size` may be 0 for a null-terminated text.
      */
     public static String Rtheme_load_from_memory(String xml) {
         MethodHandle $h = Rtheme_load_from_memory$;
@@ -12139,7 +12142,8 @@ public final class R {
      * Makes a named theme the theme of the application: a theme
      * given by Rtheme_load (laid over the look in use when it names no
      * look), or the name of a look ("WindowsLight", "RavenDark"; the old
-     * "Dark", "Light", "GlassDark"... too), which is then Rlook_set.
+     * "Dark", "Light", "GlassDark"... too), which is then Rlook_set, or the
+     * name of a ready-made style sheet (Rtheme_get_style_sheet_name).
      * Values changed with Rtheme_set_... are lost.
      * Returns: R_FALSE, after reporting an error, when no theme has that name.
      */
@@ -12171,10 +12175,46 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rtheme_get_style_sheet_count$;
+
+    /**
+     * Number of the style sheets that come with the library: looks for
+     * a whole application ("Graphite", "Vellum"...), used by their names in
+     * Rtheme_use, Rwidget_set_theme and Theme="...". A theme the application
+     * loads under the same name replaces the one of the library.
+     */
+    public static int Rtheme_get_style_sheet_count() {
+        MethodHandle $h = Rtheme_get_style_sheet_count$;
+        if ($h == null) Rtheme_get_style_sheet_count$ = $h = find("Rtheme_get_style_sheet_count", FunctionDescriptor.of(JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact();
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rtheme_get_style_sheet_name$;
+
+    /**
+     * Name of the index-th one, or NULL.
+     */
+    public static String Rtheme_get_style_sheet_name(int index) {
+        MethodHandle $h = Rtheme_get_style_sheet_name$;
+        if ($h == null) Rtheme_get_style_sheet_name$ = $h = find("Rtheme_get_style_sheet_name", FunctionDescriptor.of(ADDRESS, JAVA_INT));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact(index);
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rtheme_get_count$;
 
     /**
-     * Number of named themes, the four built-in ones included.
+     * Number of named themes: the built-in ones, those that were
+     * loaded, and the ready-made style sheets once they were used.
      */
     public static int Rtheme_get_count() {
         MethodHandle $h = Rtheme_get_count$;
@@ -12207,7 +12247,8 @@ public final class R {
 
     /**
      * Writes the theme in use, with every change made since it was
-     * applied, as a theme file.
+     * applied, as a theme file (XML, whatever it was read from: the rules of
+     * a style sheet are written as &lt;Style Selector="..."&gt;).
      * name Name given to the theme in the file; NULL keeps the current one.
      */
     public static int Rtheme_save(String path, String name) {

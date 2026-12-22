@@ -1,0 +1,8 @@
+:root { name: Odd; panel: red-ish; speed: 3; track: var(--nowhere }
+Buton { panel: #111111 }
+Button:hovering, Button + Label, Button[a=b], a:hover b { panel: #111111 }
+Button { margin: 4px; border-radius: 2em; panel #222222; popup: #333333 !important; Label { a: b } header: #444 }
+@media print { Button { panel: #111 } }
+Label { --local: 1; background: "un
+closed }
+TextInput { selection: #666666

@@ -162,6 +162,7 @@ static void rvn_xml_read_attributes(rvn_xml_reader_t* reader, rvn_xml_node_t* no
 
 		attribute = (rvn_xml_attribute_t*)rvn_arena_alloc(&reader->document->arena, sizeof(rvn_xml_attribute_t));
 		attribute->next = NULL;
+		attribute->line = 0;
 		attribute->value = "";
 		attribute->name = rvn_xml_read_name(reader);
 		if (reader->failed) return;

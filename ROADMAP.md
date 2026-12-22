@@ -36,6 +36,12 @@ is a plan, not a promise: issues and pull requests can change the order.
   the theme, the attributes of the widget or one item; forms of links
   (Bezier, Straight, Step, Angled), of pins and keys, gradients, glow, icons
   on nodes. The studio switches between them.
+- [x] **Style sheets**: a theme written with the syntax of CSS (types,
+  classes, names, states, parts, descendants and children, variables), read
+  by the same functions as the XML themes and by the same engine, and five
+  ready-made looks (`Graphite`, `Atelier`, `Lounge`, `Phosphor`, `Vellum`).
+  Not yet: states of ancestors (`.card:hover Label`), `:not()`, `@media`, and
+  sheets in the theme editor.
 - [x] **Small widgets**: `DatePicker` (calendar popup, range, first day of the
   week, formats, translated names), `TimePicker`, `Toast`, `Breadcrumb`,
   `Rating`, `Pagination`.

@@ -382,7 +382,7 @@ static void rvn_tree_view_paint(rvn_widget_t* widget, RPainter* painter) {
 				RVN_ITEM_LIST, 1.0f);
 		} else {
 			rvn_paint_row(painter, widget, rvn_rect(1.0f, 1.0f + y - offset, content_width, row),
-				focused ? selection : rvn_color_mix(selection, rvn_widget_color(widget, R_COLOR_INPUT), 0.45f));
+				focused ? selection : rvn_row_dimmed(widget, selection, 0.45f));
 		}
 	} else {
 		tree->select_y.started = R_FALSE;
@@ -402,7 +402,7 @@ static void rvn_tree_view_paint(rvn_widget_t* widget, RPainter* painter) {
 				((tree->multi && item->selected) ? RVN_STATE_SELECTED : 0), RVN_ITEM_LIST, 0.0f);
 		} else if (tree->multi && item->selected) {
 			rvn_paint_row(painter, widget, line, focused ? rvn_color_fade(selection, 0.75f)
-				: rvn_color_mix(selection, rvn_widget_color(widget, R_COLOR_INPUT), 0.55f));
+				: rvn_row_dimmed(widget, selection, 0.55f));
 		} else if (i == tree->hot && (widget->flags & RVN_WF_HOVERED) && painter->enabled) {
 			rvn_paint_row(painter, widget, line, rvn_widget_color(widget, R_COLOR_ROW_HOVERED));
 		}

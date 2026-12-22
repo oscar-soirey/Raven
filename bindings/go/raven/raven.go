@@ -2685,16 +2685,17 @@ func ThemeClearStyles() {
 }
 
 // ThemeLoad: Reads a theme file and keeps the theme under its name (the Name attribute, else the name of the
-// file). It does not change the theme in use unless a theme of that name is the one in use. The file is
-// watched like the interface files (Rxml_set_live_reload): saving it updates every widget that uses the
-// theme. Returns: The name of the theme, valid until Rshutdown, or NULL after reporting an error.
+// file). It does not change the theme in use unless a theme of that name is the one in use. A file is XML
+// (<Theme>), or a style sheet with the syntax of CSS (docs/THEMES.md): what it starts with tells which. The
+// file is watched like the interface files (Rxml_set_live_reload): saving it updates every widget that uses
+// the theme. Returns: The name of the theme, valid until Rshutdown, or NULL after reporting an error.
 func ThemeLoad(path string) string {
 	path_ := C.CString(path)
 	defer C.free(unsafe.Pointer(path_))
 	return C.GoString(C.Rtheme_load(path_))
 }
 
-// ThemeLoadFromMemory: Same, from a text. `size` may be 0 for a null-terminated text.
+// ThemeLoadFromMemory: Same, from a text, XML or a style sheet. `size` may be 0 for a null-terminated text.
 func ThemeLoadFromMemory(xml string) string {
 	xml_ := C.CString(xml)
 	defer C.free(unsafe.Pointer(xml_))
@@ -2703,8 +2704,9 @@ func ThemeLoadFromMemory(xml string) string {
 
 // ThemeUse: Makes a named theme the theme of the application: a theme given by Rtheme_load (laid over the
 // look in use when it names no look), or the name of a look ("WindowsLight", "RavenDark"; the old "Dark",
-// "Light", "GlassDark"... too), which is then Rlook_set. Values changed with Rtheme_set_... are lost.
-// Returns: R_FALSE, after reporting an error, when no theme has that name.
+// "Light", "GlassDark"... too), which is then Rlook_set, or the name of a ready-made style sheet
+// (Rtheme_get_style_sheet_name). Values changed with Rtheme_set_... are lost. Returns: R_FALSE, after
+// reporting an error, when no theme has that name.
 func ThemeUse(name string) int {
 	name_ := C.CString(name)
 	defer C.free(unsafe.Pointer(name_))
@@ -2716,7 +2718,20 @@ func ThemeGetName() string {
 	return C.GoString(C.Rtheme_get_name())
 }
 
-// ThemeGetCount: Number of named themes, the four built-in ones included.
+// ThemeGetStyleSheetCount: Number of the style sheets that come with the library: looks for a whole
+// application ("Graphite", "Vellum"...), used by their names in Rtheme_use, Rwidget_set_theme and
+// Theme="...". A theme the application loads under the same name replaces the one of the library.
+func ThemeGetStyleSheetCount() int {
+	return int(C.Rtheme_get_style_sheet_count())
+}
+
+// ThemeGetStyleSheetName: Name of the index-th one, or NULL.
+func ThemeGetStyleSheetName(index int) string {
+	return C.GoString(C.Rtheme_get_style_sheet_name(C.int(index)))
+}
+
+// ThemeGetCount: Number of named themes: the built-in ones, those that were loaded, and the ready-made style
+// sheets once they were used.
 func ThemeGetCount() int {
 	return int(C.Rtheme_get_count())
 }
@@ -2726,7 +2741,8 @@ func ThemeGetNameAt(index int) string {
 	return C.GoString(C.Rtheme_get_name_at(C.int(index)))
 }
 
-// ThemeSave: Writes the theme in use, with every change made since it was applied, as a theme file. name Name
+// ThemeSave: Writes the theme in use, with every change made since it was applied, as a theme file (XML,
+// whatever it was read from: the rules of a style sheet are written as <Style Selector="...">). name Name
 // given to the theme in the file; NULL keeps the current one.
 func ThemeSave(path string, name string) int {
 	path_ := C.CString(path)

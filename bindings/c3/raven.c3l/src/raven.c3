@@ -9528,6 +9528,9 @@ alias theme_clear_styles = c::r_theme_clear_styles;
  attribute, else the name of the file). It does not change the theme in
  use unless a theme of that name is the one in use.
 
+ A file is XML (<Theme>), or a style sheet with the syntax of CSS
+ (docs/THEMES.md): what it starts with tells which.
+
  The file is watched like the interface files (Rxml_set_live_reload):
  saving it updates every widget that uses the theme.
  Returns The name of the theme, valid until Rshutdown, or NULL after
@@ -9535,14 +9538,15 @@ alias theme_clear_styles = c::r_theme_clear_styles;
 *>
 fn ZString theme_load(ZString path) @inline => (ZString)c::r_theme_load((char*)path);
 
-<* Same, from a text. `size` may be 0 for a null-terminated text. *>
+<* Same, from a text, XML or a style sheet. `size` may be 0 for a null-terminated text. *>
 fn ZString theme_load_from_memory(ZString xml, usz size) @inline => (ZString)c::r_theme_load_from_memory((char*)xml, size);
 
 <*
  Makes a named theme the theme of the application: a theme
  given by Rtheme_load (laid over the look in use when it names no
  look), or the name of a look ("WindowsLight", "RavenDark"; the old
- "Dark", "Light", "GlassDark"... too), which is then Rlook_set.
+ "Dark", "Light", "GlassDark"... too), which is then Rlook_set, or the
+ name of a ready-made style sheet (Rtheme_get_style_sheet_name).
  Values changed with Rtheme_set_... are lost.
  Returns R_FALSE, after reporting an error, when no theme has that name.
 *>
@@ -9554,7 +9558,21 @@ fn void? theme_use(ZString name)
 <* Name of the theme in use ("Dark" at start). *>
 fn ZString theme_get_name() @inline => (ZString)c::r_theme_get_name();
 
-<* Number of named themes, the four built-in ones included. *>
+<*
+ Number of the style sheets that come with the library: looks for
+ a whole application ("Graphite", "Vellum"...), used by their names in
+ Rtheme_use, Rwidget_set_theme and Theme="...". A theme the application
+ loads under the same name replaces the one of the library.
+*>
+alias theme_get_style_sheet_count = c::r_theme_get_style_sheet_count;
+
+<* Name of the index-th one, or NULL. *>
+fn ZString theme_get_style_sheet_name(CInt index) @inline => (ZString)c::r_theme_get_style_sheet_name(index);
+
+<*
+ Number of named themes: the built-in ones, those that were
+ loaded, and the ready-made style sheets once they were used.
+*>
 alias theme_get_count = c::r_theme_get_count;
 
 <* Name of the index-th one, or NULL. *>
@@ -9562,7 +9580,8 @@ fn ZString theme_get_name_at(CInt index) @inline => (ZString)c::r_theme_get_name
 
 <*
  Writes the theme in use, with every change made since it was
- applied, as a theme file.
+ applied, as a theme file (XML, whatever it was read from: the rules of
+ a style sheet are written as <Style Selector="...">).
 *>
 fn CInt theme_save(ZString path, ZString name) @inline => c::r_theme_save((char*)path, (char*)name);
 

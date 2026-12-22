@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Raven example - style sheets
+
+  One interface (<Demo>) in six themes at once: the five ready-made style
+  sheets of the library, given by their names, and harbor.css, which is
+  watched while the example runs. The interface says what things are (Class,
+  Name); how they look is only in the sheets.
+-->
+<Window Title="Raven - style sheets" Width="1320" Height="740" MinWidth="900" MinHeight="600" Theme="Graphite">
+	<Widget Name="Demo" Title="" Note="">
+		<VBox>
+			<Border Class="toolbar" Padding="10,8">
+				<HBox Spacing="6">
+					<Label Class="title" Text="{Title}" Slot.Fill="1" Slot.VAlign="Center"/>
+					<Button Text="Share"/>
+					<Button Text="New" Style="Primary"/>
+				</HBox>
+			</Border>
+			<HBox Slot.Fill="1">
+				<Border Class="sidebar" Padding="8" Width="124">
+					<VBox Spacing="6">
+						<Label Class="muted" Text="Places"/>
+						<ListView Items="Today|Drafts|Shared|Archive" Selected="1" Slot.Fill="1"/>
+						<Button Text="Invite"/>
+					</VBox>
+				</Border>
+				<VBox Spacing="10" Slot.Fill="1" Slot.Padding="14,12">
+					<Label Class="muted" Text="{Note}" Wrap="true"/>
+					<Border Class="card" Padding="14">
+						<VBox Spacing="9">
+							<HBox Spacing="12">
+								<Checkbox Text="Sync" Checked="true"/>
+								<Checkbox Text="Offline" Style="Switch" Checked="true"/>
+							</HBox>
+							<Slider Name="volume" Value="0.6"/>
+							<ProgressBar Value="0.4"/>
+							<HBox Spacing="8">
+								<TextInput Placeholder="Search" Slot.Fill="1"/>
+								<ComboBox Items="Name|Date" Selected="0" Width="92"/>
+							</HBox>
+							<HBox Spacing="8">
+								<Button Text="Save" Style="Primary"/>
+								<Button Text="Cancel"/>
+								<Button Text="Delete" Style="Primary" Class="danger"/>
+							</HBox>
+						</VBox>
+					</Border>
+				</VBox>
+			</HBox>
+		</VBox>
+	</Widget>
+
+	<UniformGrid Name="gallery" Columns="3" Spacing="12" Slot.Padding="12">
+		<Border Class="window" Theme="Graphite"><Demo Title="Graphite" Note="Dense and dark, for tools."/></Border>
+		<Border Class="window" Theme="Atelier"><Demo Title="Atelier" Note="White panels on gray, for drawing and layout."/></Border>
+		<Border Class="window" Theme="Lounge"><Demo Title="Lounge" Note="Round and roomy, for conversations."/></Border>
+		<Border Class="window" Theme="Phosphor"><Demo Title="Phosphor" Note="Green lines on black, square."/></Border>
+		<Border Class="window" Theme="Vellum"><Demo Title="Vellum" Note="Warm paper, for writing."/></Border>
+		<Border Class="window" Theme="harbor.css"><Demo Title="Harbor" Note="harbor.css: edit it while this runs."/></Border>
+	</UniformGrid>
+</Window>

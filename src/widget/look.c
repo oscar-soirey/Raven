@@ -256,6 +256,18 @@ int rvn_part_styled(const rvn_widget_t* widget, int part) {
 	return R_FALSE;
 }
 
+int rvn_part_styled_by_selector(const rvn_widget_t* widget, int part) {
+	const rvn_style_match_t* match = rvn_widget_match(widget);
+	const rvn_theme_t* theme = rvn_widget_theme(widget);
+	uint32_t i;
+	if (!match) return R_FALSE;
+	for (i = 0; i < match->part_rule_count; i++) {
+		const rvn_style_rule_t* rule = &theme->rules[match->part_rules[i]];
+		if (rule->part == part && rule->selector) return R_TRUE;
+	}
+	return R_FALSE;
+}
+
 void rvn_part_apply_styles(const rvn_widget_t* widget, int part, uint32_t states, rvn_part_look_t* look) {
 	const rvn_style_match_t* match = rvn_widget_match(widget);
 	const rvn_theme_t* theme = rvn_widget_theme(widget);

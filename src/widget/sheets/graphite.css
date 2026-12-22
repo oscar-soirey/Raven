@@ -1,0 +1,76 @@
+/*
+ * Graphite: a dark, dense look for tools that are open all day (editors,
+ * consoles, inspectors). Small text, thin lines, almost square corners.
+ */
+:root {
+	name: "Graphite";
+	look: raven-dark;
+	motion: smooth;
+	--ground: #1B1D23;
+	--raised: #23262E;
+	--line: #323642;
+	--ink: #CDD3DE;
+	--quiet: #7F8898;
+	--brand: #4C8DFF;
+
+	accent: var(--brand);
+	window: var(--ground);
+	panel: var(--raised);
+	border: var(--line);
+	text: var(--ink);
+	text-disabled: #5A6170;
+	text-placeholder: #6B7383;
+	control: #2C303A;
+	control-hovered: #373C48;
+	control-pressed: #252932;
+	control-border: #3B404D;
+	input: #16181D;
+	selection: #2A4470;
+	row-hovered: #282C36;
+	track: #2C303A;
+	handle: #4A5060;
+	handle-hovered: #666E80;
+	separator: var(--line);
+	header: #1F2229;
+	header-hovered: #2A2E38;
+	tab-active: var(--ground);
+	popup: #262A33;
+	popup-border: #3B404D;
+	tooltip: #30343F;
+	tooltip-text: #E4E8F0;
+	code: #16181D;
+
+	font-size: 13px;
+	border-radius: 3px;
+	control-height: 26px;
+	row-height: 23px;
+	padding-x: 10px;
+	padding-y: 4px;
+	spacing: 6px;
+	check-size: 15px;
+	scrollbar-size: 10px;
+	popup-radius: 4px;
+
+	syntax-comment: #6B7689;
+	syntax-string: #9CCC84;
+	syntax-number: #D9A06B;
+	syntax-keyword: #B48CF2;
+	syntax-type: #5CC3C9;
+	syntax-function: #6FA8FF;
+	syntax-directive: #D7779B;
+	syntax-heading: #6FA8FF;
+}
+
+/* the classes every ready-made look knows */
+.window { background: var(--ground); }
+.sidebar { background: #1F2229; }
+.toolbar { background: #1F2229; }
+.card { background: var(--raised); border: 1px solid var(--line); border-radius: 4px; }
+.title { font-size: 15px; color: #F0F3F8; }
+.muted { color: var(--quiet); }
+.danger { accent-color: #E5534B; }
+
+/* rows without a frame, on the color of the bar they are in */
+.sidebar ListView, .sidebar TreeView { background: transparent; border-width: 0; selection: #2F3A50; }
+/* (the roles of a button, not its background: the primary ones keep theirs) */
+.toolbar Button { control: transparent; control-hovered: #2E323D; control-border: transparent; }

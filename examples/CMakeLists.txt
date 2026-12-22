@@ -13,6 +13,7 @@
 #   memory           an allocator given by the application, and the statistics
 #   studio           a graph of nodes, a timeline and a color picker; live reload of its XML
 #   themes           looks (Raven, Windows 11), theme files, styles of parts and states, Markdown
+#   style_sheets     themes written as CSS: the ready-made ones side by side, and one of its own
 #   overlay          a window that is seen through, and the four ways to blur what is behind
 #   effects          the effects (shaders) of Raven, and two written by the application
 #   plot             curves of X / Y data: XML, streaming data, logarithmic axes, drag lines, a million points
@@ -55,7 +56,7 @@ function(raven_add_example name)
 			"${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html")
 		# Bundle runtime assets with their original relative directory structure.
 		file(GLOB_RECURSE assets CONFIGURE_DEPENDS
-			"${name}/*.xml" "${name}/*.svg" "${name}/*.md"
+			"${name}/*.xml" "${name}/*.css" "${name}/*.svg" "${name}/*.md"
 			"${name}/*.frag" "${name}/*.png" "${name}/*.jpg"
 			"${name}/*.jpeg" "${name}/*.webp" "${name}/*.gif" "${name}/samples/*")
 		foreach(asset IN LISTS assets)
@@ -86,6 +87,7 @@ raven_add_example(components components/main.c components/components.xml compone
 raven_add_example(memory memory/main.c)
 raven_add_example(studio studio/main.c studio/studio.xml studio/clock.svg)
 raven_add_example(themes themes/main.c themes/themes.xml themes/ocean.xml themes/paper.xml themes/tweaks.xml themes/notes.md)
+raven_add_example(style_sheets style_sheets/main.c style_sheets/style_sheets.xml style_sheets/harbor.css)
 raven_add_example(overlay overlay/main.c overlay/overlay.xml)
 raven_add_example(effects effects/main.c effects/effects.xml effects/wave.frag effects/liquid.frag)
 raven_add_example(plot plot/main.c plot/plot.xml)

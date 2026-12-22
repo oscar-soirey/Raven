@@ -403,6 +403,8 @@ const _symbols = {
 	Rtheme_load_from_memory: { args: ["ptr", "usize"], returns: "cstring" },
 	Rtheme_use: { args: ["ptr"], returns: "i32" },
 	Rtheme_get_name: { args: [], returns: "cstring" },
+	Rtheme_get_style_sheet_count: { args: [], returns: "i32" },
+	Rtheme_get_style_sheet_name: { args: ["i32"], returns: "cstring" },
 	Rtheme_get_count: { args: [], returns: "i32" },
 	Rtheme_get_name_at: { args: ["i32"], returns: "cstring" },
 	Rtheme_save: { args: ["ptr", "ptr"], returns: "i32" },
@@ -11206,6 +11208,9 @@ export function Rtheme_clear_styles(): void {
  * attribute, else the name of the file). It does not change the theme in
  * use unless a theme of that name is the one in use.
  *
+ * A file is XML (<Theme>), or a style sheet with the syntax of CSS
+ * (docs/THEMES.md): what it starts with tells which.
+ *
  * The file is watched like the interface files (Rxml_set_live_reload):
  * saving it updates every widget that uses the theme.
  * Returns: The name of the theme, valid until Rshutdown, or NULL after
@@ -11215,7 +11220,7 @@ export function Rtheme_load(path: string | null): string | null {
 	return _lib.Rtheme_load(_s(path));
 }
 
-/** Same, from a text. `size` may be 0 for a null-terminated text. */
+/** Same, from a text, XML or a style sheet. `size` may be 0 for a null-terminated text. */
 export function Rtheme_load_from_memory(xml: string | null): string | null {
 	const xml_ = _s(xml);
 	return _lib.Rtheme_load_from_memory(xml_, xml_ === null ? 0 : xml_.length - 1);
@@ -11225,7 +11230,8 @@ export function Rtheme_load_from_memory(xml: string | null): string | null {
  * Makes a named theme the theme of the application: a theme
  * given by Rtheme_load (laid over the look in use when it names no
  * look), or the name of a look ("WindowsLight", "RavenDark"; the old
- * "Dark", "Light", "GlassDark"... too), which is then Rlook_set.
+ * "Dark", "Light", "GlassDark"... too), which is then Rlook_set, or the
+ * name of a ready-made style sheet (Rtheme_get_style_sheet_name).
  * Values changed with Rtheme_set_... are lost.
  * Returns: R_FALSE, after reporting an error, when no theme has that name.
  */
@@ -11238,7 +11244,25 @@ export function Rtheme_get_name(): string | null {
 	return _lib.Rtheme_get_name();
 }
 
-/** Number of named themes, the four built-in ones included. */
+/**
+ * Number of the style sheets that come with the library: looks for
+ * a whole application ("Graphite", "Vellum"...), used by their names in
+ * Rtheme_use, Rwidget_set_theme and Theme="...". A theme the application
+ * loads under the same name replaces the one of the library.
+ */
+export function Rtheme_get_style_sheet_count(): number {
+	return _lib.Rtheme_get_style_sheet_count();
+}
+
+/** Name of the index-th one, or NULL. */
+export function Rtheme_get_style_sheet_name(index: number): string | null {
+	return _lib.Rtheme_get_style_sheet_name(index);
+}
+
+/**
+ * Number of named themes: the built-in ones, those that were
+ * loaded, and the ready-made style sheets once they were used.
+ */
 export function Rtheme_get_count(): number {
 	return _lib.Rtheme_get_count();
 }
@@ -11250,7 +11274,8 @@ export function Rtheme_get_name_at(index: number): string | null {
 
 /**
  * Writes the theme in use, with every change made since it was
- * applied, as a theme file.
+ * applied, as a theme file (XML, whatever it was read from: the rules of
+ * a style sheet are written as <Style Selector="...">).
  * name Name given to the theme in the file; NULL keeps the current one.
  */
 export function Rtheme_save(path: string | null, name: string | null): number {

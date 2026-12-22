@@ -1,0 +1,75 @@
+/*
+ * Vellum: warm paper for writing and reading. Large text, a lot of room,
+ * hardly any line; controls stay quiet until they are used.
+ */
+:root {
+	name: "Vellum";
+	look: raven-light;
+	motion: smooth;
+	--paper: #FFFDF8;
+	--shade: #F6F2E9;
+	--line: #E8E1D3;
+	--ink: #3A332A;
+	--quiet: #968B7B;
+	--brand: #B4532A;
+
+	accent: var(--brand);
+	window: var(--paper);
+	panel: var(--shade);
+	border: var(--line);
+	text: var(--ink);
+	text-disabled: #C4BAAA;
+	text-placeholder: #AEA393;
+	control: var(--shade);
+	control-hovered: #EEE7D9;
+	control-pressed: #E4DBC9;
+	control-border: var(--line);
+	input: var(--paper);
+	selection: #F4DCCB;
+	row-hovered: #EFE9DC;
+	track: #E9E2D4;
+	handle: #D2C7B4;
+	handle-hovered: #B5A890;
+	separator: var(--line);
+	header: var(--paper);
+	header-hovered: var(--shade);
+	tab-active: var(--paper);
+	popup: var(--paper);
+	popup-border: var(--line);
+	shadow: rgb(80 60 30 / 22%);
+	tooltip: #4A4136;
+	tooltip-text: #FFFDF8;
+	link: #8A5A1F;
+	code: var(--shade);
+
+	font-size: 15px;
+	border-radius: 5px;
+	control-height: 32px;
+	row-height: 31px;
+	padding-x: 14px;
+	padding-y: 6px;
+	spacing: 9px;
+	check-size: 17px;
+	popup-radius: 7px;
+
+	syntax-comment: #A09584;
+	syntax-string: #5E7D3A;
+	syntax-number: #A0602A;
+	syntax-keyword: #8C3B5E;
+	syntax-type: #2F7373;
+	syntax-function: #6A5420;
+	syntax-heading: var(--brand);
+}
+
+.window { background: var(--paper); }
+.sidebar { background: var(--shade); }
+.toolbar { background: var(--paper); }
+.card { background: var(--shade); border-radius: 8px; }
+.title { font-size: 21px; }
+.muted { color: var(--quiet); }
+.danger { accent-color: #BF3B3B; }
+
+.sidebar ListView, .sidebar TreeView { background: transparent; border-width: 0; selection: #E9E0CE; }
+/* (the roles of a button, not its background: the primary ones keep theirs) */
+.card Button, .card ComboBox { control: var(--paper); control-hovered: #FFFFFF; }
+.toolbar Button { control: transparent; control-hovered: var(--shade); control-border: transparent; }

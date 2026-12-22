@@ -4,6 +4,7 @@
 #   fuzz_svg      SVG (nanosvg, tamed by Raven)         fuzz_image   PNG, JPEG, GIF, APNG...: still and animated
 #   fuzz_png      PNG encoder, round trip               fuzz_diff    unified patches, diff round trip
 #   fuzz_script   Raven Script, compiled and run         fuzz_regex   regular expressions, their replacements
+#   fuzz_css      style sheets, used by an interface
 #
 # RAVEN_BUILD_FUZZERS=ON (clang): libFuzzer programs; the whole library is
 # instrumented (top CMakeLists.txt). Otherwise, in a build of the tests with
@@ -11,7 +12,7 @@
 # (fuzz_main.c). Either way the test fuzz_<name>_corpus runs each file of
 # corpus/<name> once: an input that once crashed, kept there, stays a test.
 
-set(RAVEN_FUZZERS xml font svg image png diff script regex)
+set(RAVEN_FUZZERS xml font svg image png diff script regex css)
 
 foreach(name ${RAVEN_FUZZERS})
 	if(RAVEN_BUILD_FUZZERS)

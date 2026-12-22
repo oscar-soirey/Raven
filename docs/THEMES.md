@@ -15,6 +15,9 @@ How a widget is drawn comes from two layers:
 
 The rest of this page is how to choose a look and how to write themes.
 `examples/themes` shows all of it, and its files can be edited while it runs.
+A theme can also be a [style sheet](#style-sheets), with the syntax of CSS
+(`examples/style_sheets`), and the library comes with
+[five of them](#ready-made-style-sheets).
 
 ![The themes example](images/themes.png)
 
@@ -278,6 +281,173 @@ Rtheme_save("my-theme.xml", "Mine");                   /* the theme in use, with
 built-in ones of Raven 0.2 included. `Rtheme_use` also takes the name of a
 look (`"WindowsDark"`), which then replaces the theme in use.
 
+## Style sheets
+
+A theme can be written with the syntax of CSS instead of XML. It is the same
+theme (the same roles, metrics, parts and states, the same functions to load
+it), with two things more: variables, and rules that depend on what a widget
+is in.
+
+```css
+/* harbor.css */
+:root {
+    name: "Harbor";
+    look: raven-dark;
+    --deep: hsl(218 42% 15%);
+    --coral: #FF7A59;
+
+    accent: var(--coral);
+    window: #0E1726;
+    panel: var(--deep);
+    border-radius: 8px;
+}
+
+.card { background: var(--deep); border: 1px solid #FFFFFF17; border-radius: 14px; }
+.card:hover { border-color: var(--coral); }
+.danger { accent-color: #E5486B; }
+
+.sidebar ListView { background: transparent; border-width: 0; }
+.toolbar > Button { border-radius: 15px; }
+Slider:hover::part(thumb) { background: #FFFFFF; }
+#volume { accent-color: #4FC3F7; }
+```
+
+```c
+Rtheme_load("harbor.css");  Rtheme_use("Harbor");      /* or Theme="harbor.css" in XML */
+```
+
+![One interface in the five ready-made style sheets, and in one of its own](images/style_sheets.png)
+
+*`examples/style_sheets`: one interface in the five ready-made style sheets,
+and in `harbor.css`.*
+
+`Rtheme_load` and `Rtheme_load_from_memory` tell the two formats apart by
+the first character: `<` begins XML, anything else is a style sheet (a file
+named `.xml` is always XML). Sheets are watched like the other files. A
+mistake is reported with its line and only what is wrong is left out: a
+declaration, or one selector of a list.
+
+### Selectors
+
+| | |
+|---|---|
+| `Button` | the widgets of a type, by the names of the XML tags |
+| `.card`, `.card.wide` | a class, several classes (all of them) |
+| `#save` | the widget of that `Name` |
+| `*` | every widget |
+| `:hover` `:active` (`:pressed`) `:focus` `:disabled` `:checked` `:selected` `:open` `:primary` `:flat` | the [states](#parts-and-states); several must all hold |
+| `::part(thumb)` | a part of the widget, by the names of the table above, in lower case with dashes: `scroll-thumb`, `caption-button` |
+| `.sidebar Button` | a button anywhere inside a widget of the class `sidebar` |
+| `.toolbar > Button` | a button right under it (mind the `HBox` in between: `.toolbar > HBox > Button`) |
+| `Label, .title` | either |
+
+The most specific rule wins, as in CSS: names count first, then classes and
+states, then types, those of the ancestors included; between equals, the last
+one written. What was given to the widget itself wins over every rule.
+
+A state or a part is read on the last element only (`.card:hover Label` is
+refused), and there is no `+`, `~`, `[attribute]` nor `:not()`. A menu, a
+drop-down list or a tooltip is not inside the widget that opens it: it takes
+the theme of that widget, but the rules about ancestors do not reach it.
+
+### Values
+
+- Colors: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, `hsl()`,
+  `hsla()` (with commas or spaces), `transparent`, and the few names Raven
+  knows (`white`, `black`, `gray`, `red`...: its own shades).
+- Numbers: `8` or `8px`, in logical units. No other unit; `%` for `opacity`,
+  `glow` and `glass-...`.
+- Variables: `--name: value;` in `:root`, anywhere in the file, then
+  `var(--name)` or `var(--name, fallback)`. They are only read in `:root`.
+
+### Properties
+
+| In a rule | |
+|---|---|
+| `background`, `background-color` | what the widget is filled with, whichever role it takes it from (`Input` for a list, `Panel` for a `Border`, the part itself for a button). Containers that draw nothing (`VBox`, `Label`...) have none |
+| `color` | its text, and the text of what it contains |
+| `border: 1px solid #FFF`, `border-color`, `border-width` | its outline (`solid` only; `none`) |
+| `border-top-color`, `border-bottom-color`, `border-bottom-width` | those edges |
+| `border-radius` | its corners |
+| `box-shadow: 0 4px 12px #0008` | the blur and the color of its shadow; the offsets are not used, Raven places the shadow itself. `none` |
+| `opacity` | 0..1, or a percentage |
+| `outline-color` | the ring of the keyboard focus |
+| `accent-color` | the accent, with the shades that follow from it (hovered, pressed, text on it, switch) |
+| `font-size` | the size of the text |
+| `material` | `solid`, `glass`, `frosted-glass`, `tinted-glass` |
+| `size`, `shape`, `glow`, `gradient` | the other [properties of parts](#parts-and-states) |
+| any role or metric, with dashes | `panel`, `control-hovered`, `row-hovered`, `control-height`, `padding-x`... as in `<Style>` |
+
+With a state or a part, only what a part has: `background`, `color`,
+`border-...`, `border-radius`, `box-shadow`, `opacity`, `size`, `shape`,
+`glow`, `gradient`.
+
+`Button { background: ... }` also reaches the primary buttons. To change the
+others only, give the roles they are painted with: `Button { control: ...;
+control-hovered: ... }`.
+
+| In `:root` | |
+|---|---|
+| `name` | the name of the theme (default: the name of the file) |
+| `look`, `base` | what it starts from: `raven-dark`, `windows-light`... Without them, the theme follows the look in use |
+| `color-scheme` | `dark` or `light`, when the look does not say it right |
+| `accent` (`accent-color`) | the accent and its shades |
+| `background`, `color`, `border-color`, `outline-color` | the roles `window`, `text`, `border`, `focus` |
+| any role or metric, with dashes | `panel`, `tab-active`, `font-size`, `border-radius`, `control-height`, `glass-frost`... |
+| `syntax-keyword`, `syntax-string`... | the colors of code |
+| `material`, `motion` | `frosted-glass`...; `springy` or `smooth` |
+| `font`, `font-family` | a font file, `url("fonts/Inter.ttf")`, or `monospace` (the theme of the application only) |
+| `wallpaper` | as in XML |
+
+There are no layout properties (`margin`, `width`, `display`...): what is
+where stays in the interface. At-rules (`@media`), nested rules and
+`!important` are not read either. Each of these is reported.
+
+### Ready-made style sheets
+
+Five sheets come with the library, for a whole application or for a part of
+it. They are used by their names:
+
+```c
+Rtheme_use("Graphite");
+```
+
+```xml
+<Window Theme="Vellum"> ... <Border Theme="Phosphor"> ... </Border> </Window>
+```
+
+| Name | |
+|---|---|
+| `Graphite` | dark and dense, thin lines, almost square: editors, consoles, inspectors |
+| `Atelier` | white panels on a gray canvas, fields without outlines: drawing and layout |
+| `Lounge` | a deep colored sidebar, a white page, round and roomy: conversations |
+| `Phosphor` | green lines on black, in a fixed-width font: terminals, monitoring |
+| `Vellum` | warm paper, large text, hardly any line: notes, reading |
+
+They know the same classes, so that an interface that uses them can go from
+one to the other: `window` (the ground of a part of a window that has a theme
+of its own), `sidebar`, `toolbar`, `card` (on a `Border`), `title`, `muted`
+(on a `Label`), `danger` (on a `Button`).
+
+`Rtheme_get_style_sheet_count` and `Rtheme_get_style_sheet_name` list them.
+Their sources are in `src/widget/sheets`, a good start for a sheet of your
+own; a theme loaded under the same name takes the place of the one of the
+library. After changing one, `python3 tools/embed_sheets.py` puts it into the
+library.
+
+### Selectors in XML
+
+An XML theme can use the same selectors, and `accent-color`:
+
+```xml
+<Style Selector=".toolbar > HBox > Button:hover" Background="#FFFFFF14"/>
+<Style Selector="#delete" AccentColor="#E5486B"/>
+```
+
+`Rtheme_save` writes XML, whatever the theme was read from: the rules of a
+sheet are kept as `Selector`, its variables as their values. The theme editor
+opens and writes XML themes only.
+
 ## A theme for a part of the window
 
 ```xml
@@ -369,7 +539,11 @@ Widgets read the theme through `rvn_widget_color(widget, role)` and
 `rvn_widget_metric(widget, metric)`: what was set on the widget, else what
 the styles of its theme give it, else its theme (its own, the one of an
 ancestor, or the one of the application). The match of the styles for a
-widget is computed once and kept until the styles or its classes change.
+widget is computed once and kept until the styles or its classes change; when
+a theme in memory has selectors about names or ancestors, also until its name,
+its parent, or the classes or the name of an ancestor change
+(`rvn_widget_classes_changed` and the functions next to it). Without such a
+selector nothing walks the tree.
 From outside the library, `Rwidget_get_color` and `Rwidget_get_metric` give
 the same answer to custom widgets.
 

@@ -1,0 +1,5 @@
+.card { background: #112233; border: 1px solid #334455; box-shadow: 0 1px 8px #00000055; material: tinted-glass }
+.title { font-size: 20px; color: white; }
+Button { accent-color: #C00; border-top-color: #ffffff20; outline-color: #0F0; gradient: #223344 }
+Border { box-shadow: none; border: none }
+Button { radius: 7px; border: 2px solid red }

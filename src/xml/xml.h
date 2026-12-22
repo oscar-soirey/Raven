@@ -28,6 +28,8 @@ struct rvn_window_t;
 typedef struct rvn_xml_attribute_t {
 	const char* name;
 	const char* value;
+	/** Line it was read at, when it is not the one of its element (a style sheet: widget/css.c); else 0. */
+	int line;
 	struct rvn_xml_attribute_t* next;
 } rvn_xml_attribute_t;
 
