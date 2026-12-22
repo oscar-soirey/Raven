@@ -74,6 +74,21 @@ is a plan, not a promise: issues and pull requests can change the order.
   of its code: the tree of the windows as JSON, scripts of steps with checks
   and an exit code, PNG pictures and films; `Rtest_dump_tree`,
   `Rtest_run_script` for the tests.
+- [x] **A release that a widget does not see** (#323): the hook of the window
+  kept it, or a drag started. Scrollbars, sliders, splitters, color pickers,
+  tables, maps, text fields, buttons and check boxes let go
+  (`rvn_widget_has_mouse`), and the designer no longer drags an element when
+  the scrollbar of its palette or of its tree is pressed.
+- [ ] The same check in the widgets with drags of their own: timeline, node
+  graph, plot, carousel, block editor, text editor, rich text, diff view, spin
+  box, the selection rectangle of the tile view, dock area.
+- [ ] **Merges that lose code.** `main` did not build from 19 to 22 December
+  2026: a conflict of #329 was resolved with one side only. The branch
+  `ci/merge-queue` has a check (`tools/check_merges.py`) and the merge queue
+  (#274): merge it, and protect `main` with the CI.
+- [ ] **Vulkan: swapchains and semaphores destroyed while in use** (#328):
+  reproduce with the validation layers, then wait for the presentation too.
+- [ ] **A font size beyond a float** (#324): fixed by #325, to be merged.
 - [ ] **Win32 event queue.** The queue of events gathered while Windows runs
   its modal loops (moving, resizing) has a fixed size; make it grow, and
   test it with injected bursts.
