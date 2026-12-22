@@ -79,15 +79,18 @@ is a plan, not a promise: issues and pull requests can change the order.
   tables, maps, text fields, buttons and check boxes let go
   (`rvn_widget_has_mouse`), and the designer no longer drags an element when
   the scrollbar of its palette or of its tree is pressed.
-- [ ] The same check in the widgets with drags of their own: timeline, node
-  graph, plot, carousel, block editor, text editor, rich text, diff view, spin
-  box, the selection rectangle of the tile view, dock area.
+- [x] The same check in the widgets with drags of their own: timeline, node
+  graph, plot (as Escape: the drag is undone), carousel, block editor, text
+  editor, rich text, diff view, spin box, tile view, dock area, file browser,
+  header bar, label. Tested one by one but for the carousel, the rich text,
+  the diff view, the tile view, the dock area, the file browser and the header bar.
 - [ ] **Merges that lose code.** `main` did not build from 19 to 22 December
   2026: a conflict of #329 was resolved with one side only. The branch
   `ci/merge-queue` has a check (`tools/check_merges.py`) and the merge queue
   (#274): merge it, and protect `main` with the CI.
-- [ ] **Vulkan: swapchains and semaphores destroyed while in use** (#328):
-  reproduce with the validation layers, then wait for the presentation too.
+- [x] **Vulkan: semaphores destroyed while a presentation used them** (#328):
+  the queue is waited for before a swapchain or a window goes. Not yet: a test
+  that runs with the validation layers in CI.
 - [ ] **A font size beyond a float** (#324): fixed by #325, to be merged.
 - [ ] **Win32 event queue.** The queue of events gathered while Windows runs
   its modal loops (moving, resizing) has a fixed size; make it grow, and
