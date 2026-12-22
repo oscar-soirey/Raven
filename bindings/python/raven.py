@@ -121,6 +121,7 @@ class RBackend(enum.IntEnum):
     R_BACKEND_CUSTOM = 3
     R_BACKEND_WEBGL = 4
     R_BACKEND_METAL = 5
+    R_BACKEND_OPENGL = 6
 
 R_BACKEND_DEFAULT = RBackend.R_BACKEND_DEFAULT
 R_BACKEND_VULKAN = RBackend.R_BACKEND_VULKAN
@@ -128,6 +129,7 @@ R_BACKEND_NULL = RBackend.R_BACKEND_NULL
 R_BACKEND_CUSTOM = RBackend.R_BACKEND_CUSTOM
 R_BACKEND_WEBGL = RBackend.R_BACKEND_WEBGL
 R_BACKEND_METAL = RBackend.R_BACKEND_METAL
+R_BACKEND_OPENGL = RBackend.R_BACKEND_OPENGL
 
 class RError(enum.IntEnum):
     R_NO_ERROR = 0x0070
@@ -2510,6 +2512,7 @@ class RViewportDrawInfo(ctypes.Structure):
         ("metal_encoder", ctypes.c_void_p),
         ("metal_command_buffer", ctypes.c_void_p),
         ("metal_device", ctypes.c_void_p),
+        ("gl_framebuffer", ctypes.c_uint32),
     ]
 
 
@@ -20518,7 +20521,7 @@ _lib.Rtest_get_platform_tag.restype = ctypes.c_char_p
 
 def Rtest_get_platform_tag():
     """Returns: What the goldens of this run are made with, "OS-backend":
-    "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+    "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
     "null" with the null backend."""
     return _r(_lib.Rtest_get_platform_tag())
 

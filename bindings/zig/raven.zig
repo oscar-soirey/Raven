@@ -40,7 +40,10 @@ pub const RActionContext = opaque {};
 pub const RPainter = opaque {};
 
 pub const RBackend = c_int;
-/// The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+/// The renderer of the platform: WebGL in browser builds, Metal on macOS
+/// and iOS when it is compiled, Vulkan otherwise. When Vulkan cannot start
+/// (an older machine, no driver), OpenGL is used instead, with a warning,
+/// if it is compiled.
 pub const R_BACKEND_DEFAULT: RBackend = 0;
 /// Built-in Vulkan renderer.
 pub const R_BACKEND_VULKAN: RBackend = 1;
@@ -52,6 +55,8 @@ pub const R_BACKEND_CUSTOM: RBackend = 3;
 pub const R_BACKEND_WEBGL: RBackend = 4;
 /// Built-in Metal renderer (macOS, iOS).
 pub const R_BACKEND_METAL: RBackend = 5;
+/// Built-in OpenGL 3.3 renderer (Windows, Linux; on macOS, to test it: Apple deprecated OpenGL).
+pub const R_BACKEND_OPENGL: RBackend = 6;
 
 pub const RError = c_int;
 pub const R_NO_ERROR: RError = 0x0070;
@@ -1937,7 +1942,7 @@ pub const RAccessiblePressCallback = ?*const fn (widget: Rid, user_data: ?*anyop
 /// Optional settings for Rinit_ex. A zero-initialized structure selects the
 /// default for every field, so new fields can be added without breaking code.
 pub const RInitDesc = extern struct {
-    /// Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+    /// Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise (OpenGL when Vulkan cannot start).
     backend: RBackend = 0,
     /// Application name reported to the graphics driver. May be NULL.
     app_name: ?[*:0]const u8 = null,
@@ -2472,6 +2477,8 @@ pub const RViewportDrawInfo = extern struct {
     metal_command_buffer: ?*anyopaque = null,
     /// Metal: id<MTLDevice> of the backend, to make pipeline states that match color_format.
     metal_device: ?*anyopaque = null,
+    /// OpenGL and WebGL: the framebuffer object of the frame (GL_FRAMEBUFFER), 0 when it is the back buffer of the window.
+    gl_framebuffer: u32 = 0,
 };
 
 /// State of one animated value. Zero-initialize it and keep it with the widget.
@@ -6781,7 +6788,7 @@ pub extern fn Rtest_is_deterministic() c_int;
 /// A duration of 0 or less gives the media of the system back.
 pub extern fn Rtest_set_fake_media(duration: f64, width: c_int, height: c_int, fps: f64) void;
 /// Returns: What the goldens of this run are made with, "OS-backend":
-/// "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+/// "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
 /// "null" with the null backend.
 pub extern fn Rtest_get_platform_tag() ?[*:0]const u8;
 /// Finds a widget by name (Rwidget_set_name, Name="" in XML). The

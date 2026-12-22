@@ -8,7 +8,10 @@
 package raven_odin
 
 Backend :: enum i32 {
-	// The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+	// The renderer of the platform: WebGL in browser builds, Metal on macOS
+	// and iOS when it is compiled, Vulkan otherwise. When Vulkan cannot start
+	// (an older machine, no driver), OpenGL is used instead, with a warning,
+	// if it is compiled.
 	Default = 0,
 	// Built-in Vulkan renderer.
 	Vulkan = 1,
@@ -20,6 +23,8 @@ Backend :: enum i32 {
 	Webgl = 4,
 	// Built-in Metal renderer (macOS, iOS).
 	Metal = 5,
+	// Built-in OpenGL 3.3 renderer (Windows, Linux; on macOS, to test it: Apple deprecated OpenGL).
+	Opengl = 6,
 }
 
 Error :: enum i32 {

@@ -166,8 +166,9 @@ export const RBackend = _enum({
 	R_BACKEND_CUSTOM: 3,
 	R_BACKEND_WEBGL: 4,
 	R_BACKEND_METAL: 5,
+	R_BACKEND_OPENGL: 6,
 });
-export const { R_BACKEND_DEFAULT, R_BACKEND_VULKAN, R_BACKEND_NULL, R_BACKEND_CUSTOM, R_BACKEND_WEBGL, R_BACKEND_METAL } = RBackend;
+export const { R_BACKEND_DEFAULT, R_BACKEND_VULKAN, R_BACKEND_NULL, R_BACKEND_CUSTOM, R_BACKEND_WEBGL, R_BACKEND_METAL, R_BACKEND_OPENGL } = RBackend;
 
 export const RError = _enum({
 	R_NO_ERROR: 112,
@@ -3121,7 +3122,7 @@ export class RShareDesc extends RStruct {
 }
 
 export class RViewportDrawInfo extends RStruct {
-	static SIZE = 112;
+	static SIZE = 120;
 
 	constructor(pointer) {
 		super(RViewportDrawInfo.SIZE, pointer);
@@ -3270,6 +3271,13 @@ export class RViewportDrawInfo extends RStruct {
 	}
 	set metal_device(value) {
 		this._view.setBigUint64(104, _to_address(value), true);
+	}
+
+	get gl_framebuffer() {
+		return this._view.getUint32(112, true);
+	}
+	set gl_framebuffer(value) {
+		this._view.setUint32(112, value, true);
 	}
 }
 

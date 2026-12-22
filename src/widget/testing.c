@@ -64,6 +64,7 @@ const char* Rtest_get_platform_tag(void) {
 		case R_BACKEND_VULKAN: backend = "vulkan"; break;
 		case R_BACKEND_METAL: backend = "metal"; break;
 		case R_BACKEND_WEBGL: backend = "webgl"; break;
+		case R_BACKEND_OPENGL: backend = "opengl"; break;
 		case R_BACKEND_CUSTOM: backend = "custom"; break;
 		default: backend = "default"; break;
 	}

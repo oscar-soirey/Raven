@@ -121,7 +121,12 @@ fn void? check()
 
 constset Backend : CInt
 {
-	<* The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise. *>
+	<*
+	 The renderer of the platform: WebGL in browser builds, Metal on macOS
+	 and iOS when it is compiled, Vulkan otherwise. When Vulkan cannot start
+	 (an older machine, no driver), OpenGL is used instead, with a warning,
+	 if it is compiled.
+	*>
 	DEFAULT = 0,
 	<* Built-in Vulkan renderer. *>
 	VULKAN = 1,
@@ -133,6 +138,8 @@ constset Backend : CInt
 	WEBGL = 4,
 	<* Built-in Metal renderer (macOS, iOS). *>
 	METAL = 5,
+	<* Built-in OpenGL 3.3 renderer (Windows, Linux; on macOS, to test it: Apple deprecated OpenGL). *>
+	OPENGL = 6,
 }
 
 constset Error : CInt
@@ -2497,7 +2504,7 @@ alias WebShutdownCallback = fn void();
 *>
 struct InitDesc
 {
-	<* Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise. *>
+	<* Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise (OpenGL when Vulkan cannot start). *>
 	Backend backend;
 	<* Application name reported to the graphics driver. May be NULL. *>
 	ZString app_name;
@@ -3091,6 +3098,8 @@ struct ViewportDrawInfo
 	void* metal_command_buffer;
 	<* Metal: id<MTLDevice> of the backend, to make pipeline states that match color_format. *>
 	void* metal_device;
+	<* OpenGL and WebGL: the framebuffer object of the frame (GL_FRAMEBUFFER), 0 when it is the back buffer of the window. *>
+	uint gl_framebuffer;
 }
 
 <* State of one animated value. Zero-initialize it and keep it with the widget. *>
@@ -10608,7 +10617,7 @@ alias test_set_fake_media = c::r_test_set_fake_media;
 
 <*
  Returns What the goldens of this run are made with, "OS-backend":
- "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+ "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
  "null" with the null backend.
 *>
 fn ZString test_get_platform_tag() @inline => (ZString)c::r_test_get_platform_tag();

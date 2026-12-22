@@ -1451,8 +1451,10 @@ int rvn_headless_configure(RInitDesc* desc) {
 		if (!rvn_stricmp(value, "null")) desc->backend = R_BACKEND_NULL;
 		else if (!rvn_stricmp(value, "metal")) desc->backend = R_BACKEND_METAL;
 		else if (!rvn_stricmp(value, "vulkan")) desc->backend = R_BACKEND_VULKAN;
-		else fprintf(stderr, "raven: RAVEN_BACKEND=%s: unknown backend (metal, vulkan or null)\n", value);
-		g_env.backend_forced = !rvn_stricmp(value, "null") || !rvn_stricmp(value, "metal") || !rvn_stricmp(value, "vulkan");
+		else if (!rvn_stricmp(value, "opengl")) desc->backend = R_BACKEND_OPENGL;
+		else fprintf(stderr, "raven: RAVEN_BACKEND=%s: unknown backend (metal, vulkan, opengl or null)\n", value);
+		g_env.backend_forced = !rvn_stricmp(value, "null") || !rvn_stricmp(value, "metal") || !rvn_stricmp(value, "vulkan") ||
+			!rvn_stricmp(value, "opengl");
 	}
 	rvn_env_copy("RAVEN_SCALE", value, sizeof(value));
 	if (value[0]) {

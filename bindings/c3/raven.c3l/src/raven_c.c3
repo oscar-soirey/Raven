@@ -42,7 +42,12 @@ const CInt R_INSTANCE_TEXTURED = 16;
 const CInt R_INSTANCE_NO_POINTER = 32;
 
 alias RBackend = CInt;
-<* The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise. *>
+<*
+ The renderer of the platform: WebGL in browser builds, Metal on macOS
+ and iOS when it is compiled, Vulkan otherwise. When Vulkan cannot start
+ (an older machine, no driver), OpenGL is used instead, with a warning,
+ if it is compiled.
+*>
 const RBackend R_BACKEND_DEFAULT = 0;
 <* Built-in Vulkan renderer. *>
 const RBackend R_BACKEND_VULKAN = 1;
@@ -54,6 +59,8 @@ const RBackend R_BACKEND_CUSTOM = 3;
 const RBackend R_BACKEND_WEBGL = 4;
 <* Built-in Metal renderer (macOS, iOS). *>
 const RBackend R_BACKEND_METAL = 5;
+<* Built-in OpenGL 3.3 renderer (Windows, Linux; on macOS, to test it: Apple deprecated OpenGL). *>
+const RBackend R_BACKEND_OPENGL = 6;
 
 alias RError = CInt;
 const RError R_NO_ERROR = 0x0070;
@@ -2157,7 +2164,7 @@ alias RWebShutdownCallback = fn void();
 *>
 struct RInitDesc
 {
-	<* Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise. *>
+	<* Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise (OpenGL when Vulkan cannot start). *>
 	RBackend backend;
 	<* Application name reported to the graphics driver. May be NULL. *>
 	char* app_name;
@@ -2751,6 +2758,8 @@ struct RViewportDrawInfo
 	void* metal_command_buffer;
 	<* Metal: id<MTLDevice> of the backend, to make pipeline states that match color_format. *>
 	void* metal_device;
+	<* OpenGL and WebGL: the framebuffer object of the frame (GL_FRAMEBUFFER), 0 when it is the back buffer of the window. *>
+	Ruint gl_framebuffer;
 }
 
 <* State of one animated value. Zero-initialize it and keep it with the widget. *>
@@ -9747,7 +9756,7 @@ extern fn void r_test_set_fake_media(double duration, CInt width, CInt height, d
 
 <*
  Returns What the goldens of this run are made with, "OS-backend":
- "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+ "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
  "null" with the null backend.
 *>
 extern fn char* r_test_get_platform_tag() @cname("Rtest_get_platform_tag");

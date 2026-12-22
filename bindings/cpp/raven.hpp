@@ -6825,7 +6825,7 @@ inline int test_is_deterministic() { return Rtest_is_deterministic(); }
 inline void test_set_fake_media(double duration, int width, int height, double fps) { Rtest_set_fake_media(duration, width, height, fps); }
 
 /// Returns: What the goldens of this run are made with, "OS-backend":
-/// "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+/// "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
 /// "null" with the null backend.
 inline const char* test_get_platform_tag() { return Rtest_get_platform_tag(); }
 

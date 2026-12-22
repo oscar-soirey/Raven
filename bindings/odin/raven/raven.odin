@@ -50,7 +50,10 @@ RActionContext :: struct {}
 RPainter :: struct {}
 
 RBackend :: i32
-// The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+// The renderer of the platform: WebGL in browser builds, Metal on macOS
+// and iOS when it is compiled, Vulkan otherwise. When Vulkan cannot start
+// (an older machine, no driver), OpenGL is used instead, with a warning,
+// if it is compiled.
 R_BACKEND_DEFAULT :: 0
 // Built-in Vulkan renderer.
 R_BACKEND_VULKAN :: 1
@@ -62,6 +65,8 @@ R_BACKEND_CUSTOM :: 3
 R_BACKEND_WEBGL :: 4
 // Built-in Metal renderer (macOS, iOS).
 R_BACKEND_METAL :: 5
+// Built-in OpenGL 3.3 renderer (Windows, Linux; on macOS, to test it: Apple deprecated OpenGL).
+R_BACKEND_OPENGL :: 6
 
 RError :: i32
 R_NO_ERROR :: 0x0070
@@ -1947,7 +1952,7 @@ RAccessiblePressCallback :: #type proc "c" (widget: Rid, user_data: rawptr)
 // Optional settings for Rinit_ex. A zero-initialized structure selects the
 // default for every field, so new fields can be added without breaking code.
 RInitDesc :: struct {
-	// Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+	// Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise (OpenGL when Vulkan cannot start).
 	backend: RBackend,
 	// Application name reported to the graphics driver. May be NULL.
 	app_name: cstring,
@@ -2482,6 +2487,8 @@ RViewportDrawInfo :: struct {
 	metal_command_buffer: rawptr,
 	// Metal: id<MTLDevice> of the backend, to make pipeline states that match color_format.
 	metal_device: rawptr,
+	// OpenGL and WebGL: the framebuffer object of the frame (GL_FRAMEBUFFER), 0 when it is the back buffer of the window.
+	gl_framebuffer: u32,
 }
 
 // State of one animated value. Zero-initialize it and keep it with the widget.
@@ -6793,7 +6800,7 @@ foreign lib {
 	// A duration of 0 or less gives the media of the system back.
 	Rtest_set_fake_media :: proc(duration: f64, width: i32, height: i32, fps: f64) ---
 	// Returns: What the goldens of this run are made with, "OS-backend":
-	// "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+	// "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
 	// "null" with the null backend.
 	Rtest_get_platform_tag :: proc() -> cstring ---
 	// Finds a widget by name (Rwidget_set_name, Name="" in XML). The

@@ -24,7 +24,10 @@ pub struct RPainter {
 }
 
 pub type RBackend = c_int;
-/// The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+/// The renderer of the platform: WebGL in browser builds, Metal on macOS
+/// and iOS when it is compiled, Vulkan otherwise. When Vulkan cannot start
+/// (an older machine, no driver), OpenGL is used instead, with a warning,
+/// if it is compiled.
 pub const R_BACKEND_DEFAULT: RBackend = 0;
 /// Built-in Vulkan renderer.
 pub const R_BACKEND_VULKAN: RBackend = 1;
@@ -36,6 +39,8 @@ pub const R_BACKEND_CUSTOM: RBackend = 3;
 pub const R_BACKEND_WEBGL: RBackend = 4;
 /// Built-in Metal renderer (macOS, iOS).
 pub const R_BACKEND_METAL: RBackend = 5;
+/// Built-in OpenGL 3.3 renderer (Windows, Linux; on macOS, to test it: Apple deprecated OpenGL).
+pub const R_BACKEND_OPENGL: RBackend = 6;
 
 pub type RError = c_int;
 pub const R_NO_ERROR: RError = 0x0070;
@@ -1923,7 +1928,7 @@ pub type RAccessiblePressCallback = Option<unsafe extern "C" fn(widget: Rid, use
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RInitDesc {
-    /// Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+    /// Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise (OpenGL when Vulkan cannot start).
     pub backend: RBackend,
     /// Application name reported to the graphics driver. May be NULL.
     pub app_name: *const c_char,
@@ -2508,6 +2513,8 @@ pub struct RViewportDrawInfo {
     pub metal_command_buffer: *mut c_void,
     /// Metal: id<MTLDevice> of the backend, to make pipeline states that match color_format.
     pub metal_device: *mut c_void,
+    /// OpenGL and WebGL: the framebuffer object of the frame (GL_FRAMEBUFFER), 0 when it is the back buffer of the window.
+    pub gl_framebuffer: u32,
 }
 
 /// State of one animated value. Zero-initialize it and keep it with the widget.
@@ -6836,7 +6843,7 @@ extern "C" {
     /// A duration of 0 or less gives the media of the system back.
     pub fn Rtest_set_fake_media(duration: f64, width: c_int, height: c_int, fps: f64);
     /// Returns: What the goldens of this run are made with, "OS-backend":
-    /// "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+    /// "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
     /// "null" with the null backend.
     pub fn Rtest_get_platform_tag() -> *const c_char;
     /// Finds a widget by name (Rwidget_set_name, Name="" in XML). The

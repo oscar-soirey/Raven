@@ -34,6 +34,9 @@ static const char* rvn_device_backend_name(void) {
 #if defined(RAVEN_BACKEND_METAL_ENABLED)
 		case R_BACKEND_METAL: return rvn_backend_metal()->name;
 #endif
+#if defined(RAVEN_BACKEND_OPENGL_ENABLED)
+		case R_BACKEND_OPENGL: return rvn_backend_opengl()->name;
+#endif
 #if defined(RAVEN_BACKEND_WEBGL_ENABLED)
 		case R_BACKEND_WEBGL: return rvn_backend_webgl()->name;
 #endif

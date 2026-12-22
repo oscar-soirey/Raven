@@ -39,6 +39,12 @@ option(RAVEN_BUILD_FUZZERS "Build the libFuzzer programs of tests/fuzz (clang; t
 option(RAVEN_BUILD_WEB "Compile the web pages (raven_web.h: they drive an installed Chromium-based browser) into the library" ON)
 option(RAVEN_BACKEND_VULKAN "Compile the Vulkan backend" ON)
 option(RAVEN_BACKEND_METAL "Compile the Metal backend (macOS, iOS)" ${APPLE})
+if(WIN32 OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS") OR (UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN))
+	set(RAVEN_HAS_DESKTOP_OPENGL ON)
+else()
+	set(RAVEN_HAS_DESKTOP_OPENGL OFF)
+endif()
+option(RAVEN_BACKEND_OPENGL "Compile the OpenGL 3.3 backend (Windows, Linux, macOS)" ${RAVEN_HAS_DESKTOP_OPENGL})
 option(RAVEN_WITH_STB_IMAGE "Decode PNG / JPEG / BMP / TGA textures with stb_image" ON)
 option(RAVEN_WITH_SVG "Draw SVG images (icons) with nanosvg" ON)
 option(RAVEN_FETCH_VULKAN_HEADERS "Download the Vulkan headers when no Vulkan SDK is found" ON)
@@ -527,8 +533,47 @@ if(RAVEN_BACKEND_WEBGL)
     if(NOT EMSCRIPTEN)
         message(FATAL_ERROR "The WebGL backend requires Emscripten")
     endif()
-    list(APPEND RAVEN_RENDER_SOURCES src/render/webgl/webgl_backend.c)
+    # (the drawing is shared with the OpenGL backend of the desktop)
+    list(APPEND RAVEN_RENDER_SOURCES src/render/webgl/webgl_backend.c
+        src/render/opengl/gl_draw.c
+        src/render/opengl/gl_draw.h
+        src/render/opengl/gl_api.h
+        src/render/webgl/shaders.h
+        src/render/webgl/effects.h)
     list(APPEND RAVEN_DEFINITIONS RAVEN_BACKEND_WEBGL_ENABLED)
+endif()
+
+# OpenGL backend: no header and no library is needed, OpenGL is opened at run time
+if(RAVEN_BACKEND_OPENGL)
+	if(NOT RAVEN_HAS_DESKTOP_OPENGL)
+		message(FATAL_ERROR "The OpenGL backend is only available on Windows, Linux, BSD and macOS")
+	endif()
+	list(APPEND RAVEN_RENDER_SOURCES
+		src/render/opengl/gl_api.h
+		src/render/opengl/gl_backend.c
+		src/render/opengl/gl_context.h
+		src/render/opengl/gl_draw.c
+		src/render/opengl/gl_draw.h
+		src/render/opengl/gl_loader.c
+		src/render/webgl/shaders.h
+		src/render/webgl/effects.h
+	)
+	if(WIN32)
+		list(APPEND RAVEN_RENDER_SOURCES src/render/opengl/gl_context_wgl.c)
+	elseif(APPLE)
+		list(APPEND RAVEN_RENDER_SOURCES src/render/opengl/gl_context_cocoa.m)
+		set_source_files_properties(src/render/opengl/gl_context_cocoa.m PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+		find_library(RAVEN_QUARTZCORE_FRAMEWORK QuartzCore)
+		find_library(RAVEN_FOUNDATION_FRAMEWORK Foundation)
+		list(APPEND RAVEN_LIBRARIES ${RAVEN_QUARTZCORE_FRAMEWORK} ${RAVEN_FOUNDATION_FRAMEWORK})
+	else()
+		list(APPEND RAVEN_RENDER_SOURCES src/render/opengl/gl_context_egl.c)
+	endif()
+	if(NOT MSVC)
+		# the shaders are strings longer than what ISO C asks compilers to accept
+		set_source_files_properties(src/render/opengl/gl_draw.c PROPERTIES COMPILE_OPTIONS "-Wno-overlength-strings")
+	endif()
+	list(APPEND RAVEN_DEFINITIONS RAVEN_BACKEND_OPENGL_ENABLED)
 endif()
 
 # Vulkan backend: only the headers are needed, the library is loaded at run time
@@ -721,7 +766,7 @@ if(RAVEN_PLATFORM_SELECTED STREQUAL "x11" AND RAVEN_WAYLAND)
 else()
 	set(RAVEN_PLATFORM_SUMMARY "${RAVEN_PLATFORM_SELECTED}")
 endif()
-message(STATUS "Raven ${PROJECT_VERSION}: platform=${RAVEN_PLATFORM_SUMMARY} vulkan=${RAVEN_BACKEND_VULKAN} metal=${RAVEN_BACKEND_METAL} webgl=${RAVEN_BACKEND_WEBGL} shared=${RAVEN_BUILD_SHARED}")
+message(STATUS "Raven ${PROJECT_VERSION}: platform=${RAVEN_PLATFORM_SUMMARY} vulkan=${RAVEN_BACKEND_VULKAN} metal=${RAVEN_BACKEND_METAL} opengl=${RAVEN_BACKEND_OPENGL} webgl=${RAVEN_BACKEND_WEBGL} shared=${RAVEN_BUILD_SHARED}")
 
 # ---------------------------------------------------------------------------
 #  Examples, tools and tests

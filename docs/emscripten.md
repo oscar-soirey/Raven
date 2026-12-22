@@ -188,7 +188,8 @@ viewport does not shrink there.
 
 The renderer supports Raven's analytic primitives, glyph atlases, textures,
 clipping, premultiplied blending, backdrop capture, blur, glass, pixel capture,
-and Viewport callbacks. Reference shaders are adapted by
+and Viewport callbacks. The drawing is shared with the OpenGL backend of the
+desktop (`src/render/opengl/gl_draw.c`). Reference shaders are adapted by
 `python3 src/render/webgl/generate_shaders.py`; commit the generated headers
 when changing the reference shaders.
 

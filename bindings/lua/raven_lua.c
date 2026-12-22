@@ -38986,6 +38986,7 @@ static const rl_constant rl_constants[] = {
 	{"R_BACKEND_CUSTOM", 3.0},
 	{"R_BACKEND_WEBGL", 4.0},
 	{"R_BACKEND_METAL", 5.0},
+	{"R_BACKEND_OPENGL", 6.0},
 	{"R_NO_ERROR", 112.0},
 	{"R_ERROR_INVALID_ID", 113.0},
 	{"R_ERROR_INVALID_ENUM", 114.0},

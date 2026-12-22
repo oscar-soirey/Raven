@@ -38,7 +38,8 @@ static void example_on_error(RError code, RSeverity severity, const char* detail
 /** The backend named by RAVEN_BACKEND (case does not matter), or 0 (the default of the platform). */
 static RBackend example_backend(void) {
 	static const struct { const char* name; RBackend backend; } names[] = {
-		{ "metal", R_BACKEND_METAL }, { "vulkan", R_BACKEND_VULKAN }, { "null", R_BACKEND_NULL }
+		{ "metal", R_BACKEND_METAL }, { "vulkan", R_BACKEND_VULKAN },
+		{ "opengl", R_BACKEND_OPENGL }, { "null", R_BACKEND_NULL }
 	};
 	const char* value = getenv("RAVEN_BACKEND");
 	size_t i, k;
@@ -51,7 +52,7 @@ static RBackend example_backend(void) {
 		}
 		if (!value[k] && !names[i].name[k]) return names[i].backend;
 	}
-	fprintf(stderr, "RAVEN_BACKEND=%s: unknown backend (metal, vulkan or null), the default is used\n", value);
+	fprintf(stderr, "RAVEN_BACKEND=%s: unknown backend (metal, vulkan, opengl or null), the default is used\n", value);
 	return R_BACKEND_DEFAULT;
 }
 #endif

@@ -202,7 +202,10 @@ public final class R {
 
     // RBackend
     /**
-     * The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+     * The renderer of the platform: WebGL in browser builds, Metal on macOS
+     * and iOS when it is compiled, Vulkan otherwise. When Vulkan cannot start
+     * (an older machine, no driver), OpenGL is used instead, with a warning,
+     * if it is compiled.
      */
     public static final int R_BACKEND_DEFAULT = 0;
     /**
@@ -225,6 +228,10 @@ public final class R {
      * Built-in Metal renderer (macOS, iOS).
      */
     public static final int R_BACKEND_METAL = 5;
+    /**
+     * Built-in OpenGL 3.3 renderer (Windows, Linux; on macOS, to test it: Apple deprecated OpenGL).
+     */
+    public static final int R_BACKEND_OPENGL = 6;
 
     // RError
     public static final int R_NO_ERROR = 0x0070;
@@ -2413,7 +2420,7 @@ public final class R {
         }
 
         /**
-         * Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+         * Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise (OpenGL when Vulkan cannot start).
          */
         public int backend() { return s.get(JAVA_INT, 0); }
         public RInitDesc backend(int value) { s.set(JAVA_INT, 0, value); return this; }
@@ -4537,7 +4544,7 @@ public final class R {
      */
     public static final class RViewportDrawInfo {
         /** The size of the structure in C, in bytes. */
-        public static final long SIZE = 112;
+        public static final long SIZE = 120;
         private final MemorySegment s;
         private Arena arena;
 
@@ -4675,6 +4682,12 @@ public final class R {
          */
         public MemorySegment metal_device() { return s.get(ADDRESS, 104); }
         public RViewportDrawInfo metal_device(MemorySegment value) { s.set(ADDRESS, 104, value == null ? MemorySegment.NULL : value); return this; }
+
+        /**
+         * OpenGL and WebGL: the framebuffer object of the frame (GL_FRAMEBUFFER), 0 when it is the back buffer of the window.
+         */
+        public int gl_framebuffer() { return s.get(JAVA_INT, 112); }
+        public RViewportDrawInfo gl_framebuffer(int value) { s.set(JAVA_INT, 112, value); return this; }
     }
 
     /**
@@ -36462,7 +36475,7 @@ public final class R {
 
     /**
      * Returns: What the goldens of this run are made with, "OS-backend":
-     * "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+     * "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
      * "null" with the null backend.
      */
     public static String Rtest_get_platform_tag() {

@@ -40,6 +40,7 @@ typedef enum RBackend {
 	R_BACKEND_CUSTOM = 3,
 	R_BACKEND_WEBGL = 4,
 	R_BACKEND_METAL = 5,
+	R_BACKEND_OPENGL = 6,
 } RBackend;
 typedef enum RError {
 	R_NO_ERROR = 112,
@@ -1452,6 +1453,7 @@ struct RViewportDrawInfo {
 	void* metal_encoder;
 	void* metal_command_buffer;
 	void* metal_device;
+	Ruint gl_framebuffer;
 };
 struct RSpring {
 	float value;

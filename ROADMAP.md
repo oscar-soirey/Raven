@@ -225,6 +225,9 @@ is a plan, not a promise: issues and pull requests can change the order.
 
 - [x] A Metal backend for macOS and iOS (`R_BACKEND_METAL`, the default
   there; Vulkan through MoltenVK can still be asked for).
+- [x] An OpenGL 3.3 backend (`R_BACKEND_OPENGL`) for older machines, used on
+  Windows and Linux when Vulkan cannot start.
+- [ ] The same: recovery when the OpenGL driver loses the context.
 - [ ] A GPU memory sub-allocator; presenting several windows in one call.
 - [x] WebAssembly: Raven in a web page (Emscripten platform, WebGL 2
   backend; docs/emscripten.md), drawing only when something changes.

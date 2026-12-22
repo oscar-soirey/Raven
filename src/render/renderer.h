@@ -293,6 +293,9 @@ void rvn_renderer_throttle(rvn_atomic_t* frames_in_flight, int max_frames);
 void rvn_renderer_submit_frame(rvn_frame_t* frame);
 
 /* Built-in backends */
+#if defined(RAVEN_BACKEND_OPENGL_ENABLED)
+const RBackendVTable* rvn_backend_opengl(void);
+#endif
 #if defined(RAVEN_BACKEND_WEBGL_ENABLED)
 const RBackendVTable* rvn_backend_webgl(void);
 #endif

@@ -27,14 +27,19 @@
 #   test_wayland
 #       the Wayland platform against a small compositor run in the test itself
 #       (libwayland-server): skipped where it is not installed.
-#   test_render, test_render_metal
-#       render real frames with the Vulkan backend, and with the Metal backend
-#       (macOS, iOS), and check pixels. They are reported as skipped when the
-#       machine has no usable driver.
+#   test_render, test_render_metal, test_render_opengl
+#       render real frames with the Vulkan backend, with the Metal backend
+#       (macOS, iOS) and with the OpenGL one, and check pixels. They are
+#       reported as skipped when the machine has no usable driver
+#       (RAVEN_TEST_REQUIRE_GPU=1 in the environment: they fail).
+#   test_opengl
+#       how the OpenGL backend is chosen, its viewport callbacks, and a window
+#       compared with the same one drawn by Metal or Vulkan.
 #   test_golden
 #       renders a form with the GPU backend of the platform and compares it with
 #       the golden images of tests/goldens/ (one per OS and backend); skipped
 #       without a GPU or without goldens for this OS and backend.
+#       test_golden_opengl compares OpenGL with the goldens of Metal.
 #
 #   test_script_core
 #       the core of Raven Script (lexer, parser, type checker, bytecode, virtual
@@ -299,8 +304,8 @@ if(RAVEN_PLATFORM_SELECTED STREQUAL "x11" AND RAVEN_WAYLAND)
 	endif()
 endif()
 
-# one executable for both GPU backends: RAVEN_BACKEND picks the one it renders with
-if(RAVEN_BACKEND_VULKAN OR RAVEN_BACKEND_METAL)
+# one executable for the GPU backends: RAVEN_BACKEND picks the one it renders with
+if(RAVEN_BACKEND_VULKAN OR RAVEN_BACKEND_METAL OR RAVEN_BACKEND_OPENGL)
 	raven_add_test(test_render)
 	if(APPLE)
 		# it sends messages to a Metal encoder itself (objc_msgSend): libobjc comes with a static Raven only
@@ -310,7 +315,7 @@ if(RAVEN_BACKEND_VULKAN OR RAVEN_BACKEND_METAL)
 		target_compile_definitions(test_render PRIVATE RAVEN_TEST_VULKAN=1)
 		set_tests_properties(test_render PROPERTIES SKIP_RETURN_CODE 77 ENVIRONMENT "RAVEN_BACKEND=vulkan")
 	else()
-		# (no Vulkan in the library: only the Metal test is run)
+		# (no Vulkan in the library: only the tests of the others are run)
 		target_compile_definitions(test_render PRIVATE RAVEN_TEST_VULKAN=0)
 		set_tests_properties(test_render PROPERTIES DISABLED TRUE)
 	endif()
@@ -324,15 +329,32 @@ if(RAVEN_BACKEND_VULKAN OR RAVEN_BACKEND_METAL)
 				COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/src/render/metal/generate_shaders.py --check)
 		endif()
 	endif()
+	if(RAVEN_BACKEND_OPENGL)
+		add_test(NAME test_render_opengl COMMAND test_render)
+		set_tests_properties(test_render_opengl PROPERTIES SKIP_RETURN_CODE 77 ENVIRONMENT "RAVEN_BACKEND=opengl")
+		raven_add_test(test_opengl)
+		target_link_libraries(test_opengl PRIVATE ${CMAKE_DL_LIBS})
+		set_tests_properties(test_opengl PROPERTIES SKIP_RETURN_CODE 77)
+		if(RAVEN_BACKEND_VULKAN)
+			target_compile_definitions(test_opengl PRIVATE RAVEN_TEST_VULKAN)
+		endif()
+		if(RAVEN_BACKEND_METAL)
+			target_compile_definitions(test_opengl PRIVATE RAVEN_TEST_METAL)
+		endif()
+	endif()
 endif()
 
 # golden images rendered by the GPU backend, compared with tests/goldens/ (skipped without a GPU, or without goldens of this OS and backend)
-if(RAVEN_BACKEND_VULKAN OR RAVEN_BACKEND_METAL)
+if(RAVEN_BACKEND_VULKAN OR RAVEN_BACKEND_METAL OR RAVEN_BACKEND_OPENGL)
 	raven_add_test(test_golden)
 	target_compile_definitions(test_golden PRIVATE
 		"RAVEN_TEST_GOLDENS=\"${CMAKE_CURRENT_SOURCE_DIR}/goldens\""
 		"RAVEN_TEST_OUTPUT=\"${CMAKE_CURRENT_BINARY_DIR}/golden_failures\"")
 	set_tests_properties(test_golden PROPERTIES SKIP_RETURN_CODE 77)
+	if(RAVEN_BACKEND_OPENGL)
+		add_test(NAME test_golden_opengl COMMAND test_golden)
+		set_tests_properties(test_golden_opengl PROPERTIES SKIP_RETURN_CODE 77 ENVIRONMENT "RAVEN_BACKEND=opengl")
+	endif()
 endif()
 
 # Not a test: prints timings for a large widget tree (see the top of benchmark.c).

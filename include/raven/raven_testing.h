@@ -124,7 +124,7 @@ extern "C" {
 
 	/**
 	 * @return What the goldens of this run are made with, "OS-backend":
-	 * "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+	 * "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
 	 * "null" with the null backend.
 	 */
 	RAVEN_API const char* Rtest_get_platform_tag(void);

@@ -1989,7 +1989,12 @@ export const R_TRUE = 1;
 export const R_INVALID_ID = 0xffffffff;
 
 export enum RBackend {
-	/** The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise. */
+	/**
+	 * The renderer of the platform: WebGL in browser builds, Metal on macOS
+	 * and iOS when it is compiled, Vulkan otherwise. When Vulkan cannot start
+	 * (an older machine, no driver), OpenGL is used instead, with a warning,
+	 * if it is compiled.
+	 */
 	R_BACKEND_DEFAULT = 0,
 	/** Built-in Vulkan renderer. */
 	R_BACKEND_VULKAN = 1,
@@ -2001,6 +2006,8 @@ export enum RBackend {
 	R_BACKEND_WEBGL = 4,
 	/** Built-in Metal renderer (macOS, iOS). */
 	R_BACKEND_METAL = 5,
+	/** Built-in OpenGL 3.3 renderer (Windows, Linux; on macOS, to test it: Apple deprecated OpenGL). */
+	R_BACKEND_OPENGL = 6,
 }
 
 export const R_BACKEND_DEFAULT = RBackend.R_BACKEND_DEFAULT;
@@ -2009,6 +2016,7 @@ export const R_BACKEND_NULL = RBackend.R_BACKEND_NULL;
 export const R_BACKEND_CUSTOM = RBackend.R_BACKEND_CUSTOM;
 export const R_BACKEND_WEBGL = RBackend.R_BACKEND_WEBGL;
 export const R_BACKEND_METAL = RBackend.R_BACKEND_METAL;
+export const R_BACKEND_OPENGL = RBackend.R_BACKEND_OPENGL;
 
 export enum RError {
 	R_NO_ERROR = 0x0070,
@@ -4612,7 +4620,7 @@ export class RInitDesc extends RStruct {
 		return pointer ? new RInitDesc(pointer) : null;
 	}
 
-	/** Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise. */
+	/** Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise (OpenGL when Vulkan cannot start). */
 	get backend(): RBackend {
 		return this._view.getInt32(0, true) as RBackend;
 	}
@@ -6601,7 +6609,7 @@ export class RShareDesc extends RStruct {
 
 /** Passed to the draw callback of a viewport. Sizes are in pixels. */
 export class RViewportDrawInfo extends RStruct {
-	static readonly SIZE = 112;
+	static readonly SIZE = 120;
 
 	constructor(pointer?: Pointer) {
 		super(RViewportDrawInfo.SIZE, pointer);
@@ -6764,6 +6772,14 @@ export class RViewportDrawInfo extends RStruct {
 	}
 	set metal_device(value: Pointer | null) {
 		this._view.setBigUint64(104, BigInt(value ?? 0), true);
+	}
+
+	/** OpenGL and WebGL: the framebuffer object of the frame (GL_FRAMEBUFFER), 0 when it is the back buffer of the window. */
+	get gl_framebuffer(): number {
+		return this._view.getUint32(112, true);
+	}
+	set gl_framebuffer(value: number) {
+		this._view.setUint32(112, value, true);
 	}
 }
 
@@ -20126,7 +20142,7 @@ export function Rtest_set_fake_media(duration: number, width: number, height: nu
 
 /**
  * Returns: What the goldens of this run are made with, "OS-backend":
- * "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+ * "macos-metal", "linux-vulkan", "windows-vulkan", "linux-opengl", "web-webgl"... and
  * "null" with the null backend.
  */
 export function Rtest_get_platform_tag(): string | null {

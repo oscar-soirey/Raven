@@ -16,4 +16,10 @@ leak:libhunspell
 leak:libglib-2.0.so
 leak:libgobject-2.0.so
 leak:libvulkan.so
+leak:libEGL.so
+leak:libEGL_mesa.so
+leak:libGLX_mesa.so
+leak:libgallium
+leak:swrast_dri.so
+leak:libLLVM
 leak:libatspi.so

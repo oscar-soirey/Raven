@@ -18,8 +18,8 @@ wants to read, debug or extend it.
 │          textures, renderer  │            clipboard        │
 │   ├─ vulkan/                 │   ├─ win32/                 │
 │   ├─ metal/                  │   ├─ x11/                   │
-│   └─ null/                   │   │                         │
-│                              │   ├─ wayland/               │
+│   ├─ opengl/, webgl/         │   │                         │
+│   └─ null/                   │   ├─ wayland/               │
 │                              │   ├─ cocoa/                 │
 │                              │   └─ null/                  │
 ├──────────────────────────────┴─────────────────────────────┤
@@ -232,6 +232,27 @@ same steps with the same shaders ported to MSL, compiled at run time from
   Textures can wrap an image view of the application or export their memory.
 - `vk_frame.c`: two frames in flight per window, each with a persistently
   mapped instance buffer; viewport callbacks; capture.
+
+## The OpenGL and WebGL backends
+
+`src/render/opengl/` is the OpenGL 3.3 core backend of the desktop, which takes
+the place of a Vulkan that cannot start. It shares its drawing with the WebGL 2
+backend of the browser (`src/render/webgl/`).
+
+- `gl_draw.c` draws a frame: programs, textures, instances, clipping, glass,
+  effects, viewport callbacks, capture. It is compiled for both. The shaders are
+  the Vulkan ones, adapted by `webgl/generate_shaders.py`; the `#version` line
+  and the precisions are added when they are compiled. The glass is blurred as
+  in `vk_glass.c`, from a copy of the frame.
+- `gl_api.h` lists the functions of OpenGL that are used, as a table filled at
+  run time by `gl_loader.c`; in the browser it includes the GLES 3 header.
+- `gl_context.h` is what a system gives: a context, a surface per window,
+  present. `gl_context_wgl.c` (Windows), `gl_context_egl.c` (X11, Wayland, and
+  no window at all for headless runs) and `gl_context_cocoa.m` (CGL, presenting
+  IOSurfaces) open the libraries at run time and declare what they use.
+- `gl_backend.c` is the table of functions. All windows share one context, made
+  current on the render thread. A frame goes straight to the back buffer when it
+  can, or through a texture (headless, capture, macOS, a window being resized).
 
 Objects are destroyed after waiting for the frames that may use them
 (`rvn_vk_wait_frames`); this only happens on rare events (a texture is
@@ -661,13 +682,14 @@ for the glass themes.
 | `test_markdown` | parsing, layout, links, the Markdown language of the editor |
 | `test_tools` | color picker, timeline, node graph (links pulled with the mouse, widgets inside zoomed nodes), background blur, windows seen through, tags made by code, destroy callback, image decoding |
 | `test_render` | real frames through Vulkan, pixels compared (shapes, clipping, textures, text, glass, materials, curves, blur, node graph); skipped without a Vulkan driver |
+| `test_render_opengl`, `test_golden_opengl`, `test_opengl` | the same frames through OpenGL, compared with the goldens of Metal; how the backend is chosen, viewport callbacks, a window compared with Metal and Vulkan |
 | `test_web` | `raven_web`: JSON and base64 always; with a browser of the Chromium family, pages, scripts, messages, input and history (skipped without one) |
 | `test_headless` | the tree as JSON, scripts that pass and scripts that fail (`Rtest_run_script`) |
 | `headless_cli_*`, `example_headless_hello` | an ordinary application driven from outside by the environment: the tree, a script, the exit codes, the pictures (with a GPU) |
 | `designer_script` | the designer adding, moving, wrapping, undoing, and checking its XML |
 | `bindings_up_to_date`, `binding_cpp`, `binding_python`, `binding_rust`, `binding_go` | the bindings match the headers; their examples run (the last three need the shared library and their tools) |
 
-All but `test_render` run with the null platform and the null backend: no
+All but the tests of the renderers run with the null platform and the null backend: no
 display, no GPU (`test_web` starts a hidden browser when it finds one). Every test program also fails when a block is still
 allocated after `Rshutdown`. Input is injected with `Rwindow_inject_mouse_move`, `Rwindow_inject_key`...,
 which follow the same path as real events.
