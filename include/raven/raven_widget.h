@@ -151,6 +151,8 @@ typedef enum RWidgetType{
 	R_WIDGET_RICH_TEXT_EDITOR,
 	/** The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND). */
 	R_WIDGET_VIDEO_VIEW,
+	/** A Lottie animation (Bodymovin JSON from After Effects or LottieFiles), played (raven_controls.h). */
+	R_WIDGET_LOTTIE_VIEW,
 
 	R_WIDGET_LAST_
 }RWidgetType;
