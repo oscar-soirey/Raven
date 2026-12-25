@@ -766,6 +766,139 @@ jobs:
           brew style local/raven-ci/raven-gui
           brew audit --new --strict --formula local/raven-ci/raven-gui
 
+  # ---------------------------------------------------------------------------
+  #  Packages of the bindings that hold the library (bindings/package.sh): the
+  #  wheels, the NuGet package and the jar, with the library of the three
+  #  systems, as they are to be published. Then each is installed and run on
+  #  each system, from the package alone: a library that is missing (#316) or
+  #  that does not load fails here, not at the users.
+  #
+  #  The library for Linux is built on glibc 2.28 (the manylinux_2_28 image):
+  #  the one of the build job needs the glibc of the runner, newer than the
+  #  one of most distributions.
+  # ---------------------------------------------------------------------------
+  bindings-linux:
+    name: bindings (library for Linux)
+    runs-on: ubuntu-latest
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vulkan headers (only the headers are needed; nothing is linked)
+        uses: actions/checkout@v4
+        with:
+          repository: KhronosGroup/Vulkan-Headers
+          ref: ${{ env.VULKAN_HEADERS_TAG }}
+          path: _vulkan-headers
+
+      - name: Library
+        run: |
+          dnf install -y libX11-devel
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DRAVEN_BUILD_SHARED=ON \
+            -DRAVEN_BUILD_TESTS=OFF \
+            -DRAVEN_BUILD_EXAMPLES=OFF \
+            -DRAVEN_BUILD_TOOLS=OFF \
+            -DRAVEN_VULKAN_INCLUDE_DIR="$PWD/_vulkan-headers/include"
+          cmake --build build --parallel
+          cmake --install build --prefix linux
+          tar czf bindings-linux.tar.gz linux
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bindings-linux
+          path: bindings-linux.tar.gz
+          if-no-files-found: error
+
+  bindings:
+    name: bindings (packages)
+    needs: [build, bindings-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{raven-windows-msvc-x64-shared,raven-macos-universal-shared,bindings-linux}"
+          path: _libraries
+          merge-multiple: true
+      - name: Packages
+        run: |
+          cd _libraries
+          unzip -q raven-windows-msvc-x64-shared.zip
+          tar xzf raven-macos-universal-shared.tar.gz
+          tar xzf bindings-linux.tar.gz
+          cd ..
+          bindings/package.sh --windows _libraries/raven-windows-msvc-x64-shared \
+            --linux _libraries/linux --macos _libraries/raven-macos-universal-shared
+          # the wheel is named after the newest glibc its library asks for: 2.28 at most
+          glibc=$(ls dist/bindings/pypi | sed -n 's/.*manylinux_2_\([0-9]*\)_x86_64.whl/\1/p')
+          test "$glibc" -le 28
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raven-bindings-packages
+          path: |
+            dist/bindings/pypi/*.whl
+            dist/bindings/nuget/*.nupkg
+            dist/bindings/maven/*.jar
+          if-no-files-found: error
+
+  bindings-test:
+    name: bindings (${{ matrix.name }})
+    needs: [bindings]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux,   os: ubuntu-latest }
+          - { name: macos,   os: macos-latest }
+          - { name: windows, os: windows-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: raven-bindings-packages
+          path: packages
+      - name: Python
+        run: |
+          python -m pip install --no-index --find-links packages/pypi raven-gui
+          python tests/package/bindings/smoke.py
+      - name: C#
+        working-directory: tests/package/bindings/nuget
+        run: |
+          export RAVEN_NUGET="${{ github.workspace }}/packages/nuget"
+          dotnet run
+      - name: Java
+        run: |
+          jar=$(ls packages/maven/raven-gui-*.jar | grep -v -e -sources -e -javadoc)
+          java --enable-native-access=ALL-UNNAMED -cp "$jar" tests/package/bindings/Smoke.java
+      - name: Python on an older system (Debian 11, glibc 2.31)
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm -v "$PWD:/raven:ro" python:3.11-slim-bullseye sh -c \
+            "pip install --no-index --find-links /raven/packages/pypi raven-gui && python /raven/tests/package/bindings/smoke.py"
+
   # The addon of the Node.js binding links node.lib on Windows, which CMake downloads
   # for the node of the runner; then binding_node runs its example with the DLL.
   node-windows:
@@ -1096,12 +1229,12 @@ jobs:
   release:
     name: release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, metal, build, packages, mingw, installer, ios-simulator, android]
+    needs: [test, metal, build, packages, bindings-test, mingw, installer, ios-simulator, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      # the packages, the installers and the APK (raven-*), not the screenshots of the
+      # the packages (those of the bindings too), the installers and the APK (raven-*), not the screenshots of the
       # simulator and emulator jobs
       - uses: actions/download-artifact@v4
         with:
@@ -1112,6 +1245,9 @@ jobs:
       - name: Checksums
         run: |
           cd packages
+          # (the packages of the bindings come in a folder per registry)
+          mv pypi/* nuget/* maven/* .
+          rmdir pypi nuget maven
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 

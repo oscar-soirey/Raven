@@ -1,0 +1,15 @@
+<!-- A program that uses the NuGet package of Raven, from the folder given in RAVEN_NUGET and nowhere else:
+     a published version must not hide the one under test. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <RestoreSources>$(RAVEN_NUGET)</RestoreSources>
+    <RestorePackagesPath>$(MSBuildProjectDirectory)/obj/packages</RestorePackagesPath>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Raven.Gui" Version="*" />
+  </ItemGroup>
+</Project>

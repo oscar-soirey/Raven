@@ -3,14 +3,16 @@
 
     dotnet pack bindings/csharp/Raven.Gui.csproj -c Release -o dist
 
-  bindings\package.bat does all of this. By hand: put the shared library of
-  each platform in native/ first:
+  bindings/package.sh (or bindings\package.bat) does all of this. By hand: put
+  the shared library of each platform in native/ first:
 
     native/win-x64/raven.dll
     native/linux-x64/libraven.so
     native/osx/libraven.dylib       (universal: arm64 + x86_64)
 
-  A platform whose folder is empty is simply left out of the package.
+  All three are needed: without one, the package installs well there and fails
+  when the program starts (#316). -p:RavenPartial=true makes it all the same, to
+  try it on one machine.
   The package holds Raven.dll (the bindings, netstandard2.0) and the native
   libraries under runtimes/<rid>/native/ (copied beside the program by the
   .NET SDK).
@@ -56,5 +58,11 @@
     <None Include="native/linux-x64/libraven.so" Condition="Exists('native/linux-x64/libraven.so')" Pack="true" PackagePath="runtimes/linux-x64/native/" />
     <None Include="native/osx/libraven.dylib" Condition="Exists('native/osx/libraven.dylib')" Pack="true" PackagePath="runtimes/osx/native/" />
   </ItemGroup>
+
+  <Target Name="RavenEveryPlatform" BeforeTargets="GenerateNuspec" Condition="'$(RavenPartial)' != 'true'">
+    <Error Condition="!Exists('native/win-x64/raven.dll')" Text="native/win-x64/raven.dll is missing: the package would not work on Windows (-p:RavenPartial=true to make it anyway)." />
+    <Error Condition="!Exists('native/linux-x64/libraven.so')" Text="native/linux-x64/libraven.so is missing: the package would not work on Linux (-p:RavenPartial=true to make it anyway)." />
+    <Error Condition="!Exists('native/osx/libraven.dylib')" Text="native/osx/libraven.dylib is missing: the package would not work on macOS (-p:RavenPartial=true to make it anyway)." />
+  </Target>
 
 </Project>
