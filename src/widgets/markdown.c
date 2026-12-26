@@ -1302,15 +1302,65 @@ static float rvn_md_flow(rvn_md_layout_t* layout, uint32_t first_span, uint32_t 
 			word_width = rvn_text_width(font->font, font->size, text + at, (int)(word_end - at));
 			full_width = word_width + rvn_text_width(font->font, font->size, text + word_end, (int)(next - word_end));
 
-			if (width > 0.0f && pen > 0.0f && pen + word_width > width + 0.5f) {
-				y += rvn_md_end_line(layout, line_first, x0, y, width, pen, align, plain.height, plain.base, bases, heights);
-				line_first = md->run_count;
-				pen = 0.0f;
-				run = NULL;
-				/* (the spaces a line was cut on do not start the next one) */
-				if (word_end == at) {
+			if (width > 0.0f && pen + word_width > width + 0.5f) {
+				if (pen > 0.0f && word_width <= width + 0.5f) {
+					y += rvn_md_end_line(layout, line_first, x0, y, width, pen, align, plain.height, plain.base, bases, heights);
+					line_first = md->run_count;
+					pen = 0.0f;
+					run = NULL;
+					/* (the spaces a line was cut on do not start the next one) */
+					if (word_end == at) {
+						at = next;
+						continue;
+					}
+				} else if (word_end == at) {
+					if (pen > 0.0f) {
+						y += rvn_md_end_line(layout, line_first, x0, y, width, pen, align, plain.height, plain.base, bases, heights);
+						line_first = md->run_count;
+						pen = 0.0f;
+						run = NULL;
+					}
 					at = next;
 					continue;
+				} else {
+					uint32_t chunk = at;
+					float chunk_w = 0.0f;
+					while (chunk < word_end) {
+						uint32_t char_len = 1;
+						unsigned char lead = (unsigned char)text[chunk];
+						float cw;
+						if ((lead & 0xE0u) == 0xC0u) char_len = 2;
+						else if ((lead & 0xF0u) == 0xE0u) char_len = 3;
+						else if ((lead & 0xF8u) == 0xF0u) char_len = 4;
+						if (chunk + char_len > word_end) char_len = word_end - chunk;
+						cw = rvn_text_width(font->font, font->size, text + chunk, (int)char_len);
+						if (pen + chunk_w + cw > width + 0.5f) break;
+						chunk_w += cw;
+						chunk += char_len;
+					}
+					if (chunk == at && pen > 0.0f) {
+						y += rvn_md_end_line(layout, line_first, x0, y, width, pen, align, plain.height, plain.base, bases, heights);
+						line_first = md->run_count;
+						pen = 0.0f;
+						run = NULL;
+						continue;
+					}
+					if (chunk == at) {
+						uint32_t char_len = 1;
+						unsigned char lead = (unsigned char)text[chunk];
+						if ((lead & 0xE0u) == 0xC0u) char_len = 2;
+						else if ((lead & 0xF0u) == 0xE0u) char_len = 3;
+						else if ((lead & 0xF8u) == 0xF0u) char_len = 4;
+						if (chunk + char_len > word_end) char_len = word_end - chunk;
+						chunk_w = rvn_text_width(font->font, font->size, text + chunk, (int)char_len);
+						chunk += char_len;
+					}
+					if (chunk < word_end) {
+						word_end = chunk;
+						next = chunk;
+						word_width = chunk_w;
+						full_width = chunk_w;
+					}
 				}
 			}
 			if (!run || md->run_count - line_first >= RVN_MD_LINE_RUNS) {
