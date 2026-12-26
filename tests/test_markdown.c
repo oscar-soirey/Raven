@@ -451,6 +451,32 @@ static void test_code_selection_and_copy(void) {
 	CHECK_STR(Rclipboard_get_text(), "graph LR\n  A --> B");
 }
 
+static void test_utf8_wrap(void) {
+	static const char* const cjk =
+		"这是一段没有空格的中文长文本用于测试自动换行是否会在宽度超出时正确按完整的UTF8字符边界换行而不会截断内容或破坏编码";
+	static const char* const long_ascii =
+		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+	float one_line, x, y, w, h;
+	Rid label;
+
+	label = markdown_label("one line");
+	one_line = height_of(label);
+
+	/* A long run of CJK characters without spaces wraps without splitting UTF-8 sequences */
+	label = markdown_label(cjk);
+	Rwidget_get_rect(label, &x, &y, &w, &h);
+	CHECK(h > one_line * 1.8f);
+	CHECK(w <= 400.5f);
+	CHECK_STR(Rlabel_get_plain_text(label), cjk);
+
+	/* A single ASCII token wider than the container wraps across multiple lines */
+	label = markdown_label(long_ascii);
+	Rwidget_get_rect(label, &x, &y, &w, &h);
+	CHECK(h > one_line * 1.8f);
+	CHECK(w <= 400.5f);
+	CHECK_STR(Rlabel_get_plain_text(label), long_ascii);
+}
+
 int main(void) {
 	if (!test_init(0)) {
 		printf("test_markdown: cannot initialize Raven\n");
@@ -464,6 +490,7 @@ int main(void) {
 	RUN(test_editor);
 	RUN(test_unclosed_marks);
 	RUN(test_code_selection_and_copy);
+	RUN(test_utf8_wrap);
 	Rwindow_destroy(g_window);
 	Rshutdown();
 	return test_report("test_markdown");
