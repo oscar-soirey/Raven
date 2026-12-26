@@ -2193,7 +2193,7 @@ static void rvn_window_text(rvn_window_t* window, uint32_t codepoint) {
 }
 
 static void rvn_window_resized(rvn_window_t* window, int width_px, int height_px, float platform_scale) {
-	float scale = (platform_scale > 0.0f ? platform_scale : 1.0f) * g_rvn.ui_scale;
+	float scale = (window->window_flags & R_WINDOW_PIXEL_EXACT) ? 1.0f : (platform_scale > 0.0f ? platform_scale : 1.0f) * g_rvn.ui_scale;
 	rvn_vec2_t size;
 	if (window->width_px == width_px && window->height_px == height_px && window->scale == scale) return;
 	window->width_px = width_px;
@@ -2679,8 +2679,8 @@ Rid Rwindow_create(const char* title, int width, int height, Ruint flags) {
 		flags &= ~(Ruint)(R_WINDOW_MAXIMIZED | R_WINDOW_CUSTOM_HEADER);
 	}
 	desc.title = window->title;
-	desc.width = (int)((float)width * g_rvn.ui_scale + 0.5f);
-	desc.height = (int)((float)height * g_rvn.ui_scale + 0.5f);
+	desc.width = (flags & R_WINDOW_PIXEL_EXACT) ? width : (int)((float)width * g_rvn.ui_scale + 0.5f);
+	desc.height = (flags & R_WINDOW_PIXEL_EXACT) ? height : (int)((float)height * g_rvn.ui_scale + 0.5f);
 	/* (a splash screen is made hidden whatever was asked, so that it never shows before it is centered) */
 	desc.flags = (flags & R_WINDOW_SPLASH_SCREEN) ? (flags | R_WINDOW_HIDDEN) : flags;
 	desc.user = window;
@@ -2693,7 +2693,7 @@ Rid Rwindow_create(const char* title, int width, int height, Ruint flags) {
 		return R_INVALID_ID;
 	}
 	g_rvn.platform->window_get_size(window->platform, &window->width_px, &window->height_px);
-	window->scale = g_rvn.platform->window_get_scale(window->platform) * g_rvn.ui_scale;
+	window->scale = (flags & R_WINDOW_PIXEL_EXACT) ? 1.0f : g_rvn.platform->window_get_scale(window->platform) * g_rvn.ui_scale;
 	if (window->scale <= 0.0f) window->scale = 1.0f;
 
 	memset(&native, 0, sizeof(native));
@@ -2712,6 +2712,9 @@ Rid Rwindow_create(const char* title, int width, int height, Ruint flags) {
 	window->needs_paint = R_TRUE;
 	window->visible = (flags & R_WINDOW_HIDDEN) == 0;
 	window->window_flags = flags;
+	window->click_through = (flags & R_WINDOW_CLICK_THROUGH) ? R_TRUE : R_FALSE;
+	window->no_activate = (flags & R_WINDOW_NO_ACTIVATE) ? R_TRUE : R_FALSE;
+	window->exclude_capture = (flags & R_WINDOW_EXCLUDE_CAPTURE) ? R_TRUE : R_FALSE;
 	window->transparent = native.transparent != 0;
 	if (flags & R_WINDOW_TRANSPARENT) {
 		/* seen through from the start; Rwindow_set_backdrop says what the OS puts behind */
@@ -2722,7 +2725,7 @@ Rid Rwindow_create(const char* title, int width, int height, Ruint flags) {
 		}
 	}
 	window->state = g_rvn.platform->window_get_state(window->platform);
-	window->active = R_TRUE;
+	window->active = (flags & R_WINDOW_NO_ACTIVATE) ? R_FALSE : R_TRUE;
 	g_rvn.had_window = R_TRUE;
 	if (flags & R_WINDOW_SPLASH_SCREEN) {
 		if (g_rvn.platform->window_center) g_rvn.platform->window_center(window->platform);
@@ -2884,6 +2887,51 @@ int Rwindow_set_topmost(Rid id, int topmost) {
 	RVN_WINDOW(window, id, R_FALSE);
 	if (!g_rvn.platform->window_set_topmost) return R_FALSE;
 	return g_rvn.platform->window_set_topmost(window->platform, topmost ? R_TRUE : R_FALSE);
+}
+
+int Rwindow_set_click_through(Rid id, int enabled) {
+	RVN_WINDOW(window, id, R_FALSE);
+	enabled = enabled ? R_TRUE : R_FALSE;
+	if (!g_rvn.platform->window_set_click_through || !g_rvn.platform->window_set_click_through(window->platform, enabled)) return R_FALSE;
+	window->click_through = enabled;
+	if (enabled) window->window_flags |= R_WINDOW_CLICK_THROUGH;
+	else window->window_flags &= ~(Ruint)R_WINDOW_CLICK_THROUGH;
+	return R_TRUE;
+}
+
+int Rwindow_get_click_through(Rid id) {
+	RVN_WINDOW(window, id, R_FALSE);
+	return window->click_through;
+}
+
+int Rwindow_set_no_activate(Rid id, int enabled) {
+	RVN_WINDOW(window, id, R_FALSE);
+	enabled = enabled ? R_TRUE : R_FALSE;
+	if (!g_rvn.platform->window_set_no_activate || !g_rvn.platform->window_set_no_activate(window->platform, enabled)) return R_FALSE;
+	window->no_activate = enabled;
+	if (enabled) window->window_flags |= R_WINDOW_NO_ACTIVATE;
+	else window->window_flags &= ~(Ruint)R_WINDOW_NO_ACTIVATE;
+	return R_TRUE;
+}
+
+int Rwindow_get_no_activate(Rid id) {
+	RVN_WINDOW(window, id, R_FALSE);
+	return window->no_activate;
+}
+
+int Rwindow_set_excluded_from_capture(Rid id, int excluded) {
+	RVN_WINDOW(window, id, R_FALSE);
+	excluded = excluded ? R_TRUE : R_FALSE;
+	if (!g_rvn.platform->window_set_excluded_from_capture || !g_rvn.platform->window_set_excluded_from_capture(window->platform, excluded)) return R_FALSE;
+	window->exclude_capture = excluded;
+	if (excluded) window->window_flags |= R_WINDOW_EXCLUDE_CAPTURE;
+	else window->window_flags &= ~(Ruint)R_WINDOW_EXCLUDE_CAPTURE;
+	return R_TRUE;
+}
+
+int Rwindow_get_excluded_from_capture(Rid id) {
+	RVN_WINDOW(window, id, R_FALSE);
+	return window->exclude_capture;
 }
 
 int Rwindow_set_owner(Rid id, Rid owner_id) {
@@ -3660,7 +3708,7 @@ void Rset_ui_scale(float scale) {
 		float platform_scale;
 		if (!window || window->dead || !window->platform) continue;
 		platform_scale = g_rvn.platform->window_get_scale(window->platform);
-		window->scale = (platform_scale > 0.0f ? platform_scale : 1.0f) * g_rvn.ui_scale;
+		window->scale = (window->window_flags & R_WINDOW_PIXEL_EXACT) ? 1.0f : (platform_scale > 0.0f ? platform_scale : 1.0f) * g_rvn.ui_scale;
 		rvn_window_close_popups(window);
 	}
 	rvn_invalidate_all_windows();
