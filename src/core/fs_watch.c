@@ -1,6 +1,7 @@
 /**
  * Raven - core/fs_watch.c
- * Native file-change notifications for Windows, macOS and Linux.
+ * Native file-change notifications for Windows, macOS and Linux, and for
+ * the BSDs through libinotify (the build option RAVEN_INOTIFY).
  *
  * The OS monitors containing directories rather than repeatedly calling stat
  * on every file. A directory event is narrowed back to the paths Raven has
@@ -9,6 +10,11 @@
 #include "fs_watch.h"
 #include "fs.h"
 #include "thread.h"
+
+/* inotify: in the kernel of Linux; on kqueue, from libinotify, on the BSDs (RAVEN_INOTIFY) */
+#if defined(__linux__) || (defined(RAVEN_INOTIFY) && !defined(__APPLE__) && !defined(_WIN32))
+#define RVN_FS_INOTIFY 1
+#endif
 
 #if defined(__EMSCRIPTEN__)
 int rvn_fs_watch_start(rvn_fs_watch_callback_t callback, void* user) {
@@ -29,7 +35,7 @@ void rvn_fs_watch_stop(void) {}
 #include <fcntl.h>
 #include <unistd.h>
 #include <errno.h>
-#elif defined(__linux__)
+#elif defined(RVN_FS_INOTIFY)
 #include <sys/inotify.h>
 #include <poll.h>
 #include <unistd.h>
@@ -64,7 +70,7 @@ typedef struct rvn_fs_watch_dir_t {
 #elif defined(__APPLE__)
     int fd;
     struct kevent event;
-#elif defined(__linux__)
+#elif defined(RVN_FS_INOTIFY)
     int descriptor;
 #endif
     struct rvn_fs_watch_dir_t* next;
@@ -82,7 +88,7 @@ static struct {
 #if defined(__APPLE__)
     int queue_fd;
     rvn_thread_t thread;
-#elif defined(__linux__)
+#elif defined(RVN_FS_INOTIFY)
     int inotify_fd;
     rvn_thread_t thread;
 #endif
@@ -202,7 +208,7 @@ static void rvn_fs_watch_thread(void* unused) {
     }
 }
 
-#elif defined(__linux__)
+#elif defined(RVN_FS_INOTIFY)
 static void rvn_fs_watch_thread(void* unused) {
     uint8_t buffer[16384];
     RVN_UNUSED(unused);
@@ -264,7 +270,7 @@ int rvn_fs_watch_start(rvn_fs_watch_callback_t callback, void* user) {
     g_fs_watch.mutex_ready = R_TRUE;
     g_fs_watch.callback = callback;
     g_fs_watch.user = user;
-#if defined(__linux__)
+#if defined(RVN_FS_INOTIFY)
     g_fs_watch.inotify_fd = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
     if (g_fs_watch.inotify_fd < 0) {
         rvn_mutex_destroy(&g_fs_watch.mutex);
@@ -286,7 +292,7 @@ int rvn_fs_watch_start(rvn_fs_watch_callback_t callback, void* user) {
         return R_FALSE;
     }
 #endif
-#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__linux__)
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(RVN_FS_INOTIFY)
     /* Not every POSIX OS has inotify or Apple's vnode extensions. Tell the
        caller to use its compatibility fallback instead of silently missing changes. */
     rvn_mutex_destroy(&g_fs_watch.mutex);
@@ -369,7 +375,7 @@ int rvn_fs_watch_add(const char* path) {
                 return R_FALSE;
             }
         }
-#elif defined(__linux__)
+#elif defined(RVN_FS_INOTIFY)
         dir->descriptor = inotify_add_watch(g_fs_watch.inotify_fd, directory,
             IN_CLOSE_WRITE | IN_MODIFY | IN_ATTRIB | IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO |
             IN_DELETE_SELF | IN_MOVE_SELF);
@@ -454,7 +460,7 @@ void rvn_fs_watch_stop(void) {
         kevent(g_fs_watch.queue_fd, &wake_event, 1, NULL, 0, NULL);
     }
     if (g_fs_watch.started) rvn_thread_join(&g_fs_watch.thread);
-#elif defined(__linux__)
+#elif defined(RVN_FS_INOTIFY)
     /* (the thread sees the flag within a quarter of a second: its descriptor is closed once it is gone) */
     if (g_fs_watch.started) rvn_thread_join(&g_fs_watch.thread);
     if (g_fs_watch.inotify_fd >= 0) close(g_fs_watch.inotify_fd);
@@ -478,7 +484,7 @@ void rvn_fs_watch_stop(void) {
 #elif defined(__APPLE__)
         if (dir->fd >= 0) close(dir->fd);
         rvn_free(dir->watch_path);
-#elif defined(__linux__)
+#elif defined(RVN_FS_INOTIFY)
         /* All inotify descriptors belong to the shared fd, closed above. */
         RVN_UNUSED(dir->descriptor);
 #endif
@@ -488,7 +494,7 @@ void rvn_fs_watch_stop(void) {
     }
 #if defined(__APPLE__)
     if (g_fs_watch.queue_fd >= 0) close(g_fs_watch.queue_fd);
-#elif defined(__linux__)
+#elif defined(RVN_FS_INOTIFY)
     /* fd closed above */
 #endif
     if (g_fs_watch.mutex_ready) rvn_mutex_destroy(&g_fs_watch.mutex);

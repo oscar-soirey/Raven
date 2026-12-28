@@ -45,8 +45,15 @@
 #include <poll.h>
 #include <stdbool.h>
 #include <sys/mman.h>
-#include <sys/timerfd.h>
 #include <time.h>
+
+/* the key repeat waits on a timerfd (Linux) or on a kqueue timer (the BSDs, which have kqueue and not always timerfd) */
+#if !defined(__linux__)
+#define RVN_WL_KQUEUE 1
+#include <sys/event.h>
+#else
+#include <sys/timerfd.h>
+#endif
 #include <unistd.h>
 
 /* ---------------------------------------------------------------------------
@@ -516,7 +523,9 @@ static struct {
 	uint32_t mod_shift, mod_ctrl, mod_alt, mod_super;
 	uint32_t modifiers;
 	int repeat_rate, repeat_delay;
-	int repeat_fd;
+	int repeat_fd;                /* a timerfd, or a kqueue with one timer: readable when the timer fired */
+	int repeat_interval_ms;       /* kqueue: the period, armed when the first delay has passed */
+	int repeat_periodic;
 	uint32_t repeat_key;          /* Linux key code being repeated, 0 for none */
 	uint8_t keys_down[(R_KEY_COUNT + 7) / 8];
 
@@ -1418,21 +1427,83 @@ static void rvn_wl_key_text(rvn_pwindow_t* window, uint32_t keycode) {
 	rvn_wl_emit_text(window, g_xkb.state_key_get_utf32(g_wl.xkb_state, keycode));
 }
 
-static void rvn_wl_repeat_arm(uint32_t keycode) {
+/* ---- the repeat timer: a descriptor that poll() sees readable when it fired ---- */
+
+#if defined(RVN_WL_KQUEUE)
+static int rvn_wl_repeat_open(void) {
+	int fd = kqueue();
+	if (fd >= 0) fcntl(fd, F_SETFD, FD_CLOEXEC);
+	return fd;
+}
+
+/*
+ * First after delay_ms, then every interval_ns; delay_ms < 0 stops it. A
+ * kqueue timer has one period (in milliseconds, the unit of every BSD): a
+ * one-shot timer waits the delay, and rvn_wl_repeat_take makes it periodic.
+ */
+static void rvn_wl_repeat_set(long delay_ms, long interval_ns) {
+	struct kevent change;
+	g_wl.repeat_periodic = R_FALSE;
+	g_wl.repeat_interval_ms = interval_ns > 0 ? rvn_maxi(1, (int)(interval_ns / 1000000L)) : 0;
+	if (delay_ms < 0) {
+		/* (ENOENT when no timer is armed) */
+		EV_SET(&change, 1, EVFILT_TIMER, EV_DELETE, 0, 0, NULL);
+		kevent(g_wl.repeat_fd, &change, 1, NULL, 0, NULL);
+		return;
+	}
+	EV_SET(&change, 1, EVFILT_TIMER, EV_ADD | EV_ONESHOT, 0, rvn_maxi(1, (int)delay_ms), NULL);
+	kevent(g_wl.repeat_fd, &change, 1, NULL, 0, NULL);
+}
+
+/* The periods that went by since the last call, 0 for none. */
+static uint64_t rvn_wl_repeat_take(void) {
+	struct kevent event, change;
+	struct timespec now = { 0, 0 };
+	if (kevent(g_wl.repeat_fd, NULL, 0, &event, 1, &now) != 1) return 0;
+	if (!g_wl.repeat_periodic && g_wl.repeat_interval_ms > 0) {
+		/* the delay passed: the period from now on */
+		g_wl.repeat_periodic = R_TRUE;
+		EV_SET(&change, 1, EVFILT_TIMER, EV_ADD, 0, g_wl.repeat_interval_ms, NULL);
+		kevent(g_wl.repeat_fd, &change, 1, NULL, 0, NULL);
+	}
+	return event.data > 0 ? (uint64_t)event.data : 1u;
+}
+#else
+static int rvn_wl_repeat_open(void) {
+	return timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
+}
+
+/* First after delay_ms, then every interval_ns; delay_ms < 0 stops it. */
+static void rvn_wl_repeat_set(long delay_ms, long interval_ns) {
 	struct itimerspec spec;
-	if (g_wl.repeat_fd < 0) return;
 	memset(&spec, 0, sizeof(spec));
-	g_wl.repeat_key = 0;
-	if (keycode && g_wl.repeat_rate > 0 && g_wl.keymap && g_xkb.keymap_key_repeats(g_wl.keymap, keycode)) {
-		long interval_ns = 1000000000L / g_wl.repeat_rate;
-		g_wl.repeat_key = keycode;
-		spec.it_value.tv_sec = g_wl.repeat_delay / 1000;
-		spec.it_value.tv_nsec = (long)(g_wl.repeat_delay % 1000) * 1000000L;
+	if (delay_ms >= 0) {
+		spec.it_value.tv_sec = delay_ms / 1000;
+		spec.it_value.tv_nsec = (delay_ms % 1000) * 1000000L;
 		if (spec.it_value.tv_sec == 0 && spec.it_value.tv_nsec == 0) spec.it_value.tv_nsec = 1;
 		spec.it_interval.tv_sec = interval_ns / 1000000000L;
 		spec.it_interval.tv_nsec = interval_ns % 1000000000L;
 	}
 	timerfd_settime(g_wl.repeat_fd, 0, &spec, NULL);
+}
+
+/* The periods that went by since the last call, 0 for none. */
+static uint64_t rvn_wl_repeat_take(void) {
+	uint64_t count = 0;
+	if (read(g_wl.repeat_fd, &count, sizeof(count)) != (ssize_t)sizeof(count)) return 0;
+	return count;
+}
+#endif
+
+static void rvn_wl_repeat_arm(uint32_t keycode) {
+	if (g_wl.repeat_fd < 0) return;
+	g_wl.repeat_key = 0;
+	if (keycode && g_wl.repeat_rate > 0 && g_wl.keymap && g_xkb.keymap_key_repeats(g_wl.keymap, keycode)) {
+		g_wl.repeat_key = keycode;
+		rvn_wl_repeat_set(g_wl.repeat_delay, 1000000000L / g_wl.repeat_rate);
+	} else {
+		rvn_wl_repeat_set(-1, 0);
+	}
 }
 
 static void rvn_wl_key_press(rvn_pwindow_t* window, uint32_t keycode, int repeat) {
@@ -1449,8 +1520,8 @@ static void rvn_wl_key_press(rvn_pwindow_t* window, uint32_t keycode, int repeat
 
 /* The repeat timer fired: as many presses as periods went by. */
 static void rvn_wl_repeat_fire(void) {
-	uint64_t count = 0;
-	if (g_wl.repeat_fd < 0 || read(g_wl.repeat_fd, &count, sizeof(count)) != (ssize_t)sizeof(count)) return;
+	uint64_t count;
+	if (g_wl.repeat_fd < 0 || (count = rvn_wl_repeat_take()) == 0) return;
 	if (!g_wl.repeat_key || !g_wl.keyboard_window) return;
 	if (count > 8) count = 8;
 	while (count-- > 0 && g_wl.repeat_key && g_wl.keyboard_window) rvn_wl_key_press(g_wl.keyboard_window, g_wl.repeat_key, R_TRUE);
@@ -2752,7 +2823,7 @@ static int rvn_wl_init(rvn_pevent_handler_t handler, rvn_pregion_handler_t regio
 	 * whose windows all draw their own header.
 	 */
 
-	g_wl.repeat_fd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
+	g_wl.repeat_fd = rvn_wl_repeat_open();
 	if (pipe(g_wl.wake_pipe) == 0) {
 		for (i = 0; i < 2; i++) {
 			fcntl(g_wl.wake_pipe[i], F_SETFL, fcntl(g_wl.wake_pipe[i], F_GETFL, 0) | O_NONBLOCK);
