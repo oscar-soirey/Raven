@@ -317,7 +317,14 @@ static void seat_get_touch(struct wl_client* client, struct wl_resource* resourc
 
 static void seat_get_keyboard(struct wl_client* client, struct wl_resource* resource, uint32_t id) {
 	size_t size = strlen(g_keymap) + 1;
+#if defined(__linux__)
 	int fd = (int)memfd_create("keymap", MFD_CLOEXEC);
+#else
+	/* (no memfd_create on every BSD: a temporary file with no name) */
+	FILE* file = tmpfile();
+	int fd = file ? dup(fileno(file)) : -1;
+	if (file) fclose(file);
+#endif
 	C.keyboard = test_create(client, &I_keyboard, (uint32_t)S.resource_get_version(resource), id, NULL);
 	if (fd >= 0 && write(fd, g_keymap, size) == (ssize_t)size) {
 		EVENT(C.keyboard, wl_keyboard, "keymap", 1u, fd, (uint32_t)size);
