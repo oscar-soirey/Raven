@@ -3245,6 +3245,480 @@ void rvn_mm_layout_timeline(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 }
 
 /* ---------------------------------------------------------------------------
+ *  Git graphs
+ * ------------------------------------------------------------------------- */
+
+void rvn_mm_layout_gitgraph(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
+	float k = m->size / 14.0f, margin = 14.0f * k;
+	float top = 0.0f;
+	uint32_t bcount = mm->git_branch_count, ccount = mm->git_commit_count;
+	uint32_t i, j;
+	int vertical = mm->direction == 'T' || mm->direction == 'B';
+	int reverse_axis = mm->direction == 'B';
+	int* sorted = NULL;
+	int* lane_of = NULL;
+	float* cx = NULL;
+	float* cy = NULL;
+	float* lane_pos = NULL;
+	float pill_max_w = 72.0f * k;
+	float commit_d = 16.0f * k;
+	float lane_step = 66.0f * k;
+	float commit_step = 68.0f * k;
+	rvn_text_t text = { NULL, 0, 0 };
+
+	if (bcount == 0) {
+		rvn_mm_fit(mm, margin);
+		return;
+	}
+
+	sorted = (int*)rvn_alloc(sizeof(int) * bcount);
+	lane_of = (int*)rvn_alloc(sizeof(int) * bcount);
+	lane_pos = (float*)rvn_alloc(sizeof(float) * bcount);
+	for (i = 0; i < bcount; i++) sorted[i] = (int)i;
+	/* Stable insertion sort by branch order */
+	for (i = 1; i < bcount; i++) {
+		int cur = sorted[i];
+		int pos = (int)i - 1;
+		while (pos >= 0 && mm->git_branches[sorted[pos]].order > mm->git_branches[cur].order) {
+			sorted[pos + 1] = sorted[pos];
+			pos--;
+		}
+		sorted[pos + 1] = cur;
+	}
+	for (i = 0; i < bcount; i++) {
+		lane_of[sorted[i]] = (int)i;
+		{
+			float lw = rvn_mm_width(m, mm->git_branches[i].name, (int)strlen(mm->git_branches[i].name), R_TRUE) * 0.90f + 26.0f * k;
+			pill_max_w = rvn_maxf(pill_max_w, lw);
+		}
+	}
+	pill_max_w = rvn_minf(pill_max_w, 160.0f * k);
+
+	if (mm->title && mm->title[0]) {
+		rvn_mm_block_t tb = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+		float span_w = vertical ? (float)bcount * rvn_maxf(pill_max_w + 18.0f * k, 110.0f * k) : pill_max_w + (float)(ccount > 0 ? ccount : 2u) * commit_step;
+		rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, 0.0f, 0.0f, rvn_maxf(span_w, tb.w), tb.h, 0.5f, RVN_MM_C_TEXT);
+		ti->bold = 1;
+		ti->text_scale = 1.15f;
+		top = tb.h + 18.0f * k;
+	}
+
+	if (ccount > 0) {
+		cx = (float*)rvn_alloc(sizeof(float) * ccount);
+		cy = (float*)rvn_alloc(sizeof(float) * ccount);
+	}
+
+	if (!vertical) {
+		/* Horizontal left-to-right git graph */
+		float start_x = pill_max_w + 38.0f * k;
+		float rail_end_x = start_x + (float)(ccount > 0 ? ccount - 1u : 0u) * commit_step + 24.0f * k;
+		float pill_h = m->line_height + 10.0f * k;
+
+		for (i = 0; i < bcount; i++) lane_pos[i] = top + 24.0f * k + (float)i * lane_step;
+		for (i = 0; i < ccount; i++) {
+			int lane = lane_of[mm->git_commits[i].branch];
+			cx[i] = start_x + (float)i * commit_step;
+			cy[i] = lane_pos[lane];
+		}
+
+		/* Branch pills & subtle lane guide rails */
+		for (i = 0; i < bcount; i++) {
+			int bidx = sorted[i];
+			uint8_t col = (uint8_t)(RVN_MM_C_SLICE + (i % 12u));
+			float ly = lane_pos[i];
+			rvn_mm_item_t* guide = rvn_mm_add_line(mm, pill_max_w + 6.0f * k, ly, rail_end_x, ly, RVN_MM_LINE_DOTTED, RVN_MM_C_CLUSTER_BORDER);
+			rvn_mm_item_t* pill = rvn_mm_add_shape(mm, RVN_MM_ROUND, 0.0f, ly - pill_h * 0.5f, pill_max_w, pill_h, RVN_MM_C_NODE, col);
+			rvn_mm_item_t* bt;
+			guide->stroke_width = 0.8f * k;
+			pill->stroke_width = 2.0f * k;
+			rvn_mm_add_shape(mm, RVN_MM_CIRCLE, 8.0f * k, ly - 4.0f * k, 8.0f * k, 8.0f * k, col, RVN_MM_C_NONE)->stroke_width = 0.0f;
+			bt = rvn_mm_add_text(mm, mm->git_branches[bidx].name, 20.0f * k, ly - m->line_height * 0.45f, pill_max_w - 24.0f * k, m->line_height * 0.90f, 0.0f, RVN_MM_C_TEXT);
+			bt->bold = 1;
+			bt->text_scale = 0.90f;
+		}
+
+		/* Commit parent & merge/cherry-pick connections */
+		for (i = 0; i < ccount; i++) {
+			const rvn_mm_git_commit_t* c = &mm->git_commits[i];
+			uint8_t bcol = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)lane_of[c->branch] % 12u));
+			if (c->parent1 >= 0 && (uint32_t)c->parent1 < ccount) {
+				float x0 = cx[c->parent1], y0 = cy[c->parent1], x1 = cx[i], y1 = cy[i];
+				uint32_t pstart = mm->point_count;
+				rvn_mm_item_t* path;
+				rvn_mm_add_point(mm, x0, y0);
+				if (fabsf(y1 - y0) < 0.5f) {
+					rvn_mm_add_point(mm, x1, y1);
+				} else {
+					float midx = x0 + (x1 - x0) * 0.5f;
+					rvn_mm_add_cubic(mm, x0, y0, midx, y0, midx, y1, x1, y1);
+				}
+				path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+				path->first_point = pstart;
+				path->point_count = mm->point_count - pstart;
+				path->line = RVN_MM_LINE_SOLID;
+				path->stroke = bcol;
+				path->stroke_width = 2.8f * k;
+			}
+			if (c->parent2 >= 0 && (uint32_t)c->parent2 < ccount) {
+				float x0 = cx[c->parent2], y0 = cy[c->parent2], x1 = cx[i], y1 = cy[i];
+				uint8_t mcol = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)lane_of[mm->git_commits[c->parent2].branch] % 12u));
+				uint32_t pstart = mm->point_count;
+				rvn_mm_item_t* path;
+				rvn_mm_add_point(mm, x0, y0);
+				if (fabsf(y1 - y0) < 0.5f) {
+					float arc_y = y0 - 20.0f * k;
+					rvn_mm_add_cubic(mm, x0, y0, x0 + (x1 - x0) * 0.3f, arc_y, x0 + (x1 - x0) * 0.7f, arc_y, x1, y1);
+				} else {
+					float midx = x0 + (x1 - x0) * 0.5f;
+					rvn_mm_add_cubic(mm, x0, y0, midx, y0, midx, y1, x1, y1);
+				}
+				path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+				path->first_point = pstart;
+				path->point_count = mm->point_count - pstart;
+				path->line = c->op == RVN_MM_GIT_OP_CHERRY_PICK ? RVN_MM_LINE_DOTTED : RVN_MM_LINE_SOLID;
+				path->stroke = mcol;
+				path->stroke_width = c->op == RVN_MM_GIT_OP_CHERRY_PICK ? 2.0f * k : 2.6f * k;
+				if (c->op == RVN_MM_GIT_OP_CHERRY_PICK) path->head_end = RVN_MM_HEAD_ARROW;
+			}
+		}
+	} else {
+		/* Vertical top-to-bottom / bottom-to-top git graph */
+		float col_step = rvn_maxf(pill_max_w + 18.0f * k, 110.0f * k);
+		float pill_h = m->line_height + 10.0f * k;
+		float start_y = top + pill_h + 34.0f * k;
+		float rail_end_y = start_y + (float)(ccount > 0 ? ccount - 1u : 0u) * commit_step + 24.0f * k;
+
+		for (i = 0; i < bcount; i++) lane_pos[i] = pill_max_w * 0.5f + (float)i * col_step;
+		for (i = 0; i < ccount; i++) {
+			int lane = lane_of[mm->git_commits[i].branch];
+			uint32_t row = reverse_axis ? (ccount - 1u - i) : i;
+			cx[i] = lane_pos[lane];
+			cy[i] = start_y + (float)row * commit_step;
+		}
+		for (i = 0; i < bcount; i++) {
+			int bidx = sorted[i];
+			uint8_t col = (uint8_t)(RVN_MM_C_SLICE + (i % 12u));
+			float lx = lane_pos[i];
+			rvn_mm_item_t* guide = rvn_mm_add_line(mm, lx, top + pill_h + 4.0f * k, lx, rail_end_y, RVN_MM_LINE_DOTTED, RVN_MM_C_CLUSTER_BORDER);
+			rvn_mm_item_t* pill = rvn_mm_add_shape(mm, RVN_MM_ROUND, lx - pill_max_w * 0.5f, top, pill_max_w, pill_h, RVN_MM_C_NODE, col);
+			rvn_mm_item_t* bt;
+			guide->stroke_width = 0.8f * k;
+			pill->stroke_width = 2.0f * k;
+			bt = rvn_mm_add_text(mm, mm->git_branches[bidx].name, lx - pill_max_w * 0.5f + 8.0f * k, top + (pill_h - m->line_height * 0.90f) * 0.5f,
+				pill_max_w - 16.0f * k, m->line_height * 0.90f, 0.5f, RVN_MM_C_TEXT);
+			bt->bold = 1;
+			bt->text_scale = 0.90f;
+		}
+		for (i = 0; i < ccount; i++) {
+			const rvn_mm_git_commit_t* c = &mm->git_commits[i];
+			uint8_t bcol = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)lane_of[c->branch] % 12u));
+			if (c->parent1 >= 0 && (uint32_t)c->parent1 < ccount) {
+				float x0 = cx[c->parent1], y0 = cy[c->parent1], x1 = cx[i], y1 = cy[i];
+				uint32_t pstart = mm->point_count;
+				rvn_mm_item_t* path;
+				rvn_mm_add_point(mm, x0, y0);
+				if (fabsf(x1 - x0) < 0.5f) rvn_mm_add_point(mm, x1, y1);
+				else {
+					float midy = y0 + (y1 - y0) * 0.5f;
+					rvn_mm_add_cubic(mm, x0, y0, x0, midy, x1, midy, x1, y1);
+				}
+				path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+				path->first_point = pstart;
+				path->point_count = mm->point_count - pstart;
+				path->line = RVN_MM_LINE_SOLID;
+				path->stroke = bcol;
+				path->stroke_width = 2.8f * k;
+			}
+			if (c->parent2 >= 0 && (uint32_t)c->parent2 < ccount) {
+				float x0 = cx[c->parent2], y0 = cy[c->parent2], x1 = cx[i], y1 = cy[i];
+				uint8_t mcol = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)lane_of[mm->git_commits[c->parent2].branch] % 12u));
+				uint32_t pstart = mm->point_count;
+				rvn_mm_item_t* path;
+				float midy = y0 + (y1 - y0) * 0.5f;
+				rvn_mm_add_point(mm, x0, y0);
+				rvn_mm_add_cubic(mm, x0, y0, x0, midy, x1, midy, x1, y1);
+				path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+				path->first_point = pstart;
+				path->point_count = mm->point_count - pstart;
+				path->line = c->op == RVN_MM_GIT_OP_CHERRY_PICK ? RVN_MM_LINE_DOTTED : RVN_MM_LINE_SOLID;
+				path->stroke = mcol;
+				path->stroke_width = c->op == RVN_MM_GIT_OP_CHERRY_PICK ? 2.0f * k : 2.6f * k;
+				if (c->op == RVN_MM_GIT_OP_CHERRY_PICK) path->head_end = RVN_MM_HEAD_ARROW;
+			}
+		}
+	}
+
+	/* Commit dots, special commit markers, ID labels, and tag badges */
+	for (i = 0; i < ccount; i++) {
+		const rvn_mm_git_commit_t* c = &mm->git_commits[i];
+		uint8_t bcol = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)lane_of[c->branch] % 12u));
+		float x = cx[i], y = cy[i];
+		float r = commit_d * 0.5f;
+		if (c->type == RVN_MM_GIT_HIGHLIGHT) {
+			rvn_mm_add_shape(mm, RVN_MM_RECT, x - r - 2.0f * k, y - r - 2.0f * k, commit_d + 4.0f * k, commit_d + 4.0f * k, RVN_MM_C_BACKGROUND, bcol)->stroke_width = 2.4f * k;
+			rvn_mm_add_shape(mm, RVN_MM_RECT, x - r * 0.58f, y - r * 0.58f, r * 1.16f, r * 1.16f, bcol, RVN_MM_C_NONE)->stroke_width = 0.0f;
+		} else if (c->op == RVN_MM_GIT_OP_MERGE) {
+			rvn_mm_add_shape(mm, RVN_MM_CIRCLE, x - r - 1.5f * k, y - r - 1.5f * k, commit_d + 3.0f * k, commit_d + 3.0f * k, RVN_MM_C_BACKGROUND, bcol)->stroke_width = 2.4f * k;
+			rvn_mm_add_shape(mm, RVN_MM_CIRCLE, x - r * 0.45f, y - r * 0.45f, r * 0.9f, r * 0.9f, bcol, RVN_MM_C_NONE)->stroke_width = 0.0f;
+		} else {
+			rvn_mm_add_shape(mm, RVN_MM_CIRCLE, x - r, y - r, commit_d, commit_d, bcol, RVN_MM_C_BACKGROUND)->stroke_width = 2.0f * k;
+			if (c->type == RVN_MM_GIT_REVERSE) {
+				float cr = r * 0.48f;
+				rvn_mm_add_line(mm, x - cr, y - cr, x + cr, y + cr, RVN_MM_LINE_SOLID, RVN_MM_C_BACKGROUND)->stroke_width = 2.0f * k;
+				rvn_mm_add_line(mm, x - cr, y + cr, x + cr, y - cr, RVN_MM_LINE_SOLID, RVN_MM_C_BACKGROUND)->stroke_width = 2.0f * k;
+			}
+		}
+
+		/* Commit ID label */
+		if (c->id && c->id[0]) {
+			float lw = rvn_mm_width(m, c->id, (int)strlen(c->id), R_FALSE) * 0.78f + 6.0f * k;
+			float lh = m->line_height * 0.78f;
+			float lx = vertical ? x + r + 8.0f * k : x - lw * 0.5f;
+			float ly = vertical ? y - lh * 0.5f : y + r + 6.0f * k;
+			rvn_mm_item_t* id_lbl = rvn_mm_add_text(mm, c->id, lx, ly, lw, lh, vertical ? 0.0f : 0.5f, RVN_MM_C_TEXT);
+			id_lbl->text_scale = 0.78f;
+		}
+
+		/* Tag pill badge */
+		if (c->tag && c->tag[0]) {
+			float tw = rvn_mm_width(m, c->tag, (int)strlen(c->tag), R_TRUE) * 0.76f + 12.0f * k;
+			float th = m->line_height * 0.78f + 4.0f * k;
+			float tx = vertical ? x - r - tw - 8.0f * k : x - tw * 0.5f;
+			float ty = vertical ? y - th * 0.5f : y - r - th - 7.0f * k;
+			rvn_mm_item_t* tag_box = rvn_mm_add_shape(mm, RVN_MM_ROUND, tx, ty, tw, th, RVN_MM_C_NOTE, RVN_MM_C_NOTE_BORDER);
+			rvn_mm_item_t* tag_txt = rvn_mm_add_text(mm, c->tag, tx + 4.0f * k, ty + 2.0f * k, tw - 8.0f * k, th - 4.0f * k, 0.5f, RVN_MM_C_NOTE_TEXT);
+			tag_box->stroke_width = 1.2f * k;
+			tag_txt->bold = 1;
+			tag_txt->text_scale = 0.76f;
+		}
+
+		if (i < mm->node_count) {
+			mm->nodes[i].x = x;
+			mm->nodes[i].y = y;
+			mm->nodes[i].w = commit_d;
+			mm->nodes[i].h = commit_d;
+		}
+	}
+
+	rvn_free(sorted);
+	rvn_free(lane_of);
+	rvn_free(lane_pos);
+	rvn_free(cx);
+	rvn_free(cy);
+	rvn_free(text.data);
+	(void)j;
+	rvn_mm_fit(mm, margin);
+}
+
+/* ---------------------------------------------------------------------------
+ *  Mindmaps (iterative balanced two-sided radial-horizontal tree)
+ * ------------------------------------------------------------------------- */
+
+void rvn_mm_layout_mindmap(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
+	float k = m->size / 14.0f, margin = 16.0f * k;
+	float gap_x = 38.0f * k, gap_y = 12.0f * k;
+	uint32_t n = mm->mind_node_count, i;
+	uint32_t* first_child = NULL;
+	uint32_t* child_count = NULL;
+	uint32_t* cursor = NULL;
+	uint32_t* children = NULL;
+	int* depth = NULL;
+	int* side = NULL;
+	float* nw = NULL;
+	float* nh = NULL;
+	float* sub_h = NULL;
+	float* nx = NULL;
+	float* ny = NULL;
+	rvn_text_t* wrapped = NULL;
+
+	if (n == 0) {
+		rvn_mm_fit(mm, margin);
+		return;
+	}
+
+	first_child = (uint32_t*)rvn_calloc(sizeof(uint32_t) * n);
+	child_count = (uint32_t*)rvn_calloc(sizeof(uint32_t) * n);
+	cursor = (uint32_t*)rvn_calloc(sizeof(uint32_t) * n);
+	children = (uint32_t*)rvn_calloc(sizeof(uint32_t) * n);
+	depth = (int*)rvn_calloc(sizeof(int) * n);
+	side = (int*)rvn_calloc(sizeof(int) * n);
+	nw = (float*)rvn_calloc(sizeof(float) * n);
+	nh = (float*)rvn_calloc(sizeof(float) * n);
+	sub_h = (float*)rvn_calloc(sizeof(float) * n);
+	nx = (float*)rvn_calloc(sizeof(float) * n);
+	ny = (float*)rvn_calloc(sizeof(float) * n);
+	wrapped = (rvn_text_t*)rvn_calloc(sizeof(rvn_text_t) * n);
+
+	/* 1. Build CSR child lists and depths (parent < i is invariant) */
+	for (i = 1; i < n; i++) {
+		int p = mm->mind_nodes[i].parent;
+		if (p >= 0 && (uint32_t)p < i) {
+			child_count[p]++;
+			depth[i] = depth[p] + 1;
+		}
+	}
+	{
+		uint32_t total = 0;
+		for (i = 0; i < n; i++) {
+			first_child[i] = total;
+			cursor[i] = total;
+			total += child_count[i];
+		}
+		for (i = 1; i < n; i++) {
+			int p = mm->mind_nodes[i].parent;
+			if (p >= 0 && (uint32_t)p < i) children[cursor[p]++] = i;
+		}
+	}
+
+	/* 2. Assign left (-1) and right (+1) sides evenly at depth 1 */
+	{
+		uint32_t root_kids = child_count[0];
+		uint32_t right_half = root_kids <= 1 ? root_kids : (root_kids + 1u) / 2u;
+		uint32_t c;
+		for (c = 0; c < root_kids; c++) {
+			uint32_t ch = children[first_child[0] + c];
+			side[ch] = c < right_half ? 1 : -1;
+		}
+		for (i = 1; i < n; i++) {
+			int p = mm->mind_nodes[i].parent;
+			if (p > 0 && (uint32_t)p < i) side[i] = side[p];
+		}
+	}
+
+	/* 3. Measure every node box */
+	for (i = 0; i < n; i++) {
+		float scale = depth[i] == 0 ? 1.12f : (depth[i] == 1 ? 0.98f : 0.90f);
+		int bold = depth[i] <= 1 ? R_TRUE : R_FALSE;
+		rvn_mm_block_t b = rvn_mm_text_block(m, mm->mind_nodes[i].label, 190.0f * k, bold, scale, &wrapped[i]);
+		rvn_mm_shape_size(mm->mind_nodes[i].shape, rvn_maxf(b.w, 28.0f * k), rvn_maxf(b.h, m->line_height * scale), k, &nw[i], &nh[i]);
+	}
+
+	/* 4. Bottom-up subtree heights (iterative reverse pass: zero recursion!) */
+	for (i = n; i-- > 0;) {
+		float sum = 0.0f;
+		uint32_t c;
+		for (c = 0; c < child_count[i]; c++) {
+			uint32_t ch = children[first_child[i] + c];
+			if (c > 0) sum += gap_y;
+			sum += sub_h[ch];
+		}
+		sub_h[i] = rvn_maxf(nh[i], sum);
+	}
+
+	/* 5. Top-down placement */
+	nx[0] = 0.0f;
+	ny[0] = 0.0f;
+	/* Place root's right side and left side independently, each centered vertically around y = 0 */
+	{
+		int pass_side;
+		for (pass_side = 1; pass_side >= -1; pass_side -= 2) {
+			float total_h = 0.0f, cur_y;
+			int count = 0;
+			uint32_t c;
+			for (c = 0; c < child_count[0]; c++) {
+				uint32_t ch = children[first_child[0] + c];
+				if (side[ch] != pass_side) continue;
+				if (count > 0) total_h += gap_y * 1.4f;
+				total_h += sub_h[ch];
+				count++;
+			}
+			cur_y = -total_h * 0.5f;
+			for (c = 0; c < child_count[0]; c++) {
+				uint32_t ch = children[first_child[0] + c];
+				if (side[ch] != pass_side) continue;
+				nx[ch] = (float)pass_side * (nw[0] * 0.5f + gap_x * 1.25f + nw[ch] * 0.5f);
+				ny[ch] = cur_y + sub_h[ch] * 0.5f;
+				cur_y += sub_h[ch] + gap_y * 1.4f;
+			}
+		}
+	}
+	/* Place all descendants depth >= 2 */
+	for (i = 1; i < n; i++) {
+		float total_h = 0.0f, cur_y;
+		uint32_t c;
+		if (child_count[i] == 0) continue;
+		for (c = 0; c < child_count[i]; c++) {
+			uint32_t ch = children[first_child[i] + c];
+			if (c > 0) total_h += gap_y;
+			total_h += sub_h[ch];
+		}
+		cur_y = ny[i] - total_h * 0.5f;
+		for (c = 0; c < child_count[i]; c++) {
+			uint32_t ch = children[first_child[i] + c];
+			nx[ch] = nx[i] + (float)side[i] * (nw[i] * 0.5f + gap_x + nw[ch] * 0.5f);
+			ny[ch] = cur_y + sub_h[ch] * 0.5f;
+			cur_y += sub_h[ch] + gap_y;
+		}
+	}
+
+	/* 6. Draw smooth branch connectors first */
+	for (i = 1; i < n; i++) {
+		int p = mm->mind_nodes[i].parent;
+		if (p < 0 || (uint32_t)p >= n) continue;
+		{
+			float s = (float)(side[i] != 0 ? side[i] : 1);
+			float x0 = nx[p] + s * nw[p] * 0.5f;
+			float y0 = ny[p];
+			float x1 = nx[i] - s * nw[i] * 0.5f;
+			float y1 = ny[i];
+			float midx = (x0 + x1) * 0.5f;
+			uint8_t col = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)(mm->mind_nodes[i].color_idx >= 0 ? mm->mind_nodes[i].color_idx : 0) % 12u));
+			uint32_t pstart = mm->point_count;
+			rvn_mm_item_t* path;
+			rvn_mm_add_point(mm, x0, y0);
+			rvn_mm_add_cubic(mm, x0, y0, midx, y0, midx, y1, x1, y1);
+			path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+			path->first_point = pstart;
+			path->point_count = mm->point_count - pstart;
+			path->line = RVN_MM_LINE_SOLID;
+			path->stroke = col;
+			path->stroke_width = (depth[i] == 1 ? 2.6f : 1.8f) * k;
+			if (i - 1u < mm->edge_count) {
+				mm->edges[i - 1u].first_point = pstart;
+				mm->edges[i - 1u].point_count = path->point_count;
+			}
+		}
+	}
+
+	/* 7. Draw nodes on top of connectors */
+	for (i = 0; i < n; i++) {
+		const rvn_mm_mind_node_t* mn = &mm->mind_nodes[i];
+		float scale = depth[i] == 0 ? 1.12f : (depth[i] == 1 ? 0.98f : 0.90f);
+		uint8_t branch_col = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)(mn->color_idx >= 0 ? mn->color_idx : 0) % 12u));
+		uint8_t fill = depth[i] == 0 ? RVN_MM_C_ACCENT : (depth[i] == 1 ? RVN_MM_C_NODE : RVN_MM_C_CLUSTER);
+		uint8_t stroke = depth[i] == 0 ? RVN_MM_C_ACCENT : branch_col;
+		uint8_t text_c = depth[i] == 0 ? RVN_MM_C_ACCENT_TEXT : RVN_MM_C_TEXT;
+		rvn_mm_item_t* item = rvn_mm_add_shape(mm, mn->shape, nx[i] - nw[i] * 0.5f, ny[i] - nh[i] * 0.5f, nw[i], nh[i], fill, stroke);
+		item->text = text_c;
+		item->bold = depth[i] <= 1 ? 1 : 0;
+		item->text_scale = scale;
+		item->stroke_width = (depth[i] <= 1 ? 2.2f : 1.4f) * k;
+		rvn_mm_item_set_text(mm, item, wrapped[i].data, -1);
+		if (i < mm->node_count) {
+			mm->nodes[i].x = nx[i];
+			mm->nodes[i].y = ny[i];
+			mm->nodes[i].w = nw[i];
+			mm->nodes[i].h = nh[i];
+		}
+	}
+
+	for (i = 0; i < n; i++) rvn_free(wrapped[i].data);
+	rvn_free(wrapped);
+	rvn_free(first_child);
+	rvn_free(child_count);
+	rvn_free(cursor);
+	rvn_free(children);
+	rvn_free(depth);
+	rvn_free(side);
+	rvn_free(nw);
+	rvn_free(nh);
+	rvn_free(sub_h);
+	rvn_free(nx);
+	rvn_free(ny);
+	rvn_mm_fit(mm, margin);
+}
+
+/* ---------------------------------------------------------------------------
  *  Errors
  * ------------------------------------------------------------------------- */
 

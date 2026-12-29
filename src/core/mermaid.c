@@ -328,6 +328,13 @@ typedef struct rvn_mm_reader_t {
 	/* gantt / timeline: active section cluster index, or -1 */
 	int gantt_section;
 	int tl_section;
+	/* gitGraph: active branch index */
+	int git_current;
+	/* mindmap: indentation stack of open ancestor node indices */
+	int mind_stack[64];
+	int mind_indent[64];
+	int mind_depth;
+	int mind_top_branches;
 	int counter;
 } rvn_mm_reader_t;
 
@@ -3121,6 +3128,409 @@ static void rvn_mm_timeline_statement(rvn_mm_reader_t* r, const char* p, const c
 }
 
 /* ---------------------------------------------------------------------------
+ *  Git graphs
+ * ------------------------------------------------------------------------- */
+
+static int rvn_mm_git_find_branch(const rvn_mm_t* mm, const char* name, size_t len) {
+	uint32_t i;
+	for (i = 0; i < mm->git_branch_count; i++) {
+		if (mm->git_branches[i].name && strlen(mm->git_branches[i].name) == len && memcmp(mm->git_branches[i].name, name, len) == 0) return (int)i;
+	}
+	return -1;
+}
+
+static int rvn_mm_git_add_branch(rvn_mm_t* mm, const char* name, size_t len, int order, int head, int fork_commit) {
+	rvn_mm_git_branch_t* b;
+	int existing = rvn_mm_git_find_branch(mm, name, len);
+	if (existing >= 0) return existing;
+	if (mm->git_branch_count >= 64u) return -1;
+	RVN_ARRAY_RESERVE(mm->git_branches, mm->git_branch_cap, mm->git_branch_count + 1);
+	b = &mm->git_branches[mm->git_branch_count];
+	memset(b, 0, sizeof(*b));
+	b->name = rvn_strndup(name, len);
+	b->order = order;
+	b->head = head;
+	b->fork_commit = fork_commit;
+	return (int)mm->git_branch_count++;
+}
+
+static const char* rvn_mm_git_read_token(const char* p, const char* end, const char** s, const char** e) {
+	p = rvn_mm_skip(p, end);
+	if (p >= end) { *s = *e = p; return p; }
+	if (*p == '"' || *p == '\'') {
+		char qc = *p++;
+		const char* close = memchr(p, qc, (size_t)(end - p));
+		if (!close) { *s = p; *e = end; return end; }
+		*s = p;
+		*e = close;
+		return close + 1;
+	}
+	*s = p;
+	while (p < end && !rvn_mm_space(*p) && *p != ':' && *p != ',') p++;
+	*e = p;
+	return p;
+}
+
+static void rvn_mm_git_parse_attrs(const char* p, const char* end, char** out_id, char** out_tag, uint8_t* out_type, int* out_order, int* has_order) {
+	while (p < end) {
+		const char* ks;
+		const char* ke;
+		const char* vs;
+		const char* ve;
+		p = rvn_mm_skip(p, end);
+		if (p >= end) break;
+		ks = p;
+		while (p < end && !rvn_mm_space(*p) && *p != ':') p++;
+		ke = p;
+		p = rvn_mm_skip(p, end);
+		if (p >= end || *p != ':') continue;
+		p = rvn_mm_git_read_token(p + 1, end, &vs, &ve);
+		if (ke - ks == 2 && rvn_strnicmp(ks, "id", 2) == 0 && out_id && ve > vs) {
+			rvn_free(*out_id);
+			*out_id = rvn_mm_label(vs, ve);
+		} else if (ke - ks == 3 && rvn_strnicmp(ks, "tag", 3) == 0 && out_tag && ve > vs) {
+			rvn_free(*out_tag);
+			*out_tag = rvn_mm_label(vs, ve);
+		} else if (ke - ks == 4 && rvn_strnicmp(ks, "type", 4) == 0 && out_type) {
+			if (ve - vs == 7 && rvn_strnicmp(vs, "REVERSE", 7) == 0) *out_type = RVN_MM_GIT_REVERSE;
+			else if (ve - vs == 9 && rvn_strnicmp(vs, "HIGHLIGHT", 9) == 0) *out_type = RVN_MM_GIT_HIGHLIGHT;
+			else *out_type = RVN_MM_GIT_NORMAL;
+		} else if (ke - ks == 5 && rvn_strnicmp(ks, "order", 5) == 0 && out_order && has_order && ve > vs) {
+			char buf[32];
+			size_t n = rvn_minu((uint32_t)(ve - vs), (uint32_t)sizeof(buf) - 1u);
+			memcpy(buf, vs, n);
+			buf[n] = '\0';
+			*out_order = (int)strtol(buf, NULL, 10);
+			*has_order = R_TRUE;
+		}
+	}
+}
+
+static int rvn_mm_git_add_commit(rvn_mm_reader_t* r, int branch, int parent1, int parent2, uint8_t op, char* id, char* tag, uint8_t type) {
+	rvn_mm_t* mm = r->mm;
+	rvn_mm_git_commit_t* c;
+	int idx;
+	if (mm->git_commit_count >= 500u) {
+		rvn_free(id);
+		rvn_free(tag);
+		rvn_mm_error(r, "too many commits");
+		return -1;
+	}
+	if (!id || !id[0]) {
+		char buf[32];
+		rvn_free(id);
+		snprintf(buf, sizeof(buf), "c%u", mm->git_commit_count + 1u);
+		id = rvn_strdup(buf);
+	}
+	RVN_ARRAY_RESERVE(mm->git_commits, mm->git_commit_cap, mm->git_commit_count + 1);
+	idx = (int)mm->git_commit_count++;
+	c = &mm->git_commits[idx];
+	memset(c, 0, sizeof(*c));
+	c->id = id;
+	c->tag = tag;
+	c->branch = branch;
+	c->parent1 = parent1;
+	c->parent2 = parent2;
+	c->type = type;
+	c->op = op;
+	if (branch >= 0 && (uint32_t)branch < mm->git_branch_count) mm->git_branches[branch].head = idx;
+
+	/* Mirror commit in mm->nodes & parent links in mm->edges */
+	{
+		char nid[32];
+		int nidx;
+		snprintf(nid, sizeof(nid), "commit%d", idx);
+		nidx = rvn_mm_node(r, nid, strlen(nid));
+		if (nidx >= 0) {
+			rvn_free(mm->nodes[nidx].label);
+			mm->nodes[nidx].label = rvn_strdup(c->id);
+			mm->nodes[nidx].shape = RVN_MM_CIRCLE;
+			mm->nodes[nidx].declared = 1;
+		}
+		if (parent1 >= 0 && mm->edge_count < RVN_MM_MAX_EDGES) {
+			RVN_ARRAY_RESERVE(mm->edges, mm->edge_cap, mm->edge_count + 1);
+			{
+				rvn_mm_edge_t* e = &mm->edges[mm->edge_count++];
+				memset(e, 0, sizeof(*e));
+				e->from = parent1;
+				e->to = idx;
+				e->line = RVN_MM_LINE_SOLID;
+				e->length = 1;
+			}
+		}
+		if (parent2 >= 0 && mm->edge_count < RVN_MM_MAX_EDGES) {
+			RVN_ARRAY_RESERVE(mm->edges, mm->edge_cap, mm->edge_count + 1);
+			{
+				rvn_mm_edge_t* e = &mm->edges[mm->edge_count++];
+				memset(e, 0, sizeof(*e));
+				e->from = parent2;
+				e->to = idx;
+				e->line = op == RVN_MM_GIT_OP_CHERRY_PICK ? RVN_MM_LINE_DOTTED : RVN_MM_LINE_SOLID;
+				e->length = 1;
+			}
+		}
+	}
+	return idx;
+}
+
+static void rvn_mm_gitgraph_statement(rvn_mm_reader_t* r, const char* p, const char* end) {
+	rvn_mm_t* mm = r->mm;
+	rvn_mm_trim(&p, &end);
+	if (p >= end) return;
+	if (rvn_mm_common_statement(r, p, end)) return;
+	if (rvn_mm_word(p, end, "title")) {
+		rvn_free(mm->title);
+		mm->title = rvn_mm_label(p + 5, end);
+		return;
+	}
+	if (mm->git_branch_count == 0) r->git_current = rvn_mm_git_add_branch(mm, "main", 4, 0, -1, -1);
+
+	if (rvn_mm_word(p, end, "commit")) {
+		char* id = NULL;
+		char* tag = NULL;
+		uint8_t type = RVN_MM_GIT_NORMAL;
+		int cur = r->git_current;
+		int head = cur >= 0 && (uint32_t)cur < mm->git_branch_count ? mm->git_branches[cur].head : -1;
+		rvn_mm_git_parse_attrs(p + 6, end, &id, &tag, &type, NULL, NULL);
+		rvn_mm_git_add_commit(r, cur, head, -1, RVN_MM_GIT_OP_COMMIT, id, tag, type);
+		return;
+	}
+	if (rvn_mm_word(p, end, "branch")) {
+		const char* ns;
+		const char* ne;
+		const char* rest = rvn_mm_git_read_token(p + 6, end, &ns, &ne);
+		int order = (int)mm->git_branch_count;
+		int has_order = R_FALSE;
+		int cur = r->git_current;
+		int head = cur >= 0 && (uint32_t)cur < mm->git_branch_count ? mm->git_branches[cur].head : -1;
+		int bidx;
+		if (ns >= ne) {
+			rvn_mm_error(r, "branch name is missing");
+			return;
+		}
+		rvn_mm_git_parse_attrs(rest, end, NULL, NULL, NULL, &order, &has_order);
+		bidx = rvn_mm_git_add_branch(mm, ns, (size_t)(ne - ns), order, head, head);
+		if (bidx < 0) {
+			rvn_mm_error(r, "too many branches");
+			return;
+		}
+		r->git_current = bidx;
+		return;
+	}
+	if (rvn_mm_word(p, end, "checkout") || rvn_mm_word(p, end, "switch")) {
+		size_t kw = rvn_mm_word(p, end, "checkout") ? 8 : 6;
+		const char* ns;
+		const char* ne;
+		int bidx;
+		rvn_mm_git_read_token(p + kw, end, &ns, &ne);
+		if (ns >= ne) {
+			rvn_mm_error(r, "branch name is missing");
+			return;
+		}
+		bidx = rvn_mm_git_find_branch(mm, ns, (size_t)(ne - ns));
+		if (bidx < 0) {
+			char excerpt[32];
+			rvn_mm_excerpt(ns, ne, excerpt, sizeof(excerpt));
+			rvn_mm_error(r, "unknown branch \"%s\"", excerpt);
+			return;
+		}
+		r->git_current = bidx;
+		return;
+	}
+	if (rvn_mm_word(p, end, "merge")) {
+		const char* ns;
+		const char* ne;
+		const char* rest = rvn_mm_git_read_token(p + 5, end, &ns, &ne);
+		int other, cur = r->git_current;
+		char* id = NULL;
+		char* tag = NULL;
+		uint8_t type = RVN_MM_GIT_NORMAL;
+		if (ns >= ne) {
+			rvn_mm_error(r, "branch name is missing in merge");
+			return;
+		}
+		other = rvn_mm_git_find_branch(mm, ns, (size_t)(ne - ns));
+		if (other < 0) {
+			char excerpt[32];
+			rvn_mm_excerpt(ns, ne, excerpt, sizeof(excerpt));
+			rvn_mm_error(r, "unknown branch \"%s\"", excerpt);
+			return;
+		}
+		rvn_mm_git_parse_attrs(rest, end, &id, &tag, &type, NULL, NULL);
+		rvn_mm_git_add_commit(r, cur, mm->git_branches[cur].head, mm->git_branches[other].head, RVN_MM_GIT_OP_MERGE, id, tag, type);
+		return;
+	}
+	if (rvn_mm_word(p, end, "cherry-pick")) {
+		char* target_id = NULL;
+		char* tag = NULL;
+		uint8_t type = RVN_MM_GIT_NORMAL;
+		int found = -1, cur = r->git_current;
+		uint32_t i;
+		rvn_mm_git_parse_attrs(p + 11, end, &target_id, &tag, &type, NULL, NULL);
+		if (!target_id || !target_id[0]) {
+			rvn_free(target_id);
+			rvn_free(tag);
+			rvn_mm_error(r, "cherry-pick requires id");
+			return;
+		}
+		for (i = 0; i < mm->git_commit_count; i++) {
+			if (mm->git_commits[i].id && strcmp(mm->git_commits[i].id, target_id) == 0) {
+				found = (int)i;
+				break;
+			}
+		}
+		if (found < 0) {
+			char excerpt[32];
+			rvn_mm_excerpt(target_id, target_id + strlen(target_id), excerpt, sizeof(excerpt));
+			rvn_free(target_id);
+			rvn_free(tag);
+			rvn_mm_error(r, "unknown commit \"%s\"", excerpt);
+			return;
+		}
+		{
+			char* cid = NULL;
+			rvn_text_t nm = { NULL, 0, 0 };
+			rvn_text_printf(&nm, "%s*", target_id);
+			cid = nm.data;
+			rvn_free(target_id);
+			rvn_mm_git_add_commit(r, cur, mm->git_branches[cur].head, found, RVN_MM_GIT_OP_CHERRY_PICK, cid, tag, type);
+		}
+		return;
+	}
+	{
+		char excerpt[32];
+		rvn_mm_excerpt(p, end, excerpt, sizeof(excerpt));
+		rvn_mm_error(r, "unknown statement \"%s\"", excerpt);
+	}
+}
+
+/* ---------------------------------------------------------------------------
+ *  Mindmaps
+ * ------------------------------------------------------------------------- */
+
+static void rvn_mm_mindmap_statement(rvn_mm_reader_t* r, const char* p, const char* end) {
+	rvn_mm_t* mm = r->mm;
+	int indent = 0;
+	const char* q;
+	const char* ls = p;
+	const char* le = end;
+	uint8_t shape = RVN_MM_ROUND;
+	int parent = -1, color_idx = -1, idx;
+	rvn_mm_mind_node_t* mn;
+
+	/* Measure exact indentation from original line_start */
+	if (r->line_start && r->line_start <= p) {
+		for (q = r->line_start; q < p; q++) {
+			if (*q == '\t') indent += 4;
+			else if (*q == ' ') indent += 1;
+		}
+	}
+	rvn_mm_trim(&ls, &le);
+	if (ls >= le) return;
+	if (rvn_mm_common_statement(r, ls, le)) return;
+	/* Ignore standalone icon / class decorators */
+	if (rvn_mm_starts(ls, le, "::icon(") || rvn_mm_starts(ls, le, ":::")) return;
+	/* Strip trailing :::className if present */
+	{
+		const char* cls = rvn_mm_find(ls, le, ":::");
+		if (cls && cls > ls) {
+			le = cls;
+			rvn_mm_trim(&ls, &le);
+			if (ls >= le) return;
+		}
+	}
+
+	/* Detect optional leading identifier immediately before shape wrapper */
+	{
+		const char* opener = ls;
+		const char* inner_s = ls;
+		const char* inner_e = le;
+		while (opener < le && rvn_mm_id_char(*opener)) opener++;
+		if (opener == le) opener = ls;
+		else if (opener > ls && *opener != '(' && *opener != '[' && *opener != '{' && *opener != ')') opener = ls;
+
+		if (le - opener >= 6 && memcmp(opener, "(((", 3) == 0 && memcmp(le - 3, ")))", 3) == 0) {
+			shape = RVN_MM_DOUBLE_CIRCLE; inner_s = opener + 3; inner_e = le - 3;
+		} else if (le - opener >= 4 && memcmp(opener, "((", 2) == 0 && memcmp(le - 2, "))", 2) == 0) {
+			shape = RVN_MM_CIRCLE; inner_s = opener + 2; inner_e = le - 2;
+		} else if (le - opener >= 4 && memcmp(opener, "))", 2) == 0 && memcmp(le - 2, "((", 2) == 0) {
+			shape = RVN_MM_HEXAGON; inner_s = opener + 2; inner_e = le - 2;
+		} else if (le - opener >= 4 && memcmp(opener, "{{", 2) == 0 && memcmp(le - 2, "}}", 2) == 0) {
+			shape = RVN_MM_HEXAGON; inner_s = opener + 2; inner_e = le - 2;
+		} else if (le - opener >= 2 && *opener == ')' && le[-1] == '(') {
+			shape = RVN_MM_STADIUM; inner_s = opener + 1; inner_e = le - 1;
+		} else if (le - opener >= 2 && *opener == '(' && le[-1] == ')') {
+			shape = RVN_MM_ROUND; inner_s = opener + 1; inner_e = le - 1;
+		} else if (le - opener >= 2 && *opener == '[' && le[-1] == ']') {
+			shape = RVN_MM_RECT; inner_s = opener + 1; inner_e = le - 1;
+		} else if (mm->mind_node_count == 0) {
+			shape = RVN_MM_STADIUM;
+		}
+		ls = inner_s;
+		le = inner_e;
+	}
+
+	if (mm->mind_node_count >= RVN_MM_MAX_NODES) {
+		rvn_mm_error(r, "too many mindmap nodes");
+		return;
+	}
+
+	if (r->mind_depth == 0) {
+		parent = -1;
+		color_idx = -1;
+	} else {
+		while (r->mind_depth > 1 && r->mind_indent[r->mind_depth - 1] >= indent) r->mind_depth--;
+		parent = r->mind_stack[r->mind_depth - 1];
+		if (parent == 0) {
+			color_idx = r->mind_top_branches++;
+		} else {
+			color_idx = mm->mind_nodes[parent].color_idx;
+		}
+	}
+
+	RVN_ARRAY_RESERVE(mm->mind_nodes, mm->mind_node_cap, mm->mind_node_count + 1);
+	idx = (int)mm->mind_node_count++;
+	mn = &mm->mind_nodes[idx];
+	memset(mn, 0, sizeof(*mn));
+	mn->label = rvn_mm_label(ls, le);
+	mn->parent = parent;
+	mn->indent = indent;
+	mn->shape = shape;
+	mn->color_idx = color_idx;
+
+	if (r->mind_depth < 64) {
+		r->mind_stack[r->mind_depth] = idx;
+		r->mind_indent[r->mind_depth] = indent;
+		r->mind_depth++;
+	}
+
+	/* Mirror node & parent edge into mm->nodes / mm->edges */
+	{
+		char nid[32];
+		int nidx;
+		snprintf(nid, sizeof(nid), "m%d", idx);
+		nidx = rvn_mm_node(r, nid, strlen(nid));
+		if (nidx >= 0) {
+			rvn_free(mm->nodes[nidx].label);
+			mm->nodes[nidx].label = rvn_strdup(mn->label);
+			mm->nodes[nidx].shape = mn->shape;
+			mm->nodes[nidx].declared = 1;
+		}
+		if (parent >= 0 && mm->edge_count < RVN_MM_MAX_EDGES) {
+			RVN_ARRAY_RESERVE(mm->edges, mm->edge_cap, mm->edge_count + 1);
+			{
+				rvn_mm_edge_t* e = &mm->edges[mm->edge_count++];
+				memset(e, 0, sizeof(*e));
+				e->from = parent;
+				e->to = idx;
+				e->line = RVN_MM_LINE_SOLID;
+				e->length = 1;
+			}
+		}
+	}
+}
+
+/* ---------------------------------------------------------------------------
  *  The text
  * ------------------------------------------------------------------------- */
 
@@ -3205,7 +3615,7 @@ static void rvn_mm_resolve_cluster_links(rvn_mm_t* mm) {
 /* The kind of diagram from its first line; R_MERMAID_NONE with an error when it is not one that is drawn. */
 static RMermaidKind rvn_mm_header(rvn_mm_reader_t* r, const char* p, const char* end, const char** rest) {
 	static const char* const others[] = {
-		"journey", "gitGraph", "mindmap", "quadrantChart",
+		"journey", "quadrantChart",
 		"requirementDiagram", "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment", "sankey-beta",
 		"block-beta", "packet-beta", "architecture-beta", "kanban", "radar-beta"
 	};
@@ -3223,6 +3633,8 @@ static RMermaidKind rvn_mm_header(rvn_mm_reader_t* r, const char* p, const char*
 	if (n == 5 && memcmp(p, "gantt", 5) == 0) return R_MERMAID_GANTT;
 	if ((n == 12 && memcmp(p, "xychart-beta", 12) == 0) || (n == 7 && memcmp(p, "xychart", 7) == 0)) return R_MERMAID_XYCHART;
 	if (n == 8 && memcmp(p, "timeline", 8) == 0) return R_MERMAID_TIMELINE;
+	if ((n == 8 && memcmp(p, "gitGraph", 8) == 0) || (n == 9 && memcmp(p, "gitGraph:", 9) == 0)) return R_MERMAID_GITGRAPH;
+	if (n == 7 && memcmp(p, "mindmap", 7) == 0) return R_MERMAID_MINDMAP;
 	for (i = 0; i < RVN_COUNT_OF(others); i++) {
 		if (strlen(others[i]) == n && memcmp(p, others[i], n) == 0) {
 			rvn_mm_error(r, "%s diagrams are not supported", others[i]);
@@ -3283,6 +3695,11 @@ static void rvn_mm_statements(rvn_mm_reader_t* r, RMermaidKind kind, const char*
 	} else if (kind == R_MERMAID_TIMELINE) {
 		if (end > p && end[-1] == ';') end--;
 		rvn_mm_timeline_statement(r, p, end);
+	} else if (kind == R_MERMAID_GITGRAPH) {
+		if (end > p && end[-1] == ';') end--;
+		rvn_mm_gitgraph_statement(r, p, end);
+	} else if (kind == R_MERMAID_MINDMAP) {
+		rvn_mm_mindmap_statement(r, p, end);
 	}
 }
 
@@ -3427,6 +3844,24 @@ rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 				if (rest < e) rvn_mm_pie_statement(&reader, rest, e);
 			} else if (kind == R_MERMAID_XYCHART) {
 				if (rest < e) rvn_mm_xychart_statement(&reader, rest, e);
+			} else if (kind == R_MERMAID_GITGRAPH) {
+				mm->direction = 'L';
+				reader.git_current = rvn_mm_git_add_branch(mm, "main", 4, 0, -1, -1);
+				if (rest < e) {
+					const char* ds = rest;
+					const char* de = e;
+					if (de > ds && de[-1] == ':') de--;
+					rvn_mm_trim(&ds, &de);
+					if (ds < de) {
+						char dir = rvn_mm_direction(ds, de);
+						if (dir) mm->direction = dir;
+						else {
+							char excerpt[32];
+							rvn_mm_excerpt(ds, de, excerpt, sizeof(excerpt));
+							rvn_mm_error(&reader, "unknown direction \"%s\" for gitGraph", excerpt);
+						}
+					}
+				}
 			} else if (rest < e && *rest != ';') {
 				char excerpt[32];
 				rvn_mm_excerpt(rest, e, excerpt, sizeof(excerpt));
@@ -3530,6 +3965,12 @@ void rvn_mm_free(rvn_mm_t* mm) {
 		for (j = 0; j < mm->tl_periods[i].event_count; j++) rvn_free(mm->tl_periods[i].events[j]);
 		rvn_free(mm->tl_periods[i].events);
 	}
+	for (i = 0; i < mm->git_branch_count; i++) rvn_free(mm->git_branches[i].name);
+	for (i = 0; i < mm->git_commit_count; i++) {
+		rvn_free(mm->git_commits[i].id);
+		rvn_free(mm->git_commits[i].tag);
+	}
+	for (i = 0; i < mm->mind_node_count; i++) rvn_free(mm->mind_nodes[i].label);
 	rvn_free(mm->nodes);
 	rvn_free(mm->edges);
 	rvn_free(mm->clusters);
@@ -3543,6 +3984,9 @@ void rvn_mm_free(rvn_mm_t* mm) {
 	rvn_free(mm->xy_x_cats);
 	rvn_free(mm->xy_series);
 	rvn_free(mm->tl_periods);
+	rvn_free(mm->git_branches);
+	rvn_free(mm->git_commits);
+	rvn_free(mm->mind_nodes);
 	rvn_free(mm->items);
 	rvn_free(mm->points);
 	rvn_free(mm->strings.data);
@@ -3604,6 +4048,8 @@ void rvn_mm_layout(rvn_mm_t* mm, const rvn_mm_measure_t* measure) {
 	else if (mm->kind == R_MERMAID_GANTT) rvn_mm_layout_gantt(mm, measure);
 	else if (mm->kind == R_MERMAID_XYCHART) rvn_mm_layout_xychart(mm, measure);
 	else if (mm->kind == R_MERMAID_TIMELINE) rvn_mm_layout_timeline(mm, measure);
+	else if (mm->kind == R_MERMAID_GITGRAPH) rvn_mm_layout_gitgraph(mm, measure);
+	else if (mm->kind == R_MERMAID_MINDMAP) rvn_mm_layout_mindmap(mm, measure);
 	mm->laid = R_TRUE;
 }
 
@@ -3682,6 +4128,13 @@ void rvn_mm_summary(const rvn_mm_t* mm, rvn_text_t* out) {
 			if (mm->cluster_count) rvn_text_printf(out, " in %u section%s", mm->cluster_count, mm->cluster_count == 1 ? "" : "s");
 			break;
 		}
+		case R_MERMAID_GITGRAPH:
+			rvn_text_printf(out, "git graph with %u commit%s on %u branch%s", mm->git_commit_count, mm->git_commit_count == 1 ? "" : "s",
+				mm->git_branch_count, mm->git_branch_count == 1 ? "" : "es");
+			break;
+		case R_MERMAID_MINDMAP:
+			rvn_text_printf(out, "mindmap with %u node%s", mm->mind_node_count, mm->mind_node_count == 1 ? "" : "s");
+			break;
 		default:
 			rvn_text_add(out, "empty Mermaid diagram");
 			break;

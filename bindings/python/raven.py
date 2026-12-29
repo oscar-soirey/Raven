@@ -1742,6 +1742,8 @@ class RMermaidKind(enum.IntEnum):
     R_MERMAID_GANTT = 0x0CF7
     R_MERMAID_XYCHART = 0x0E90
     R_MERMAID_TIMELINE = 0x0E91
+    R_MERMAID_GITGRAPH = 0x0E92
+    R_MERMAID_MINDMAP = 0x0E93
 
 R_MERMAID_NONE = RMermaidKind.R_MERMAID_NONE
 R_MERMAID_FLOWCHART = RMermaidKind.R_MERMAID_FLOWCHART
@@ -1753,6 +1755,8 @@ R_MERMAID_ER = RMermaidKind.R_MERMAID_ER
 R_MERMAID_GANTT = RMermaidKind.R_MERMAID_GANTT
 R_MERMAID_XYCHART = RMermaidKind.R_MERMAID_XYCHART
 R_MERMAID_TIMELINE = RMermaidKind.R_MERMAID_TIMELINE
+R_MERMAID_GITGRAPH = RMermaidKind.R_MERMAID_GITGRAPH
+R_MERMAID_MINDMAP = RMermaidKind.R_MERMAID_MINDMAP
 
 class RMermaidFit(enum.IntEnum):
     R_MERMAID_FIT_WIDTH = 0x0CF8
@@ -18182,9 +18186,10 @@ _lib.Rmermaid_view_get_node_count.restype = ctypes.c_int
 
 
 def Rmermaid_view_get_node_count(view):
-    """The nodes of a flowchart, state, class or ER diagram, the
-    participants of a sequence diagram, the tasks of a Gantt chart, the
-    series of an XY chart, the periods of a timeline, or the slices of a pie."""
+    """The nodes of a flowchart, state, class, ER or mindmap diagram,
+    the participants of a sequence diagram, the tasks of a Gantt chart, the
+    series of an XY chart, the periods of a timeline, the commits of a git
+    graph, or the slices of a pie."""
     return _lib.Rmermaid_view_get_node_count(view)
 
 
@@ -18212,7 +18217,7 @@ _lib.Rmermaid_view_get_edge_count.restype = ctypes.c_int
 
 
 def Rmermaid_view_get_edge_count(view):
-    """Links of a flowchart, state, class or ER diagram, Gantt dependencies, or sequence messages."""
+    """Links of a flowchart, state, class, ER or mindmap diagram, Gantt dependencies, git commit links, or sequence messages."""
     return _lib.Rmermaid_view_get_edge_count(view)
 
 

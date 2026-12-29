@@ -7,7 +7,7 @@
  *   R_WIDGET_NODE_GRAPH     nodes linked by wires
  *   R_WIDGET_BLOCK_EDITOR   blocks that snap into each other (Scratch)
  *   R_WIDGET_DIFF_VIEW      the differences between two texts, or a patch
- *   R_WIDGET_MERMAID_VIEW   a diagram written in Mermaid (flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, pie)
+ *   R_WIDGET_MERMAID_VIEW   a diagram written in Mermaid (flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, gitGraph, mindmap, pie)
  *
  * Each of them holds a small model (a color; tracks, clips and keys; nodes,
  * pins and links) that the application fills and reads through the
@@ -956,7 +956,7 @@ extern "C" {
 	 *  A diagram written as text in the language of Mermaid, drawn by Raven
 	 *  itself (no browser, no JavaScript): flowcharts, sequence diagrams,
 	 *  state diagrams, class diagrams, entity-relationship diagrams, Gantt
-	 *  charts, XY charts, timelines and pie charts.
+	 *  charts, XY charts, timelines, git graphs, mindmaps and pie charts.
 	 *
 	 *    <MermaidView><![CDATA[
 	 *      flowchart LR
@@ -1003,6 +1003,10 @@ extern "C" {
 	 *    xychart(-beta)      title, horizontal/vertical, x-axis categories or range,
 	 *                        y-axis range, bar & line series, legend
 	 *    timeline            title, sections, period : event lines and : continuations
+	 *    gitGraph            LR/TB/BT, commit (id, tag, type: NORMAL/REVERSE/HIGHLIGHT),
+	 *                        branch (order), checkout/switch, merge, cherry-pick
+	 *    mindmap             indentation hierarchy, shapes ((circle)) (((double)))
+	 *                        (round) [rect] {{hexagon}} ))bang(( )cloud(
 	 *    pie                 title, showData, "label" : value
 	 *  and everywhere %% comments (whole-line and trailing inline), accTitle,
 	 *  accDescr, front matter (--- title: ..., theme: ... ---) and
@@ -1032,7 +1036,9 @@ extern "C" {
 		R_MERMAID_ER,
 		R_MERMAID_GANTT,
 		R_MERMAID_XYCHART = 0x0E90,
-		R_MERMAID_TIMELINE
+		R_MERMAID_TIMELINE,
+		R_MERMAID_GITGRAPH,
+		R_MERMAID_MINDMAP
 	} RMermaidKind;
 
 	typedef enum RMermaidFit {
@@ -1060,9 +1066,10 @@ extern "C" {
 	RAVEN_API const char* Rmermaid_view_get_summary(Rid view);
 
 	/**
-	 * @brief The nodes of a flowchart, state, class or ER diagram, the
-	 * participants of a sequence diagram, the tasks of a Gantt chart, the
-	 * series of an XY chart, the periods of a timeline, or the slices of a pie.
+	 * @brief The nodes of a flowchart, state, class, ER or mindmap diagram,
+	 * the participants of a sequence diagram, the tasks of a Gantt chart, the
+	 * series of an XY chart, the periods of a timeline, the commits of a git
+	 * graph, or the slices of a pie.
 	 */
 	RAVEN_API int Rmermaid_view_get_node_count(Rid view);
 	/**
@@ -1073,7 +1080,7 @@ extern "C" {
 	 */
 	RAVEN_API int Rmermaid_view_get_node(Rid view, int index, const char** id, const char** label,
 		float* x, float* y, float* width, float* height);
-	/** @brief Links of a flowchart, state, class or ER diagram, Gantt dependencies, or sequence messages. */
+	/** @brief Links of a flowchart, state, class, ER or mindmap diagram, Gantt dependencies, git commit links, or sequence messages. */
 	RAVEN_API int Rmermaid_view_get_edge_count(Rid view);
 	/** @brief The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label. */
 	RAVEN_API int Rmermaid_view_get_edge(Rid view, int index, int* from, int* to, const char** label);

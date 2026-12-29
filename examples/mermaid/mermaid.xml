@@ -4,7 +4,7 @@
 		<HBox Spacing="10">
 			<VBox Spacing="2" Slot.Fill="1">
 				<Label Text="Mermaid diagrams" TextSize="24"/>
-				<Label Text="Flowchart, sequence, state, class, ER, Gantt, XYChart, timeline and pie diagrams drawn natively" Opacity="0.6"/>
+				<Label Text="Flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, gitGraph, mindmap and pie diagrams" Opacity="0.6"/>
 			</VBox>
 			<Checkbox Name="diagrams" Text="Draw the diagrams" Style="Switch" Checked="true" OnChanged="mermaid.diagrams" Slot.VAlign="Center"/>
 			<Checkbox Name="light" Text="Light theme" Style="Switch" OnChanged="mermaid.theme" Slot.VAlign="Center"/>

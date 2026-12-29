@@ -723,11 +723,86 @@ static void test_timeline(void) {
 	CHECK(error_line("timeline\n    : orphan event\n") == 2);
 }
 
+static void test_gitgraph(void) {
+	rvn_mm_t* mm = parse_laid(
+		"gitGraph\n"
+		"    commit id: \"init\" tag: \"v0.1\"\n"
+		"    branch develop\n"
+		"    commit id: \"parser\"\n"
+		"    commit id: \"layout\" type: HIGHLIGHT\n"
+		"    checkout main\n"
+		"    commit id: \"hotfix\" type: REVERSE\n"
+		"    merge develop id: \"rel\" tag: \"v1.0\"\n"
+		"    branch release\n"
+		"    cherry-pick id: \"hotfix\" tag: \"cp\"\n");
+	CHECK(mm->kind == R_MERMAID_GITGRAPH && mm->error == NULL);
+	CHECK(mm->git_branch_count == 3);
+	CHECK(mm->git_commit_count == 6);
+	CHECK_STR(mm->git_commits[0].id, "init");
+	CHECK_STR(mm->git_commits[0].tag, "v0.1");
+	CHECK(mm->git_commits[2].type == RVN_MM_GIT_HIGHLIGHT);
+	CHECK(mm->git_commits[3].type == RVN_MM_GIT_REVERSE);
+	CHECK(mm->git_commits[4].op == RVN_MM_GIT_OP_MERGE && mm->git_commits[4].parent2 == 2);
+	CHECK(mm->git_commits[5].op == RVN_MM_GIT_OP_CHERRY_PICK && mm->git_commits[5].parent2 == 3);
+	CHECK(mm->width > 350.0f && mm->height > 150.0f);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "git graph with 6 commits on 3 branches") != NULL);
+		Rmemory_free(out.data);
+	}
+	rvn_mm_free(mm);
+
+	/* vertical orientation */
+	mm = parse_laid("gitGraph TB:\n    commit id: \"a\"\n    branch feat\n    commit id: \"b\"\n    checkout main\n    merge feat\n");
+	CHECK(mm->kind == R_MERMAID_GITGRAPH && mm->error == NULL && mm->direction == 'T');
+	CHECK(mm->width > 150.0f && mm->height > 150.0f);
+	rvn_mm_free(mm);
+
+	CHECK(error_line("gitGraph\n    checkout missing\n") == 2);
+	CHECK(error_line("gitGraph\n    cherry-pick id: \"nope\"\n") == 2);
+}
+
+static void test_mindmap(void) {
+	rvn_mm_t* mm = parse_laid(
+		"mindmap\n"
+		"  root((Raven UI))\n"
+		"    Rendering\n"
+		"      Vulkan\n"
+		"      Direct3D 12\n"
+		"      Metal\n"
+		"    Widgets\n"
+		"      (Markdown)\n"
+		"      [Mermaid]\n"
+		"      {{Charts}}\n"
+		"    Bindings\n"
+		"      ::icon(fa fa-code)\n"
+		"      Zig\n"
+		"      Rust\n"
+		"      Python\n");
+	CHECK(mm->kind == R_MERMAID_MINDMAP && mm->error == NULL);
+	CHECK(mm->mind_node_count == 13);
+	CHECK_STR(mm->mind_nodes[0].label, "Raven UI");
+	CHECK(mm->mind_nodes[0].shape == RVN_MM_CIRCLE && mm->mind_nodes[0].parent == -1);
+	CHECK(mm->mind_nodes[1].parent == 0 && mm->mind_nodes[2].parent == 1);
+	CHECK(mm->mind_nodes[7].shape == RVN_MM_RECT);
+	CHECK(mm->mind_nodes[8].shape == RVN_MM_HEXAGON);
+	CHECK(mm->width > 350.0f && mm->height > 150.0f);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "mindmap with 13 nodes") != NULL);
+		Rmemory_free(out.data);
+	}
+	rvn_mm_free(mm);
+}
+
 /* ---- random texts ---- */
 
 static void test_fuzz(void) {
 	static const char* const pieces[] = {
-		"flowchart TD\n", "graph LR\n", "sequenceDiagram\n", "stateDiagram-v2\n", "pie\n", "classDiagram\n", "erDiagram\n", "gantt\n", "xychart-beta\n", "timeline\n",
+		"flowchart TD\n", "graph LR\n", "sequenceDiagram\n", "stateDiagram-v2\n", "pie\n", "classDiagram\n", "erDiagram\n", "gantt\n",
+		"xychart-beta\n", "timeline\n", "gitGraph\n", "mindmap\n",
 		"A", "B", "C", "-->", "---", "-.->", "==>",
 		"--", "|", "[", "]", "(", ")", "{", "}", "{{", "((", "[(", "[/", "\\]", ">", "<", "&", ";", ":", ":::", "\"", "'", "subgraph ",
 		"end\n", "\n", " ", "text", "classDef c fill:#f00\n", "class A c\n", "style A fill:#0f0\n", "%%", "%%{init: {'theme':'dark'}}%%\n",
@@ -737,7 +812,8 @@ static void test_fuzz(void) {
 		"accDescr {", "accTitle: ", "direction LR\n", "\xC3\xA9", "\xFF", "\t", "1", "x", "o", "~~~", "=", ".",
 		"<|--", "*--", "o--", "..|>", "class ", "namespace ", "<<interface>>", "||--o{", "}|..||", "PK", "FK", "~T~",
 		"section ", "dateFormat YYYY-MM-DD\n", "done, ", "active, ", "crit, ", "milestone, ", "after ", "2025-01-01", "5d", "2w", ",",
-		"x-axis ", "y-axis ", "bar ", "line ", "horizontal\n", "2024 : Event A : Event B\n", ": Event C\n"
+		"x-axis ", "y-axis ", "bar ", "line ", "horizontal\n", "2024 : Event A : Event B\n", ": Event C\n",
+		"commit ", "branch ", "checkout ", "merge ", "cherry-pick ", "id: \"c1\" ", "tag: \"v1\" ", "type: HIGHLIGHT ", "  ", "    "
 	};
 	rvn_mm_measure_t m = fake_measure();
 	double start = now_ms(), elapsed;
@@ -749,7 +825,7 @@ static void test_fuzz(void) {
 		rvn_mm_t* mm;
 		if (iteration % 5 == 0) {
 			/* raw bytes after a header */
-			const char* header = pieces[rnd() % 10u];
+			const char* header = pieces[rnd() % 12u];
 			length = strlen(header);
 			memcpy(text, header, length);
 			for (i = 0; i < count * 4 && length + 1 < sizeof(text); i++) text[length++] = (char)(rnd() & 0xFFu);
@@ -757,7 +833,7 @@ static void test_fuzz(void) {
 			for (i = 0; i < count; i++) {
 				const char* piece = pieces[rnd() % RVN_COUNT_OF(pieces)];
 				size_t n = strlen(piece);
-				if (i == 0) piece = pieces[rnd() % 10u], n = strlen(piece);
+				if (i == 0) piece = pieces[rnd() % 12u], n = strlen(piece);
 				if (length + n + 1 >= sizeof(text)) break;
 				memcpy(text + length, piece, n);
 				length += n;
@@ -1272,6 +1348,8 @@ int main(void) {
 	RUN(test_gantt);
 	RUN(test_xychart);
 	RUN(test_timeline);
+	RUN(test_gitgraph);
+	RUN(test_mindmap);
 	RUN(test_fuzz);
 	RUN(test_layout);
 	RUN(test_random_graphs);

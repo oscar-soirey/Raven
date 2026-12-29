@@ -1232,7 +1232,7 @@ pattern R_WIDGET_SYSTEM_WEB_VIEW = RWidgetType 567
 -- | The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h).
 pattern R_WIDGET_DIFF_VIEW :: RWidgetType
 pattern R_WIDGET_DIFF_VIEW = RWidgetType 568
--- | A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, pie (raven_tools.h).
+-- | A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, gitGraph, mindmap, pie (raven_tools.h).
 pattern R_WIDGET_MERMAID_VIEW :: RWidgetType
 pattern R_WIDGET_MERMAID_VIEW = RWidgetType 569
 -- | A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
@@ -2133,6 +2133,10 @@ pattern R_MERMAID_XYCHART :: RMermaidKind
 pattern R_MERMAID_XYCHART = RMermaidKind 3728
 pattern R_MERMAID_TIMELINE :: RMermaidKind
 pattern R_MERMAID_TIMELINE = RMermaidKind 3729
+pattern R_MERMAID_GITGRAPH :: RMermaidKind
+pattern R_MERMAID_GITGRAPH = RMermaidKind 3730
+pattern R_MERMAID_MINDMAP :: RMermaidKind
+pattern R_MERMAID_MINDMAP = RMermaidKind 3731
 
 newtype RMermaidFit = RMermaidFit CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -10224,9 +10228,10 @@ foreign import ccall safe "Rmermaid_view_get_error" rmermaid_view_get_error :: R
 -- | "flowchart with 12 nodes and 11 links": the accessible name of the view.
 foreign import ccall safe "Rmermaid_view_get_summary" rmermaid_view_get_summary :: Rid -> IO CString
 
--- | The nodes of a flowchart, state, class or ER diagram, the
--- participants of a sequence diagram, the tasks of a Gantt chart, the
--- series of an XY chart, the periods of a timeline, or the slices of a pie.
+-- | The nodes of a flowchart, state, class, ER or mindmap diagram,
+-- the participants of a sequence diagram, the tasks of a Gantt chart, the
+-- series of an XY chart, the periods of a timeline, the commits of a git
+-- graph, or the slices of a pie.
 foreign import ccall safe "Rmermaid_view_get_node_count" rmermaid_view_get_node_count :: Rid -> IO CInt
 
 -- | A node: its name in the text, its label, and its rectangle in the
@@ -10235,7 +10240,7 @@ foreign import ccall safe "Rmermaid_view_get_node_count" rmermaid_view_get_node_
 -- Returns: R_FALSE when `index` is out of range.
 foreign import ccall safe "Rmermaid_view_get_node" rmermaid_view_get_node :: Rid -> CInt -> Ptr CString -> Ptr CString -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> IO CInt
 
--- | Links of a flowchart, state, class or ER diagram, Gantt dependencies, or sequence messages.
+-- | Links of a flowchart, state, class, ER or mindmap diagram, Gantt dependencies, git commit links, or sequence messages.
 foreign import ccall safe "Rmermaid_view_get_edge_count" rmermaid_view_get_edge_count :: Rid -> IO CInt
 
 -- | The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label.

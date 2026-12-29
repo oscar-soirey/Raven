@@ -173,6 +173,40 @@ static const preset_t presets[] = {
 		"             : GitGraph & Mindmaps\n"
 	},
 	{
+		"GitGraph (Branch, Merge & Cherry-pick)",
+		"gitGraph\n"
+		"    commit id: \"init\" tag: \"v0.1\"\n"
+		"    branch develop\n"
+		"    commit id: \"parser\"\n"
+		"    commit id: \"layout\" type: HIGHLIGHT\n"
+		"    checkout main\n"
+		"    commit id: \"hotfix\" type: REVERSE\n"
+		"    merge develop id: \"merge-dev\" tag: \"v1.0\"\n"
+		"    branch release\n"
+		"    cherry-pick id: \"hotfix\" tag: \"v1.0.1\"\n"
+		"    commit id: \"docs\"\n"
+	},
+	{
+		"Mindmap (Balanced topic hierarchy)",
+		"mindmap\n"
+		"  root((Raven UI))\n"
+		"    Rendering\n"
+		"      Vulkan\n"
+		"      Direct3D 12\n"
+		"      Metal\n"
+		"    Widgets\n"
+		"      (Markdown)\n"
+		"      [Mermaid]\n"
+		"      {{Charts}}\n"
+		"    Bindings\n"
+		"      Zig\n"
+		"      Rust\n"
+		"      Python\n"
+		"    Export\n"
+		"      SVG Vector\n"
+		"      PNG Snapshot\n"
+	},
+	{
 		"Pie chart",
 		"pie showData\n"
 		"    title Hours in a sprint\n"

@@ -190,6 +190,43 @@ timeline
         2026 : XYChart & Timelines
 ```
 
+## Branching workflow (GitGraph)
+
+```mermaid
+gitGraph
+    commit id: "init" tag: "v0.1"
+    branch develop
+    commit id: "parser"
+    commit id: "layout" type: HIGHLIGHT
+    checkout main
+    commit id: "hotfix" type: REVERSE
+    merge develop id: "merge-dev" tag: "v1.0"
+    branch release
+    cherry-pick id: "hotfix" tag: "v1.0.1"
+```
+
+## Architecture overview (Mindmap)
+
+```mermaid
+mindmap
+  root((Raven UI))
+    Rendering
+      Vulkan
+      Direct3D 12
+      Metal
+    Widgets
+      (Markdown)
+      [Mermaid]
+      {{Charts}}
+    Bindings
+      Zig
+      Rust
+      Python
+    Export
+      SVG Vector
+      PNG Snapshot
+```
+
 ## Where the time goes
 
 ```mermaid

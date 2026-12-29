@@ -10,8 +10,8 @@
  * shows one for each ```mermaid block, and the scene is written as SVG.
  *
  * Understood: flowchart / graph, sequenceDiagram, stateDiagram(-v2),
- * classDiagram(-v2), erDiagram, gantt, xychart(-beta), timeline and pie. A text
- * that cannot be read gives a
+ * classDiagram(-v2), erDiagram, gantt, xychart(-beta), timeline, gitGraph,
+ * mindmap and pie. A text that cannot be read gives a
  * scene that tells the error and its line. Reading and laying out never fail
  * otherwise: any text, however
  * broken, gives a model and a scene, in a time bounded by its size (the
@@ -224,6 +224,39 @@ typedef struct rvn_mm_tl_period_t {
 	uint32_t event_count, event_cap;
 } rvn_mm_tl_period_t;
 
+/** GitGraph commit type and operation kind. */
+enum { RVN_MM_GIT_NORMAL, RVN_MM_GIT_REVERSE, RVN_MM_GIT_HIGHLIGHT };
+enum { RVN_MM_GIT_OP_COMMIT, RVN_MM_GIT_OP_MERGE, RVN_MM_GIT_OP_CHERRY_PICK };
+
+typedef struct rvn_mm_git_branch_t {
+	char* name;
+	int order;
+	/** Index of the latest commit on this branch, or -1. */
+	int head;
+	/** Commit index where this branch forked from, or -1. */
+	int fork_commit;
+} rvn_mm_git_branch_t;
+
+typedef struct rvn_mm_git_commit_t {
+	char* id;
+	char* tag;
+	int branch;
+	int parent1;
+	int parent2;
+	uint8_t type;
+	uint8_t op;
+} rvn_mm_git_commit_t;
+
+typedef struct rvn_mm_mind_node_t {
+	char* label;
+	/** Parent index (< self), or -1 for the root. */
+	int parent;
+	int indent;
+	uint8_t shape;
+	/** Top-level branch index for cohesive branch coloring, or -1 for root. */
+	int color_idx;
+} rvn_mm_mind_node_t;
+
 /* ---------------------------------------------------------------------------
  *  The scene
  * ------------------------------------------------------------------------- */
@@ -350,6 +383,16 @@ typedef struct rvn_mm_t {
 	rvn_mm_tl_period_t* tl_periods;
 	uint32_t tl_period_count, tl_period_cap;
 
+	/* GitGraph */
+	rvn_mm_git_branch_t* git_branches;
+	uint32_t git_branch_count, git_branch_cap;
+	rvn_mm_git_commit_t* git_commits;
+	uint32_t git_commit_count, git_commit_cap;
+
+	/* Mindmap */
+	rvn_mm_mind_node_t* mind_nodes;
+	uint32_t mind_node_count, mind_node_cap;
+
 	/* the scene */
 	rvn_mm_item_t* items;
 	uint32_t item_count, item_cap;
@@ -396,6 +439,8 @@ void rvn_mm_layout_pie(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_gantt(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_xychart(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_timeline(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
+void rvn_mm_layout_gitgraph(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
+void rvn_mm_layout_mindmap(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_error(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 
 /* the scene, filled by the layouts (core/mermaid.c) */

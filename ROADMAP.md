@@ -178,9 +178,9 @@ is a plan, not a promise: issues and pull requests can change the order.
   design with the application, which owns what the nodes stand for).
 - [ ] Timeline: nested tracks, curves between keys.
 - [x] Markdown: Mermaid diagrams drawn natively (flowchart, sequence, state,
-  class, entity-relationship, Gantt, XYChart, timeline, pie) in ```mermaid
-  blocks and in a `MermaidView`, with a layered layout, theme colors, SVG and
-  PNG export.
+  class, entity-relationship, Gantt, XYChart, timeline, gitGraph, mindmap, pie)
+  in ```mermaid blocks and in a `MermaidView`, with a layered layout, theme
+  colors, SVG and PNG export.
 - [ ] Markdown: images from the network, HTML, footnotes.
 
 ### Images
