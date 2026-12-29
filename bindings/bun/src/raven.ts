@@ -3182,7 +3182,7 @@ export enum RWidgetType {
 	R_WIDGET_SYSTEM_WEB_VIEW = 0x0237,
 	/** The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h). */
 	R_WIDGET_DIFF_VIEW = 0x0238,
-	/** A diagram written in Mermaid: flowchart, sequence, state, class, ER, pie (raven_tools.h). */
+	/** A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, pie (raven_tools.h). */
 	R_WIDGET_MERMAID_VIEW = 0x0239,
 	/** A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h). */
 	R_WIDGET_TREE_TABLE = 0x023A,
@@ -4147,6 +4147,7 @@ export enum RMermaidKind {
 	R_MERMAID_PIE = 0x0CF4,
 	R_MERMAID_CLASS = 0x0CF5,
 	R_MERMAID_ER = 0x0CF6,
+	R_MERMAID_GANTT = 0x0CF7,
 }
 
 export const R_MERMAID_NONE = RMermaidKind.R_MERMAID_NONE;
@@ -4156,6 +4157,7 @@ export const R_MERMAID_STATE = RMermaidKind.R_MERMAID_STATE;
 export const R_MERMAID_PIE = RMermaidKind.R_MERMAID_PIE;
 export const R_MERMAID_CLASS = RMermaidKind.R_MERMAID_CLASS;
 export const R_MERMAID_ER = RMermaidKind.R_MERMAID_ER;
+export const R_MERMAID_GANTT = RMermaidKind.R_MERMAID_GANTT;
 
 export enum RMermaidFit {
 	/** Scaled down to the width of the widget, never up (the default). */
@@ -18624,7 +18626,8 @@ export function Rmermaid_view_get_summary(view: Rid): string | null {
 
 /**
  * The nodes of a flowchart, state, class or ER diagram, the
- * participants of a sequence diagram, or the slices of a pie.
+ * participants of a sequence diagram, the tasks of a Gantt chart, or the
+ * slices of a pie.
  */
 export function Rmermaid_view_get_node_count(view: Rid): number {
 	return _lib.Rmermaid_view_get_node_count(view);
@@ -18647,7 +18650,7 @@ export function Rmermaid_view_get_node(view: Rid, index: number): [result: numbe
 	return [result_, _text(_address(id_[0]!)), _text(_address(label_[0]!)), x_[0]!, y_[0]!, width_[0]!, height_[0]!];
 }
 
-/** Links of a flowchart, state, class or ER diagram, or messages of a sequence diagram. */
+/** Links of a flowchart, state, class or ER diagram, Gantt dependencies, or sequence messages. */
 export function Rmermaid_view_get_edge_count(view: Rid): number {
 	return _lib.Rmermaid_view_get_edge_count(view);
 }

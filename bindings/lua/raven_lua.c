@@ -40196,6 +40196,7 @@ static const rl_constant rl_constants[] = {
 	{"R_MERMAID_PIE", 3316.0},
 	{"R_MERMAID_CLASS", 3317.0},
 	{"R_MERMAID_ER", 3318.0},
+	{"R_MERMAID_GANTT", 3319.0},
 	{"R_MERMAID_FIT_WIDTH", 3320.0},
 	{"R_MERMAID_FIT_NONE", 3321.0},
 	{"R_MERMAID_FIT_CONTAIN", 3322.0},

@@ -605,11 +605,60 @@ static void test_er(void) {
 	CHECK(error_line("erDiagram\n}\n") == 2);
 }
 
+static void test_gantt(void) {
+	rvn_mm_t* mm = parse_laid(
+		"gantt\n"
+		"    title Release 2.0 Roadmap\n"
+		"    dateFormat YYYY-MM-DD\n"
+		"    axisFormat %b %d\n"
+		"    excludes weekends\n"
+		"    section Planning\n"
+		"    Architecture spec     :done, spec, 2025-02-03, 5d\n"
+		"    Design review         :milestone, m1, after spec, 0d\n"
+		"    section Engineering\n"
+		"    Core parser           :active, parse, after m1, 7d\n"
+		"    Layout engine         :crit, layout, after parse, 5d\n"
+		"    QA & Release          :after layout, 2025-02-28\n");
+	CHECK(mm->kind == R_MERMAID_GANTT && mm->error == NULL);
+	CHECK_STR(mm->title, "Release 2.0 Roadmap");
+	CHECK(mm->excludes_weekends);
+	CHECK(mm->cluster_count == 2);
+	CHECK(mm->task_count == 5);
+	CHECK(mm->node_count == 5);
+	CHECK(mm->edge_count == 4);
+	CHECK((mm->tasks[0].flags & RVN_MM_GANTT_DONE) != 0);
+	CHECK((mm->tasks[1].flags & RVN_MM_GANTT_MILESTONE) != 0);
+	CHECK((mm->tasks[2].flags & RVN_MM_GANTT_ACTIVE) != 0);
+	CHECK((mm->tasks[3].flags & RVN_MM_GANTT_CRIT) != 0);
+	CHECK(mm->tasks[1].start_day == mm->tasks[0].end_day);
+	CHECK(mm->tasks[2].start_day >= mm->tasks[1].end_day);
+	CHECK(mm->tasks[3].start_day >= mm->tasks[2].end_day);
+	CHECK(mm->width > 400.0f && mm->height > 150.0f);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "Gantt chart with 5 tasks in 2 sections") != NULL);
+		Rmemory_free(out.data);
+	}
+	{
+		rvn_color_t colors[RVN_MM_C_COUNT_];
+		rvn_text_t svg = { NULL, 0, 0 };
+		CHECK(rvn_mm_theme_colors("default", colors));
+		rvn_mm_svg(mm, colors, "sans-serif", &svg);
+		CHECK(svg.data && strstr(svg.data, "Release 2.0 Roadmap") != NULL && strstr(svg.data, "Architecture spec") != NULL);
+		Rmemory_free(svg.data);
+	}
+	rvn_mm_free(mm);
+
+	CHECK(error_line("gantt\n    : 2025-01-01, 3d\n") == 2);
+	CHECK(error_line("gantt\n    badline\n") == 2);
+}
+
 /* ---- random texts ---- */
 
 static void test_fuzz(void) {
 	static const char* const pieces[] = {
-		"flowchart TD\n", "graph LR\n", "sequenceDiagram\n", "stateDiagram-v2\n", "pie\n", "classDiagram\n", "erDiagram\n",
+		"flowchart TD\n", "graph LR\n", "sequenceDiagram\n", "stateDiagram-v2\n", "pie\n", "classDiagram\n", "erDiagram\n", "gantt\n",
 		"A", "B", "C", "-->", "---", "-.->", "==>",
 		"--", "|", "[", "]", "(", ")", "{", "}", "{{", "((", "[(", "[/", "\\]", ">", "<", "&", ";", ":", ":::", "\"", "'", "subgraph ",
 		"end\n", "\n", " ", "text", "classDef c fill:#f00\n", "class A c\n", "style A fill:#0f0\n", "%%", "%%{init: {'theme':'dark'}}%%\n",
@@ -617,7 +666,8 @@ static void test_fuzz(void) {
 		"else ", "par ", "and ", "opt ", "rect rgb(1,2,3)\n", "autonumber\n", "activate A\n", "deactivate A\n", "[*]", "state ",
 		"<<choice>>", "<<fork>>", " {\n", "}\n", "note left of ", "end note\n", "title ", "showData", "\"x\" : 3\n", "#quot;", "<br>",
 		"accDescr {", "accTitle: ", "direction LR\n", "\xC3\xA9", "\xFF", "\t", "1", "x", "o", "~~~", "=", ".",
-		"<|--", "*--", "o--", "..|>", "class ", "namespace ", "<<interface>>", "||--o{", "}|..||", "PK", "FK", "~T~"
+		"<|--", "*--", "o--", "..|>", "class ", "namespace ", "<<interface>>", "||--o{", "}|..||", "PK", "FK", "~T~",
+		"section ", "dateFormat YYYY-MM-DD\n", "done, ", "active, ", "crit, ", "milestone, ", "after ", "2025-01-01", "5d", "2w", ","
 	};
 	rvn_mm_measure_t m = fake_measure();
 	double start = now_ms(), elapsed;
@@ -629,7 +679,7 @@ static void test_fuzz(void) {
 		rvn_mm_t* mm;
 		if (iteration % 5 == 0) {
 			/* raw bytes after a header */
-			const char* header = pieces[rnd() % 7u];
+			const char* header = pieces[rnd() % 8u];
 			length = strlen(header);
 			memcpy(text, header, length);
 			for (i = 0; i < count * 4 && length + 1 < sizeof(text); i++) text[length++] = (char)(rnd() & 0xFFu);
@@ -637,7 +687,7 @@ static void test_fuzz(void) {
 			for (i = 0; i < count; i++) {
 				const char* piece = pieces[rnd() % RVN_COUNT_OF(pieces)];
 				size_t n = strlen(piece);
-				if (i == 0) piece = pieces[rnd() % 7u], n = strlen(piece);
+				if (i == 0) piece = pieces[rnd() % 8u], n = strlen(piece);
 				if (length + n + 1 >= sizeof(text)) break;
 				memcpy(text + length, piece, n);
 				length += n;
@@ -1149,6 +1199,7 @@ int main(void) {
 	RUN(test_parser_resilience);
 	RUN(test_class);
 	RUN(test_er);
+	RUN(test_gantt);
 	RUN(test_fuzz);
 	RUN(test_layout);
 	RUN(test_random_graphs);

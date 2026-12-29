@@ -2400,6 +2400,356 @@ void rvn_mm_layout_pie(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 }
 
 /* ---------------------------------------------------------------------------
+ *  Gantt charts
+ * ------------------------------------------------------------------------- */
+
+static void rvn_mm_jdn_to_ymd(int jdn, int* y, int* m, int* d) {
+	int a = jdn + 32044;
+	int b = (4 * a + 3) / 146097;
+	int c = a - (146097 * b) / 4;
+	int dd = (4 * c + 3) / 1461;
+	int e = c - (1461 * dd) / 4;
+	int mm = (5 * e + 2) / 153;
+	*d = e - (153 * mm + 2) / 5 + 1;
+	*m = mm + 3 - 12 * (mm / 10);
+	*y = 100 * b + dd - 4800 + (mm / 10);
+}
+
+static void rvn_mm_gantt_format_date(int jdn, const char* axis_fmt, double span_days, char* out, size_t cap) {
+	static const char* const months_short[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+	static const char* const months_full[12] = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
+	int y = 2025, m = 1, d = 1;
+	const char* fmt = (axis_fmt && axis_fmt[0]) ? axis_fmt : (span_days > 180.0 ? "%Y-%m" : "%b %d");
+	size_t pos = 0;
+	rvn_mm_jdn_to_ymd(jdn, &y, &m, &d);
+	if (m < 1 || m > 12) m = 1;
+	while (*fmt && pos + 1 < cap) {
+		if (*fmt == '%' && fmt[1]) {
+			char piece[32];
+			size_t n;
+			fmt++;
+			switch (*fmt) {
+				case 'Y': snprintf(piece, sizeof(piece), "%04d", y); break;
+				case 'y': snprintf(piece, sizeof(piece), "%02d", y % 100); break;
+				case 'm': snprintf(piece, sizeof(piece), "%02d", m); break;
+				case 'd': snprintf(piece, sizeof(piece), "%02d", d); break;
+				case 'b': snprintf(piece, sizeof(piece), "%s", months_short[m - 1]); break;
+				case 'B': snprintf(piece, sizeof(piece), "%s", months_full[m - 1]); break;
+				case '%': piece[0] = '%'; piece[1] = '\0'; break;
+				default: piece[0] = *fmt; piece[1] = '\0'; break;
+			}
+			n = strlen(piece);
+			if (pos + n >= cap) n = cap - 1 - pos;
+			memcpy(out + pos, piece, n);
+			pos += n;
+			fmt++;
+		} else {
+			out[pos++] = *fmt++;
+		}
+	}
+	out[pos] = '\0';
+}
+
+void rvn_mm_layout_gantt(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
+	float k = m->size / 14.0f, margin = 12.0f * k;
+	float top = 0.0f, left_w = 0.0f, chart_w, axis_h = m->line_height + 12.0f * k;
+	float row_h = rvn_maxf(m->line_height + 14.0f * k, 28.0f * k);
+	float bar_h = row_h - 8.0f * k;
+	float body_top, body_h;
+	double min_day = 1e18, max_day = -1e18, span, tick_step, tick;
+	uint32_t i, s;
+	float* bar_x0 = NULL;
+	float* bar_x1 = NULL;
+	float* bar_cy = NULL;
+	int* task_row = NULL;
+	rvn_text_t text = { NULL, 0, 0 };
+
+	/* Left gutter width for section labels */
+	if (mm->cluster_count > 0) {
+		left_w = 96.0f * k;
+		for (s = 0; s < mm->cluster_count; s++) {
+			rvn_mm_block_t b = rvn_mm_text_block(m, mm->clusters[s].title, 150.0f * k, R_TRUE, 0.92f, &text);
+			left_w = rvn_maxf(left_w, b.w + 24.0f * k);
+		}
+		left_w = rvn_minf(left_w, 180.0f * k);
+	}
+
+	if (mm->task_count == 0) {
+		chart_w = 420.0f * k;
+		if (mm->title && mm->title[0]) {
+			rvn_mm_block_t b = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+			rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, 0.0f, 0.0f, rvn_maxf(chart_w, b.w), b.h, 0.5f, RVN_MM_C_TEXT);
+			ti->bold = 1;
+			ti->text_scale = 1.15f;
+			top = b.h + 12.0f * k;
+		}
+		rvn_mm_add_shape(mm, RVN_MM_RECT, 0.0f, top, chart_w, 60.0f * k, RVN_MM_C_CLUSTER, RVN_MM_C_CLUSTER_BORDER);
+		rvn_free(text.data);
+		rvn_mm_fit(mm, margin);
+		return;
+	}
+
+	/* Compute time domain across all tasks */
+	for (i = 0; i < mm->task_count; i++) {
+		if (mm->tasks[i].start_day < min_day) min_day = mm->tasks[i].start_day;
+		if (mm->tasks[i].end_day > max_day) max_day = mm->tasks[i].end_day;
+	}
+	if (!(min_day < 1e17) || !(max_day > -1e17)) {
+		min_day = 2460677.0;
+		max_day = min_day + 7.0;
+	}
+	span = max_day - min_day;
+	if (span < 1.0) {
+		max_day = min_day + 1.0;
+		span = 1.0;
+	}
+	/* Add subtle right breathing room so end milestones don't collide with chart border */
+	max_day += rvn_maxf((float)(span * 0.04), 0.5f);
+	span = max_day - min_day;
+	chart_w = rvn_clampf((float)(span * 24.0 * k), 520.0f * k, 860.0f * k);
+
+	if (mm->title && mm->title[0]) {
+		rvn_mm_block_t b = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+		rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, left_w, 0.0f, rvn_maxf(chart_w, b.w), b.h, 0.5f, RVN_MM_C_TEXT);
+		ti->bold = 1;
+		ti->text_scale = 1.15f;
+		top = b.h + 14.0f * k;
+	}
+	body_top = top + axis_h;
+	body_h = (float)mm->task_count * row_h + 8.0f * k;
+
+	/* 1. Section background bands and left section titles */
+	if (mm->cluster_count > 0) {
+		uint32_t row_cursor = 0;
+		int band_index = 0;
+		while (row_cursor < mm->task_count) {
+			int sec = mm->tasks[row_cursor].section;
+			uint32_t run = row_cursor;
+			float y0, y1;
+			while (run < mm->task_count && mm->tasks[run].section == sec) run++;
+			y0 = body_top + (float)row_cursor * row_h;
+			y1 = body_top + (float)run * row_h;
+			if (band_index % 2 == 0) {
+				rvn_mm_item_t* band = rvn_mm_add_shape(mm, RVN_MM_RECT, 0.0f, y0, left_w + chart_w, y1 - y0, RVN_MM_C_CLUSTER, RVN_MM_C_NONE);
+				band->stroke_width = 0.0f;
+			}
+			if (row_cursor > 0) {
+				rvn_mm_item_t* sep = rvn_mm_add_line(mm, 0.0f, y0, left_w + chart_w, y0, RVN_MM_LINE_SOLID, RVN_MM_C_CLUSTER_BORDER);
+				sep->stroke_width = 0.8f * k;
+			}
+			if (sec >= 0 && (uint32_t)sec < mm->cluster_count) {
+				rvn_mm_cluster_t* cl = &mm->clusters[sec];
+				rvn_mm_block_t sb = rvn_mm_text_block(m, cl->title, left_w - 16.0f * k, R_TRUE, 0.92f, &text);
+				rvn_mm_item_t* st = rvn_mm_add_text(mm, text.data, 8.0f * k, y0 + (y1 - y0 - sb.h) * 0.5f, left_w - 16.0f * k, sb.h, 0.0f, RVN_MM_C_TEXT);
+				st->bold = 1;
+				st->text_scale = 0.92f;
+				cl->x = 0.0f;
+				cl->y = y0;
+				cl->w = left_w + chart_w;
+				cl->h = y1 - y0;
+			}
+			row_cursor = run;
+			band_index++;
+		}
+	}
+
+	/* 2. Time axis & vertical gridlines */
+	{
+		rvn_mm_item_t* axis_top = rvn_mm_add_line(mm, left_w, body_top, left_w + chart_w, body_top, RVN_MM_LINE_SOLID, RVN_MM_C_CLUSTER_BORDER);
+		rvn_mm_item_t* axis_bot = rvn_mm_add_line(mm, left_w, body_top + body_h, left_w + chart_w, body_top + body_h, RVN_MM_LINE_SOLID, RVN_MM_C_CLUSTER_BORDER);
+		rvn_mm_item_t* axis_left = rvn_mm_add_line(mm, left_w, body_top, left_w, body_top + body_h, RVN_MM_LINE_SOLID, RVN_MM_C_CLUSTER_BORDER);
+		int ticks_drawn = 0;
+		float last_label_right = -1e9f;
+		axis_top->stroke_width = 1.0f * k;
+		axis_bot->stroke_width = 1.0f * k;
+		axis_left->stroke_width = 1.0f * k;
+
+		if (span <= 10.0) tick_step = 1.0;
+		else if (span <= 21.0) tick_step = 2.0;
+		else if (span <= 60.0) tick_step = 7.0;
+		else if (span <= 140.0) tick_step = 14.0;
+		else if (span <= 380.0) tick_step = 30.0;
+		else tick_step = ceil(span / 8.0);
+		if (tick_step < 1.0) tick_step = 1.0;
+
+		tick = floor(min_day);
+		while (tick <= max_day + 0.001 && ticks_drawn < 80) {
+			float tx = left_w + (float)((tick - min_day) / span) * chart_w;
+			if (tx >= left_w - 0.5f && tx <= left_w + chart_w + 0.5f) {
+				char buf[48];
+				float lw;
+				rvn_mm_item_t* gl = rvn_mm_add_line(mm, tx, body_top, tx, body_top + body_h, RVN_MM_LINE_DOTTED, RVN_MM_C_CLUSTER_BORDER);
+				gl->stroke_width = 0.7f * k;
+				rvn_mm_gantt_format_date((int)floor(tick + 0.0001), mm->axis_format, span, buf, sizeof(buf));
+				lw = rvn_mm_width(m, buf, (int)strlen(buf), R_FALSE) * 0.82f + 4.0f * k;
+				if (tx - lw * 0.5f >= last_label_right + 6.0f * k) {
+					rvn_mm_item_t* tl = rvn_mm_add_text(mm, buf, tx - lw * 0.5f, top + 2.0f * k, lw, m->line_height * 0.85f, 0.5f, RVN_MM_C_TEXT);
+					tl->text_scale = 0.82f;
+					last_label_right = tx + lw * 0.5f;
+				}
+			}
+			tick += tick_step;
+			ticks_drawn++;
+		}
+	}
+
+	/* 3. Compute bar geometry for each task */
+	bar_x0 = (float*)rvn_alloc(sizeof(float) * mm->task_count);
+	bar_x1 = (float*)rvn_alloc(sizeof(float) * mm->task_count);
+	bar_cy = (float*)rvn_alloc(sizeof(float) * mm->task_count);
+	task_row = (int*)rvn_alloc(sizeof(int) * mm->task_count);
+	for (i = 0; i < mm->task_count; i++) {
+		const rvn_mm_gantt_task_t* t = &mm->tasks[i];
+		float x0 = left_w + (float)((t->start_day - min_day) / span) * chart_w;
+		float x1 = left_w + (float)((t->end_day - min_day) / span) * chart_w;
+		float cy = body_top + 4.0f * k + ((float)i + 0.5f) * row_h;
+		if ((t->flags & RVN_MM_GANTT_MILESTONE) == 0 && x1 - x0 < 6.0f * k) x1 = x0 + 6.0f * k;
+		bar_x0[i] = x0;
+		bar_x1[i] = x1;
+		bar_cy[i] = cy;
+		task_row[i] = (int)i;
+	}
+
+	/* 4. Dependency connectors (drawn behind task bars) */
+	for (i = 0; i < mm->edge_count; i++) {
+		const rvn_mm_edge_t* e = &mm->edges[i];
+		if (e->from < 0 || e->to < 0 || (uint32_t)e->from >= mm->task_count || (uint32_t)e->to >= mm->task_count) continue;
+		{
+			float sx = bar_x1[e->from];
+			float sy = bar_cy[e->from];
+			float tx = bar_x0[e->to];
+			float ty = bar_cy[e->to];
+			float jog = 8.0f * k;
+			uint32_t start = mm->point_count;
+			rvn_mm_item_t* path;
+			if (mm->tasks[e->from].flags & RVN_MM_GANTT_MILESTONE) sx += bar_h * 0.42f;
+			if (mm->tasks[e->to].flags & RVN_MM_GANTT_MILESTONE) tx -= bar_h * 0.42f;
+			rvn_mm_add_point(mm, sx, sy);
+			if (tx >= sx + jog) {
+				float midx = sx + (tx - sx) * 0.5f;
+				rvn_mm_add_point(mm, midx, sy);
+				rvn_mm_add_point(mm, midx, ty);
+			} else {
+				float midy = sy + (ty >= sy ? row_h * 0.5f : -row_h * 0.5f);
+				rvn_mm_add_point(mm, sx + jog, sy);
+				rvn_mm_add_point(mm, sx + jog, midy);
+				rvn_mm_add_point(mm, tx - jog, midy);
+				rvn_mm_add_point(mm, tx - jog, ty);
+			}
+			rvn_mm_add_point(mm, tx, ty);
+			path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+			path->first_point = start;
+			path->point_count = mm->point_count - start;
+			path->line = RVN_MM_LINE_SOLID;
+			path->stroke = RVN_MM_C_LINE;
+			path->stroke_width = 1.0f * k;
+			path->head_end = RVN_MM_HEAD_ARROW;
+			mm->edges[i].first_point = start;
+			mm->edges[i].point_count = path->point_count;
+		}
+	}
+
+	/* 5. Task bars, milestones, and labels */
+	{
+		int has_done = 0, has_active = 0, has_crit = 0, has_mile = 0;
+		for (i = 0; i < mm->task_count; i++) {
+			const rvn_mm_gantt_task_t* t = &mm->tasks[i];
+			float x0 = bar_x0[i], x1 = bar_x1[i], cy = bar_cy[i];
+			float bw = x1 - x0;
+			float lw = rvn_mm_width(m, t->label, (int)strlen(t->label), R_FALSE) * 0.88f;
+			uint8_t fill = RVN_MM_C_NODE, stroke = RVN_MM_C_NODE_BORDER, text_c = RVN_MM_C_TEXT;
+			float sw = 1.1f * k;
+			if (t->flags & RVN_MM_GANTT_DONE) {
+				has_done = 1;
+				fill = RVN_MM_C_CLUSTER;
+				stroke = RVN_MM_C_CLUSTER_BORDER;
+			}
+			if (t->flags & RVN_MM_GANTT_ACTIVE) {
+				has_active = 1;
+				fill = RVN_MM_C_ACCENT;
+				stroke = RVN_MM_C_ACCENT;
+				text_c = RVN_MM_C_ACCENT_TEXT;
+			}
+			if (t->flags & RVN_MM_GANTT_CRIT) {
+				has_crit = 1;
+				fill = RVN_MM_C_ERROR;
+				stroke = RVN_MM_C_ERROR_BORDER;
+				text_c = RVN_MM_C_ERROR_TEXT;
+				sw = 1.8f * k;
+			}
+			if (t->flags & RVN_MM_GANTT_MILESTONE) {
+				float ms = bar_h * 0.86f;
+				rvn_mm_item_t* dia;
+				rvn_mm_item_t* lbl;
+				has_mile = 1;
+				dia = rvn_mm_add_shape(mm, RVN_MM_RHOMBUS, x0 - ms * 0.5f, cy - ms * 0.5f, ms, ms,
+					(t->flags & RVN_MM_GANTT_CRIT) ? RVN_MM_C_ERROR_BORDER : RVN_MM_C_ACCENT,
+					(t->flags & RVN_MM_GANTT_CRIT) ? RVN_MM_C_ERROR_BORDER : RVN_MM_C_NODE_BORDER);
+				dia->stroke_width = 1.4f * k;
+				lbl = rvn_mm_add_text(mm, t->label, x0 + ms * 0.5f + 8.0f * k, cy - m->line_height * 0.44f, lw + 6.0f * k, m->line_height * 0.88f, 0.0f, RVN_MM_C_TEXT);
+				lbl->text_scale = 0.88f;
+				lbl->bold = 1;
+				if (i < mm->node_count) {
+					mm->nodes[i].x = x0;
+					mm->nodes[i].y = cy;
+					mm->nodes[i].w = ms;
+					mm->nodes[i].h = ms;
+				}
+			} else {
+				rvn_mm_item_t* bar = rvn_mm_add_shape(mm, RVN_MM_ROUND, x0, cy - bar_h * 0.5f, bw, bar_h, fill, stroke);
+				bar->stroke_width = sw;
+				if (bw >= lw + 16.0f * k) {
+					rvn_mm_item_t* lbl = rvn_mm_add_text(mm, t->label, x0 + 6.0f * k, cy - m->line_height * 0.44f, bw - 12.0f * k, m->line_height * 0.88f, 0.5f, text_c);
+					lbl->text_scale = 0.88f;
+				} else {
+					rvn_mm_item_t* lbl = rvn_mm_add_text(mm, t->label, x1 + 8.0f * k, cy - m->line_height * 0.44f, lw + 6.0f * k, m->line_height * 0.88f, 0.0f, RVN_MM_C_TEXT);
+					lbl->text_scale = 0.88f;
+				}
+				if (i < mm->node_count) {
+					mm->nodes[i].x = (x0 + x1) * 0.5f;
+					mm->nodes[i].y = cy;
+					mm->nodes[i].w = bw;
+					mm->nodes[i].h = bar_h;
+				}
+			}
+		}
+
+		/* 6. Compact legend below chart when status tags are present */
+		if (has_done || has_active || has_crit || has_mile) {
+			float ly = body_top + body_h + 12.0f * k;
+			float lx = left_w;
+			float sw_sz = 11.0f * k;
+			struct { int show; const char* name; uint8_t shape; uint8_t fill; uint8_t stroke; } keys[4] = {
+				{ has_done, "Done", RVN_MM_ROUND, RVN_MM_C_CLUSTER, RVN_MM_C_CLUSTER_BORDER },
+				{ has_active, "Active", RVN_MM_ROUND, RVN_MM_C_ACCENT, RVN_MM_C_ACCENT },
+				{ has_crit, "Critical", RVN_MM_ROUND, RVN_MM_C_ERROR, RVN_MM_C_ERROR_BORDER },
+				{ has_mile, "Milestone", RVN_MM_RHOMBUS, RVN_MM_C_ACCENT, RVN_MM_C_NODE_BORDER }
+			};
+			int ki;
+			for (ki = 0; ki < 4; ki++) {
+				float kw;
+				rvn_mm_item_t* sym;
+				rvn_mm_item_t* kt;
+				if (!keys[ki].show) continue;
+				sym = rvn_mm_add_shape(mm, keys[ki].shape, lx, ly + (m->line_height * 0.82f - sw_sz) * 0.5f, sw_sz, sw_sz, keys[ki].fill, keys[ki].stroke);
+				sym->stroke_width = 1.2f * k;
+				kw = rvn_mm_width(m, keys[ki].name, (int)strlen(keys[ki].name), R_FALSE) * 0.82f + 4.0f * k;
+				kt = rvn_mm_add_text(mm, keys[ki].name, lx + sw_sz + 5.0f * k, ly, kw, m->line_height * 0.82f, 0.0f, RVN_MM_C_TEXT);
+				kt->text_scale = 0.82f;
+				lx += sw_sz + kw + 18.0f * k;
+			}
+		}
+	}
+
+	rvn_free(bar_x0);
+	rvn_free(bar_x1);
+	rvn_free(bar_cy);
+	rvn_free(task_row);
+	rvn_free(text.data);
+	rvn_mm_fit(mm, margin);
+}
+
+/* ---------------------------------------------------------------------------
  *  Errors
  * ------------------------------------------------------------------------- */
 

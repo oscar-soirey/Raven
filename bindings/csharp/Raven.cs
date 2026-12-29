@@ -1156,7 +1156,7 @@ namespace Raven
         /// </summary>
         R_WIDGET_DIFF_VIEW = 0x0238,
         /// <summary>
-        /// A diagram written in Mermaid: flowchart, sequence, state, class, ER, pie (raven_tools.h).
+        /// A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, pie (raven_tools.h).
         /// </summary>
         R_WIDGET_MERMAID_VIEW = 0x0239,
         /// <summary>
@@ -2163,6 +2163,7 @@ namespace Raven
         R_MERMAID_PIE = 0x0CF4,
         R_MERMAID_CLASS = 0x0CF5,
         R_MERMAID_ER = 0x0CF6,
+        R_MERMAID_GANTT = 0x0CF7,
     }
 
     public enum RMermaidFit : int
@@ -13562,7 +13563,8 @@ namespace Raven
 
         /// <summary>
         /// The nodes of a flowchart, state, class or ER diagram, the
-        /// participants of a sequence diagram, or the slices of a pie.
+        /// participants of a sequence diagram, the tasks of a Gantt chart, or the
+        /// slices of a pie.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rmermaid_view_get_node_count(uint view);
@@ -13577,7 +13579,7 @@ namespace Raven
         public static extern int Rmermaid_view_get_node(uint view, int index, out IntPtr id, out IntPtr label, out float x, out float y, out float width, out float height);
 
         /// <summary>
-        /// Links of a flowchart, state, class or ER diagram, or messages of a sequence diagram.
+        /// Links of a flowchart, state, class or ER diagram, Gantt dependencies, or sequence messages.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rmermaid_view_get_edge_count(uint view);

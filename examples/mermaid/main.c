@@ -124,6 +124,24 @@ static const preset_t presets[] = {
 		"    PRODUCT ||..o{ LINE_ITEM : referenced_by\n"
 	},
 	{
+		"Gantt chart (Roadmap & Milestones)",
+		"gantt\n"
+		"    title Release 2.0 Roadmap\n"
+		"    dateFormat YYYY-MM-DD\n"
+		"    axisFormat %b %d\n"
+		"    excludes weekends\n"
+		"    section Planning\n"
+		"    Architecture spec   :done, spec, 2025-03-03, 5d\n"
+		"    Design sign-off     :milestone, m1, after spec, 0d\n"
+		"    section Engineering\n"
+		"    Core parser         :active, parse, after m1, 7d\n"
+		"    Layout & rendering  :crit, layout, after parse, 6d\n"
+		"    Bindings & docs     :after parse, 5d\n"
+		"    section Launch\n"
+		"    QA regression       :crit, qa, after layout, 4d\n"
+		"    Public release      :milestone, after qa, 0d\n"
+	},
+	{
 		"Pie chart",
 		"pie showData\n"
 		"    title Hours in a sprint\n"

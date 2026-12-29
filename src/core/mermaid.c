@@ -325,6 +325,8 @@ typedef struct rvn_mm_reader_t {
 	/* classDiagram / erDiagram block currently open, or -1 */
 	int in_class;
 	int in_er;
+	/* gantt: active section cluster index, or -1 */
+	int gantt_section;
 	int counter;
 } rvn_mm_reader_t;
 
@@ -2422,6 +2424,375 @@ static void rvn_mm_er_statement(rvn_mm_reader_t* r, const char* p, const char* e
 }
 
 /* ---------------------------------------------------------------------------
+ *  Gantt charts
+ * ------------------------------------------------------------------------- */
+
+static double rvn_mm_ymd_to_jdn(int y, int m, int d) {
+	int a = (14 - m) / 12;
+	int yy = y + 4800 - a;
+	int mm = m + 12 * a - 3;
+	return (double)(d + (153 * mm + 2) / 5 + 365 * yy + yy / 4 - yy / 100 + yy / 400 - 32045);
+}
+
+static int rvn_mm_parse_int_field(const char* p, const char* end, int* out, const char** next) {
+	int v = 0, digits = 0;
+	while (p < end && isdigit((unsigned char)*p) && digits < 6) {
+		v = v * 10 + (*p - '0');
+		p++;
+		digits++;
+	}
+	if (digits == 0) return R_FALSE;
+	*out = v;
+	*next = p;
+	return R_TRUE;
+}
+
+/* Reads YYYY-MM-DD, YYYY/MM/DD, DD-MM-YYYY, or MM/DD/YYYY (with optional HH:mm[:ss]). */
+static int rvn_mm_parse_gantt_date(const char* p, const char* end, const char* fmt, double* out_day) {
+	int a = 0, b = 0, c = 0, y = 0, m = 0, d = 0;
+	int hh = 0, mn = 0, ss = 0;
+	char sep;
+	const char* q;
+	rvn_mm_trim(&p, &end);
+	if (!rvn_mm_parse_int_field(p, end, &a, &q)) return R_FALSE;
+	if (q >= end || (*q != '-' && *q != '/' && *q != '.')) return R_FALSE;
+	sep = *q++;
+	if (!rvn_mm_parse_int_field(q, end, &b, &q)) return R_FALSE;
+	if (q >= end || *q != sep) return R_FALSE;
+	q++;
+	if (!rvn_mm_parse_int_field(q, end, &c, &q)) return R_FALSE;
+	if (a >= 1900 && a <= 2200) {
+		y = a; m = b; d = c;
+	} else if (c >= 1900 && c <= 2200) {
+		int month_first = fmt && (rvn_strnicmp(fmt, "MM", 2) == 0);
+		if (month_first || (b > 12 && a <= 12)) {
+			m = a; d = b; y = c;
+		} else {
+			d = a; m = b; y = c;
+		}
+	} else {
+		return R_FALSE;
+	}
+	if (y < 1900 || y > 2200 || m < 1 || m > 12 || d < 1 || d > 31) return R_FALSE;
+	if (q < end) {
+		if (*q == ' ' || *q == 'T' || *q == 't') {
+			q++;
+			if (!rvn_mm_parse_int_field(q, end, &hh, &q)) return R_FALSE;
+			if (q < end && *q == ':') {
+				q++;
+				if (!rvn_mm_parse_int_field(q, end, &mn, &q)) return R_FALSE;
+				if (q < end && *q == ':') {
+					q++;
+					if (!rvn_mm_parse_int_field(q, end, &ss, &q)) return R_FALSE;
+				}
+			}
+			if (hh < 0 || hh > 23 || mn < 0 || mn > 59 || ss < 0 || ss > 59) return R_FALSE;
+		}
+		if (q != end) return R_FALSE;
+	}
+	*out_day = rvn_mm_ymd_to_jdn(y, m, d) + ((double)hh * 3600.0 + (double)mn * 60.0 + (double)ss) / 86400.0;
+	return R_TRUE;
+}
+
+/* Reads a duration like 5d, 2w, 12h, 30m, 45s. */
+static int rvn_mm_parse_gantt_duration(const char* p, const char* end, double* out_days) {
+	char buf[48];
+	char* stop = NULL;
+	double val, scale = 0.0;
+	size_t n;
+	rvn_mm_trim(&p, &end);
+	if (p >= end || !isdigit((unsigned char)*p)) return R_FALSE;
+	n = rvn_minu((uint32_t)(end - p), (uint32_t)sizeof(buf) - 1u);
+	memcpy(buf, p, n);
+	buf[n] = '\0';
+	val = strtod(buf, &stop);
+	if (stop == buf || !(val >= 0.0) || val > 1e8) return R_FALSE;
+	if (stop[0] == '\0' || stop[1] != '\0') return R_FALSE;
+	switch (stop[0]) {
+		case 'd': case 'D': scale = 1.0; break;
+		case 'w': case 'W': scale = 7.0; break;
+		case 'h': case 'H': scale = 1.0 / 24.0; break;
+		case 'm': case 'M': scale = 1.0 / 1440.0; break;
+		case 's': case 'S': scale = 1.0 / 86400.0; break;
+		default: return R_FALSE;
+	}
+	val *= scale;
+	if (val > 36500.0) val = 36500.0;
+	*out_days = val;
+	return R_TRUE;
+}
+
+static void rvn_mm_gantt_statement(rvn_mm_reader_t* r, const char* p, const char* end) {
+	rvn_mm_t* mm = r->mm;
+	const char* colon;
+	rvn_mm_trim(&p, &end);
+	if (p >= end) return;
+	if (rvn_mm_common_statement(r, p, end)) return;
+	if (rvn_mm_word(p, end, "title")) {
+		rvn_free(mm->title);
+		mm->title = rvn_mm_label(p + 5, end);
+		return;
+	}
+	if (rvn_mm_word(p, end, "dateFormat")) {
+		const char* s = rvn_mm_skip(p + 10, end);
+		rvn_free(mm->date_format);
+		mm->date_format = rvn_strndup(s, (size_t)(end - s));
+		return;
+	}
+	if (rvn_mm_word(p, end, "axisFormat")) {
+		const char* s = rvn_mm_skip(p + 10, end);
+		rvn_free(mm->axis_format);
+		mm->axis_format = rvn_strndup(s, (size_t)(end - s));
+		return;
+	}
+	if (rvn_mm_word(p, end, "excludes")) {
+		const char* s = rvn_mm_skip(p + 8, end);
+		const char* q = s;
+		while (q < end) {
+			if ((size_t)(end - q) >= 8 && rvn_strnicmp(q, "weekends", 8) == 0) {
+				mm->excludes_weekends = R_TRUE;
+				break;
+			}
+			q++;
+		}
+		return;
+	}
+	if (rvn_mm_word(p, end, "todayMarker")) {
+		const char* s = rvn_mm_skip(p + 11, end);
+		if (rvn_mm_word(s, end, "off")) {
+			mm->today_marker_off = R_TRUE;
+		} else {
+			rvn_mm_style_t st;
+			memset(&st, 0, sizeof(st));
+			rvn_mm_parse_style(s, end, &st);
+			if (rvn_color_a(st.stroke)) mm->today_marker_color = st.stroke;
+			else if (rvn_color_a(st.fill)) mm->today_marker_color = st.fill;
+			else rvn_mm_parse_color(s, (int)(end - s), &mm->today_marker_color);
+		}
+		return;
+	}
+	if (rvn_mm_word(p, end, "tickInterval") || rvn_mm_word(p, end, "weekday") || rvn_mm_word(p, end, "weekend") ||
+		rvn_mm_word(p, end, "inclusiveEndDates") || rvn_mm_word(p, end, "topAxis")) {
+		return;
+	}
+	if (rvn_mm_word(p, end, "section")) {
+		const char* title = rvn_mm_skip(p + 7, end);
+		char sid[32];
+		rvn_mm_cluster_t* cl;
+		if (mm->cluster_count >= 500u) {
+			rvn_mm_error(r, "too many sections");
+			return;
+		}
+		snprintf(sid, sizeof(sid), "section%u", mm->cluster_count);
+		RVN_ARRAY_RESERVE(mm->clusters, mm->cluster_cap, mm->cluster_count + 1);
+		cl = &mm->clusters[mm->cluster_count];
+		memset(cl, 0, sizeof(*cl));
+		cl->id = rvn_strdup(sid);
+		cl->title = rvn_mm_label(title, end);
+		cl->parent = -1;
+		r->gantt_section = (int)mm->cluster_count++;
+		return;
+	}
+	/* Task line: <label> : <tags/id/start/duration> */
+	colon = memchr(p, ':', (size_t)(end - p));
+	if (!colon) {
+		char excerpt[32];
+		rvn_mm_excerpt(p, end, excerpt, sizeof(excerpt));
+		rvn_mm_error(r, "unknown statement \"%s\"", excerpt);
+		return;
+	}
+	{
+		const char* lstart = p;
+		const char* lend = colon;
+		const char* q = colon + 1;
+		rvn_mm_gantt_task_t* task;
+		int idx;
+		rvn_mm_trim(&lstart, &lend);
+		if (lstart >= lend) {
+			rvn_mm_error(r, "the task has no label");
+			return;
+		}
+		if (mm->task_count >= RVN_MM_MAX_NODES) {
+			rvn_mm_error(r, "too many tasks");
+			return;
+		}
+		RVN_ARRAY_RESERVE(mm->tasks, mm->task_cap, mm->task_count + 1);
+		idx = (int)mm->task_count++;
+		task = &mm->tasks[idx];
+		memset(task, 0, sizeof(*task));
+		task->label = rvn_mm_label(lstart, lend);
+		task->section = r->gantt_section;
+		task->duration_days = -1.0;
+
+		/* Parse comma-separated metadata tokens */
+		while (q < end) {
+			const char* comma = memchr(q, ',', (size_t)(end - q));
+			const char* ts = q;
+			const char* te = comma ? comma : end;
+			double val = 0.0;
+			q = comma ? comma + 1 : end;
+			rvn_mm_trim(&ts, &te);
+			if (ts >= te) continue;
+			if (te - ts == 4 && rvn_strnicmp(ts, "done", 4) == 0) {
+				task->flags |= RVN_MM_GANTT_DONE;
+			} else if (te - ts == 6 && rvn_strnicmp(ts, "active", 6) == 0) {
+				task->flags |= RVN_MM_GANTT_ACTIVE;
+			} else if (te - ts == 4 && rvn_strnicmp(ts, "crit", 4) == 0) {
+				task->flags |= RVN_MM_GANTT_CRIT;
+			} else if ((te - ts == 9 && rvn_strnicmp(ts, "milestone", 9) == 0) || (te - ts == 4 && rvn_strnicmp(ts, "vert", 4) == 0)) {
+				task->flags |= RVN_MM_GANTT_MILESTONE;
+			} else if (te - ts > 6 && rvn_strnicmp(ts, "after", 5) == 0 && rvn_mm_space(ts[5])) {
+				const char* dep = rvn_mm_skip(ts + 5, te);
+				if (dep < te) {
+					rvn_free(task->after_ids);
+					task->after_ids = rvn_strndup(dep, (size_t)(te - dep));
+				}
+			} else if (te - ts > 6 && rvn_strnicmp(ts, "until", 5) == 0 && rvn_mm_space(ts[5])) {
+				/* accepted cleanly */
+			} else if (rvn_mm_parse_gantt_date(ts, te, mm->date_format, &val)) {
+				if (!task->has_start && !task->after_ids) {
+					task->start_day = val;
+					task->has_start = 1;
+				} else if (!task->has_end) {
+					task->end_day = val;
+					task->has_end = 1;
+				}
+			} else if (rvn_mm_parse_gantt_duration(ts, te, &val)) {
+				task->duration_days = val;
+			} else if (!task->id && !task->has_start && !task->after_ids) {
+				/* task identifier (single token without spaces) */
+				const char* k = ts;
+				int has_space = 0;
+				while (k < te) {
+					if (rvn_mm_space(*k)) { has_space = 1; break; }
+					k++;
+				}
+				if (!has_space) task->id = rvn_strndup(ts, (size_t)(te - ts));
+			}
+		}
+		if (!task->id) {
+			char auto_id[32];
+			snprintf(auto_id, sizeof(auto_id), "task%d", idx);
+			task->id = rvn_strdup(auto_id);
+		}
+		/* Mirror task in mm->nodes for Rmermaid_view_get_node inspection */
+		{
+			int node_idx = rvn_mm_node(r, task->id, strlen(task->id));
+			if (node_idx >= 0) {
+				rvn_free(mm->nodes[node_idx].label);
+				mm->nodes[node_idx].label = rvn_strdup(task->label);
+				mm->nodes[node_idx].cluster = task->section;
+				mm->nodes[node_idx].shape = (task->flags & RVN_MM_GANTT_MILESTONE) ? RVN_MM_RHOMBUS : RVN_MM_ROUND;
+				mm->nodes[node_idx].declared = 1;
+			}
+		}
+	}
+}
+
+static double rvn_mm_gantt_skip_weekend(double day) {
+	int jdn = (int)floor(day);
+	int dow = ((jdn % 7) + 7) % 7;
+	if (dow == 5) return (double)(jdn + 2);
+	if (dow == 6) return (double)(jdn + 1);
+	return day;
+}
+
+static double rvn_mm_gantt_add_workdays(double start, double dur) {
+	double cur = rvn_mm_gantt_skip_weekend(start);
+	int whole;
+	double frac;
+	if (dur <= 0.0) return cur;
+	if (dur > 3650.0) return cur + dur * 1.4;
+	whole = (int)floor(dur);
+	frac = dur - (double)whole;
+	while (whole > 0) {
+		cur += 1.0;
+		cur = rvn_mm_gantt_skip_weekend(cur);
+		whole--;
+	}
+	return cur + frac;
+}
+
+static int rvn_mm_gantt_find_task(const rvn_mm_t* mm, const char* id, size_t len) {
+	uint32_t i;
+	for (i = 0; i < mm->task_count; i++) {
+		if (mm->tasks[i].id && strlen(mm->tasks[i].id) == len && memcmp(mm->tasks[i].id, id, len) == 0) return (int)i;
+	}
+	return -1;
+}
+
+/* Resolves start/end dates for all Gantt tasks and builds dependency edges in mm->edges. */
+static void rvn_mm_resolve_gantt(rvn_mm_t* mm) {
+	double anchor = rvn_mm_ymd_to_jdn(2025, 1, 1);
+	int has_anchor = 0;
+	uint32_t i;
+	int pass;
+	if (mm->task_count == 0) return;
+	for (i = 0; i < mm->task_count; i++) {
+		if (mm->tasks[i].has_start) {
+			if (!has_anchor || mm->tasks[i].start_day < anchor) {
+				anchor = mm->tasks[i].start_day;
+				has_anchor = 1;
+			}
+		}
+	}
+	for (pass = 0; pass < 4; pass++) {
+		double prev_end = anchor;
+		for (i = 0; i < mm->task_count; i++) {
+			rvn_mm_gantt_task_t* t = &mm->tasks[i];
+			double dur = t->duration_days >= 0.0 ? t->duration_days : ((t->flags & RVN_MM_GANTT_MILESTONE) ? 0.0 : 1.0);
+			if (t->after_ids && t->after_ids[0]) {
+				const char* p = t->after_ids;
+				const char* end = p + strlen(p);
+				double latest = -1e18;
+				int found = 0;
+				while (p < end) {
+					const char* s;
+					p = rvn_mm_skip(p, end);
+					s = p;
+					while (p < end && !rvn_mm_space(*p)) p++;
+					if (p > s) {
+						int dep = rvn_mm_gantt_find_task(mm, s, (size_t)(p - s));
+						if (dep >= 0 && dep != (int)i) {
+							if (!found || mm->tasks[dep].end_day > latest) latest = mm->tasks[dep].end_day;
+							found = 1;
+							if (pass == 0 && mm->edge_count < RVN_MM_MAX_EDGES) {
+								RVN_ARRAY_RESERVE(mm->edges, mm->edge_cap, mm->edge_count + 1);
+								{
+									rvn_mm_edge_t* e = &mm->edges[mm->edge_count++];
+									memset(e, 0, sizeof(*e));
+									e->from = dep;
+									e->to = (int)i;
+									e->line = RVN_MM_LINE_SOLID;
+									e->head_end = RVN_MM_HEAD_ARROW;
+									e->length = 1;
+								}
+							}
+						}
+					}
+				}
+				t->start_day = found ? latest : prev_end;
+			} else if (!t->has_start) {
+				t->start_day = prev_end;
+			}
+			if (mm->excludes_weekends && !(t->flags & RVN_MM_GANTT_MILESTONE)) {
+				t->start_day = rvn_mm_gantt_skip_weekend(t->start_day);
+			}
+			if (t->has_end) {
+				if (t->end_day < t->start_day) t->end_day = t->start_day;
+			} else if (t->flags & RVN_MM_GANTT_MILESTONE) {
+				t->end_day = t->start_day;
+			} else if (mm->excludes_weekends) {
+				t->end_day = rvn_mm_gantt_add_workdays(t->start_day, dur);
+			} else {
+				t->end_day = t->start_day + dur;
+			}
+			prev_end = t->end_day;
+		}
+	}
+}
+
+/* ---------------------------------------------------------------------------
  *  The text
  * ------------------------------------------------------------------------- */
 
@@ -2506,7 +2877,7 @@ static void rvn_mm_resolve_cluster_links(rvn_mm_t* mm) {
 /* The kind of diagram from its first line; R_MERMAID_NONE with an error when it is not one that is drawn. */
 static RMermaidKind rvn_mm_header(rvn_mm_reader_t* r, const char* p, const char* end, const char** rest) {
 	static const char* const others[] = {
-		"gantt", "journey", "gitGraph", "mindmap", "timeline", "quadrantChart",
+		"journey", "gitGraph", "mindmap", "timeline", "quadrantChart",
 		"requirementDiagram", "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment", "sankey-beta", "xychart-beta",
 		"block-beta", "packet-beta", "architecture-beta", "kanban", "radar-beta"
 	};
@@ -2521,6 +2892,7 @@ static RMermaidKind rvn_mm_header(rvn_mm_reader_t* r, const char* p, const char*
 	if (n == 3 && memcmp(p, "pie", 3) == 0) return R_MERMAID_PIE;
 	if ((n == 12 && memcmp(p, "classDiagram", 12) == 0) || (n == 15 && memcmp(p, "classDiagram-v2", 15) == 0)) return R_MERMAID_CLASS;
 	if (n == 9 && memcmp(p, "erDiagram", 9) == 0) return R_MERMAID_ER;
+	if (n == 5 && memcmp(p, "gantt", 5) == 0) return R_MERMAID_GANTT;
 	for (i = 0; i < RVN_COUNT_OF(others); i++) {
 		if (strlen(others[i]) == n && memcmp(p, others[i], n) == 0) {
 			rvn_mm_error(r, "%s diagrams are not supported", others[i]);
@@ -2572,6 +2944,9 @@ static void rvn_mm_statements(rvn_mm_reader_t* r, RMermaidKind kind, const char*
 	} else if (kind == R_MERMAID_ER) {
 		if (end > p && end[-1] == ';') end--;
 		rvn_mm_er_statement(r, p, end);
+	} else if (kind == R_MERMAID_GANTT) {
+		if (end > p && end[-1] == ';') end--;
+		rvn_mm_gantt_statement(r, p, end);
 	}
 }
 
@@ -2638,6 +3013,7 @@ rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 	reader.note_node = -1;
 	reader.in_class = -1;
 	reader.in_er = -1;
+	reader.gantt_section = -1;
 	p = source;
 	end = source + length;
 
@@ -2756,6 +3132,7 @@ rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 	if (!mm->error) {
 		rvn_mm_apply_styles(&reader);
 		if (kind == R_MERMAID_FLOWCHART || kind == R_MERMAID_STATE) rvn_mm_resolve_cluster_links(mm);
+		if (kind == R_MERMAID_GANTT) rvn_mm_resolve_gantt(mm);
 		if (kind == R_MERMAID_PIE && mm->slice_count == 0 && !mm->title) {
 			/* an empty pie is still a pie */
 		}
@@ -2798,11 +3175,19 @@ void rvn_mm_free(rvn_mm_t* mm) {
 	}
 	for (i = 0; i < mm->event_count; i++) rvn_free(mm->events[i].text);
 	for (i = 0; i < mm->slice_count; i++) rvn_free(mm->slices[i].label);
+	for (i = 0; i < mm->task_count; i++) {
+		rvn_free(mm->tasks[i].id);
+		rvn_free(mm->tasks[i].label);
+		rvn_free(mm->tasks[i].after_ids);
+	}
 	rvn_free(mm->nodes);
 	rvn_free(mm->edges);
 	rvn_free(mm->clusters);
 	rvn_free(mm->events);
 	rvn_free(mm->slices);
+	rvn_free(mm->tasks);
+	rvn_free(mm->date_format);
+	rvn_free(mm->axis_format);
 	rvn_free(mm->items);
 	rvn_free(mm->points);
 	rvn_free(mm->strings.data);
@@ -2861,6 +3246,7 @@ void rvn_mm_layout(rvn_mm_t* mm, const rvn_mm_measure_t* measure) {
 	else if (mm->kind == R_MERMAID_FLOWCHART || mm->kind == R_MERMAID_STATE || mm->kind == R_MERMAID_CLASS || mm->kind == R_MERMAID_ER) rvn_mm_layout_graph(mm, measure);
 	else if (mm->kind == R_MERMAID_SEQUENCE) rvn_mm_layout_sequence(mm, measure);
 	else if (mm->kind == R_MERMAID_PIE) rvn_mm_layout_pie(mm, measure);
+	else if (mm->kind == R_MERMAID_GANTT) rvn_mm_layout_gantt(mm, measure);
 	mm->laid = R_TRUE;
 }
 
@@ -2920,6 +3306,10 @@ void rvn_mm_summary(const rvn_mm_t* mm, rvn_text_t* out) {
 		case R_MERMAID_ER:
 			rvn_text_printf(out, "entity-relationship diagram with %u entit%s and %u relationship%s", mm->node_count, mm->node_count == 1 ? "y" : "ies",
 				mm->edge_count, mm->edge_count == 1 ? "" : "s");
+			break;
+		case R_MERMAID_GANTT:
+			rvn_text_printf(out, "Gantt chart with %u task%s", mm->task_count, mm->task_count == 1 ? "" : "s");
+			if (mm->cluster_count) rvn_text_printf(out, " in %u section%s", mm->cluster_count, mm->cluster_count == 1 ? "" : "s");
 			break;
 		default:
 			rvn_text_add(out, "empty Mermaid diagram");

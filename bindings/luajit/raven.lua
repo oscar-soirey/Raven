@@ -846,6 +846,7 @@ typedef enum RMermaidKind {
 	R_MERMAID_PIE = 3316,
 	R_MERMAID_CLASS = 3317,
 	R_MERMAID_ER = 3318,
+	R_MERMAID_GANTT = 3319,
 } RMermaidKind;
 typedef enum RMermaidFit {
 	R_MERMAID_FIT_WIDTH = 3320,

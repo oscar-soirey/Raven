@@ -10,7 +10,7 @@
  * shows one for each ```mermaid block, and the scene is written as SVG.
  *
  * Understood: flowchart / graph, sequenceDiagram, stateDiagram(-v2),
- * classDiagram(-v2), erDiagram and pie. A text that cannot be read gives a
+ * classDiagram(-v2), erDiagram, gantt and pie. A text that cannot be read gives a
  * scene that tells the error and its line. Reading and laying out never fail
  * otherwise: any text, however
  * broken, gives a model and a scene, in a time bounded by its size (the
@@ -181,6 +181,30 @@ typedef struct rvn_mm_slice_t {
 	double value;
 } rvn_mm_slice_t;
 
+/** Gantt task status flags. */
+enum {
+	RVN_MM_GANTT_DONE      = 1 << 0,
+	RVN_MM_GANTT_ACTIVE    = 1 << 1,
+	RVN_MM_GANTT_CRIT      = 1 << 2,
+	RVN_MM_GANTT_MILESTONE = 1 << 3
+};
+
+typedef struct rvn_mm_gantt_task_t {
+	char* id;
+	char* label;
+	/** Space-separated predecessor task IDs from `after ...`, or NULL. */
+	char* after_ids;
+	/** Section index into mm->clusters, or -1 before any section. */
+	int section;
+	uint8_t flags;
+	uint8_t has_start;
+	uint8_t has_end;
+	/** Start and end in continuous Julian Day Numbers (fractional for hours/minutes). */
+	double start_day;
+	double end_day;
+	double duration_days;
+} rvn_mm_gantt_task_t;
+
 /* ---------------------------------------------------------------------------
  *  The scene
  * ------------------------------------------------------------------------- */
@@ -284,6 +308,13 @@ typedef struct rvn_mm_t {
 	uint32_t event_count, event_cap;
 	rvn_mm_slice_t* slices;
 	uint32_t slice_count, slice_cap;
+	rvn_mm_gantt_task_t* tasks;
+	uint32_t task_count, task_cap;
+	char* date_format;
+	char* axis_format;
+	int excludes_weekends;
+	int today_marker_off;
+	rvn_color_t today_marker_color;
 
 	/* the scene */
 	rvn_mm_item_t* items;
@@ -328,6 +359,7 @@ RVN_INLINE const char* rvn_mm_item_text(const rvn_mm_t* mm, const rvn_mm_item_t*
 void rvn_mm_layout_graph(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_sequence(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_pie(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
+void rvn_mm_layout_gantt(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_error(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 
 /* the scene, filled by the layouts (core/mermaid.c) */

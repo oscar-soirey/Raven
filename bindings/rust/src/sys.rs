@@ -738,7 +738,7 @@ pub const R_WIDGET_CAROUSEL: RWidgetType = 0x0236;
 pub const R_WIDGET_SYSTEM_WEB_VIEW: RWidgetType = 0x0237;
 /// The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h).
 pub const R_WIDGET_DIFF_VIEW: RWidgetType = 0x0238;
-/// A diagram written in Mermaid: flowchart, sequence, state, class, ER, pie (raven_tools.h).
+/// A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, pie (raven_tools.h).
 pub const R_WIDGET_MERMAID_VIEW: RWidgetType = 0x0239;
 /// A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
 pub const R_WIDGET_TREE_TABLE: RWidgetType = 0x023A;
@@ -1285,6 +1285,7 @@ pub const R_MERMAID_STATE: RMermaidKind = 0x0CF3;
 pub const R_MERMAID_PIE: RMermaidKind = 0x0CF4;
 pub const R_MERMAID_CLASS: RMermaidKind = 0x0CF5;
 pub const R_MERMAID_ER: RMermaidKind = 0x0CF6;
+pub const R_MERMAID_GANTT: RMermaidKind = 0x0CF7;
 
 pub type RMermaidFit = c_int;
 /// Scaled down to the width of the widget, never up (the default).
@@ -6205,14 +6206,15 @@ extern "C" {
     /// "flowchart with 12 nodes and 11 links": the accessible name of the view.
     pub fn Rmermaid_view_get_summary(view: Rid) -> *const c_char;
     /// The nodes of a flowchart, state, class or ER diagram, the
-    /// participants of a sequence diagram, or the slices of a pie.
+    /// participants of a sequence diagram, the tasks of a Gantt chart, or the
+    /// slices of a pie.
     pub fn Rmermaid_view_get_node_count(view: Rid) -> c_int;
     /// A node: its name in the text, its label, and its rectangle in the
     /// units of the diagram (Rmermaid_view_get_scale gives the size on screen).
     /// Any pointer may be NULL. The texts are valid until the source changes.
     /// Returns: R_FALSE when `index` is out of range.
     pub fn Rmermaid_view_get_node(view: Rid, index: c_int, id: *mut *const c_char, label: *mut *const c_char, x: *mut f32, y: *mut f32, width: *mut f32, height: *mut f32) -> c_int;
-    /// Links of a flowchart, state, class or ER diagram, or messages of a sequence diagram.
+    /// Links of a flowchart, state, class or ER diagram, Gantt dependencies, or sequence messages.
     pub fn Rmermaid_view_get_edge_count(view: Rid) -> c_int;
     /// The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label.
     pub fn Rmermaid_view_get_edge(view: Rid, index: c_int, from: *mut c_int, to: *mut c_int, label: *mut *const c_char) -> c_int;

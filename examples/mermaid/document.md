@@ -144,6 +144,26 @@ erDiagram
     ORDER ||--|{ LINE_ITEM : contains
 ```
 
+## Release roadmap (Gantt chart)
+
+```mermaid
+gantt
+    title Release 2.0 Roadmap
+    dateFormat YYYY-MM-DD
+    axisFormat %b %d
+    excludes weekends
+    section Planning
+    Architecture spec   :done, spec, 2025-03-03, 5d
+    Design sign-off     :milestone, m1, after spec, 0d
+    section Engineering
+    Core parser         :active, parse, after m1, 7d
+    Layout & rendering  :crit, layout, after parse, 6d
+    Bindings & docs     :after parse, 5d
+    section Launch
+    QA regression       :crit, qa, after layout, 4d
+    Public release      :milestone, after qa, 0d
+```
+
 ## Where the time goes
 
 ```mermaid
