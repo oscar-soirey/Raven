@@ -35,7 +35,7 @@
 #include "../../widget/widget.h"
 #include "../atspi.h"
 #include "../sni.h"
-#include "../x11/x11_internal.h"   /* the key symbols of X11 and of xkbcommon are the same numbers */
+#include "../x11/x11_keys.h"   /* the key symbols of X11 and of xkbcommon are the same numbers */
 
 #include <dlfcn.h>
 #include <errno.h>

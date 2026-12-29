@@ -26,7 +26,8 @@
 #       not with Visual C++), and run headless.
 #   test_wayland
 #       the Wayland platform against a small compositor run in the test itself
-#       (libwayland-server): skipped where it is not installed.
+#       (libwayland-server): skipped where it is not installed; built where
+#       Wayland is, beside X11 or alone.
 #   test_render, test_render_metal
 #       render real frames with the Vulkan backend, and with the Metal backend
 #       (macOS, iOS), and check pixels. They are reported as skipped when the
@@ -287,7 +288,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 endif()
 
 # the Wayland platform against a compositor of its own (skipped without libwayland-server)
-if(RAVEN_PLATFORM_SELECTED STREQUAL "x11" AND RAVEN_WAYLAND)
+if(RAVEN_HAS_WAYLAND)
 	raven_add_test(test_wayland)
 	target_include_directories(test_wayland PRIVATE ${PROJECT_SOURCE_DIR}/src/platform/wayland)
 	find_package(Threads REQUIRED)

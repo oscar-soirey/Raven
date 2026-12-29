@@ -3,11 +3,12 @@
  * X11 key symbols and modifier masks to Raven keys.
  */
 
-#include "x11_internal.h"
+#include "x11_keys.h"
 
+#include <X11/X.h>
 #include <X11/keysym.h>
 
-RKey rvn_x11_translate_keysym(KeySym symbol) {
+RKey rvn_x11_translate_keysym(unsigned long symbol) {
 	/* Latin letters and digits share their codes with ASCII */
 	if (symbol >= XK_a && symbol <= XK_z) return (RKey)(R_KEY_A + (int)(symbol - XK_a));
 	if (symbol >= XK_A && symbol <= XK_Z) return (RKey)(R_KEY_A + (int)(symbol - XK_A));

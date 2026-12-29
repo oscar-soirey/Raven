@@ -35,6 +35,10 @@ const rvn_platform_t* rvn_platform_select(int headless) {
 	if (rvn_platform_wants_wayland()) return rvn_platform_wayland();
 #endif
 	return rvn_platform_x11();
+#elif defined(RAVEN_PLATFORM_WAYLAND)
+	/* built with Wayland only: as beside X11, a Wayland session is asked for; no window system outside one */
+	if (rvn_platform_wants_wayland()) return rvn_platform_wayland();
+	return rvn_platform_null();
 #elif defined(RAVEN_PLATFORM_COCOA)
 	return rvn_platform_cocoa();
 #elif defined(RAVEN_PLATFORM_UIKIT)
