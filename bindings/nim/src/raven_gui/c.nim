@@ -1893,7 +1893,7 @@ const
   R_WIDGET_DIFF_VIEW*: RWidgetType = 0x0238
     ## The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h).
   R_WIDGET_MERMAID_VIEW*: RWidgetType = 0x0239
-    ## A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, pie (raven_tools.h).
+    ## A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, pie (raven_tools.h).
   R_WIDGET_TREE_TABLE*: RWidgetType = 0x023A
     ## A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
   R_WIDGET_RICH_TEXT_EDITOR*: RWidgetType = 0x023B
@@ -2403,6 +2403,8 @@ const
   R_MERMAID_CLASS*: RMermaidKind = 0x0CF5
   R_MERMAID_ER*: RMermaidKind = 0x0CF6
   R_MERMAID_GANTT*: RMermaidKind = 0x0CF7
+  R_MERMAID_XYCHART*: RMermaidKind = 0x0E90
+  R_MERMAID_TIMELINE*: RMermaidKind = 0x0E91
 
   # RMermaidFit
   R_MERMAID_FIT_WIDTH*: RMermaidFit = 0x0CF8
@@ -6193,8 +6195,8 @@ proc Rmermaid_view_get_summary*(view: Rid): cstring {.rapi.}
   ## "flowchart with 12 nodes and 11 links": the accessible name of the view.
 proc Rmermaid_view_get_node_count*(view: Rid): cint {.rapi.}
   ## The nodes of a flowchart, state, class or ER diagram, the
-  ## participants of a sequence diagram, the tasks of a Gantt chart, or the
-  ## slices of a pie.
+  ## participants of a sequence diagram, the tasks of a Gantt chart, the
+  ## series of an XY chart, the periods of a timeline, or the slices of a pie.
 proc Rmermaid_view_get_node*(view: Rid, index: cint, id: ptr cstring, label: ptr cstring, x: ptr cfloat, y: ptr cfloat, width: ptr cfloat, height: ptr cfloat): cint {.rapi.}
   ## A node: its name in the text, its label, and its rectangle in the
   ## units of the diagram (Rmermaid_view_get_scale gives the size on screen).

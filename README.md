@@ -714,7 +714,7 @@ The build trees are in `build\dist\`.
 | `examples/icons` | every icon shipped with Raven, and some in buttons, tabs and a tree, in the color of the text; a button switches between the dark and the light theme |
 | `examples/notifications` | notifications of the system with a tag, buttons and an icon, replaced and closed; what the user did with them; a toast where the system shows none |
 | `examples/animated_images` | animated GIF and APNG files in `Image` widgets: a spinner with a transparent color, a ball with an alpha channel, a countdown that plays once and fires its action; play, pause, stop, a frame chosen with a slider, reduced motion |
-| `examples/mermaid` | a Markdown document with Mermaid diagrams (flowchart, sequence, state, class, ER, Gantt and pie) and a live editor with a preset switcher whose diagram follows the text; SVG and PNG export |
+| `examples/mermaid` | a Markdown document with Mermaid diagrams (flowchart, sequence, state, class, ER, Gantt, XYChart, timeline and pie) and a live editor with a preset switcher whose diagram follows the text; SVG and PNG export |
 | `examples/rich_text` | a small notes application: a `RichTextEditor` with its toolbar (the looks of the selection lit), the Markdown of the note kept up to date beside it, read-only mode, the HTML copied, links followed |
 | `examples/diff_view` | two versions of a C file compared by a `DiffView`: side by side or in one column, spaces that count or not, the context, previous / next change, a note on a line |
 | `examples/date_range` | a booking form: a `DatePicker` that chooses the nights of a stay in two months side by side, presets (a weekend, a week), at least one night and at most four weeks, the nights counted; a report period with the presets of Raven |
@@ -1486,7 +1486,9 @@ the arrows, activations, `create` / `destroy`, notes, `loop`, `alt` / `else`,
 class diagrams (namespaces, stereotypes, fields & methods, generics, UML
 relationships and cardinalities), entity-relationship diagrams (attribute
 tables, crow's-foot cardinalities), Gantt charts (sections, dates, durations,
-`after` dependencies, milestones, status tags, `excludes weekends`) and pies.
+`after` dependencies, milestones, status tags, `excludes weekends`), XY charts
+(`xychart-beta` vertical/horizontal bars and lines), timelines (sections,
+periods and stacked events) and pies.
 
 ````markdown
 ```mermaid

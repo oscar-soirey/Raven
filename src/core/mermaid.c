@@ -325,8 +325,9 @@ typedef struct rvn_mm_reader_t {
 	/* classDiagram / erDiagram block currently open, or -1 */
 	int in_class;
 	int in_er;
-	/* gantt: active section cluster index, or -1 */
+	/* gantt / timeline: active section cluster index, or -1 */
 	int gantt_section;
+	int tl_section;
 	int counter;
 } rvn_mm_reader_t;
 
@@ -2793,6 +2794,333 @@ static void rvn_mm_resolve_gantt(rvn_mm_t* mm) {
 }
 
 /* ---------------------------------------------------------------------------
+ *  XY charts (xychart-beta / xychart)
+ * ------------------------------------------------------------------------- */
+
+static int rvn_mm_parse_double(const char* p, const char* end, double* out) {
+	char buf[64];
+	char* stop = NULL;
+	double v;
+	size_t n;
+	rvn_mm_trim(&p, &end);
+	if (p >= end) return R_FALSE;
+	n = rvn_minu((uint32_t)(end - p), (uint32_t)sizeof(buf) - 1u);
+	memcpy(buf, p, n);
+	buf[n] = '\0';
+	v = strtod(buf, &stop);
+	while (*stop && rvn_mm_space(*stop)) stop++;
+	if (stop == buf || *stop || !(v >= -1e12 && v <= 1e12)) return R_FALSE;
+	*out = v;
+	return R_TRUE;
+}
+
+static void rvn_mm_xy_parse_axis(rvn_mm_reader_t* r, int is_y, const char* p, const char* end) {
+	rvn_mm_t* mm = r->mm;
+	const char* bracket;
+	const char* arrow;
+	const char* title_end = end;
+	rvn_mm_trim(&p, &end);
+	if (p >= end) return;
+	bracket = !is_y ? memchr(p, '[', (size_t)(end - p)) : NULL;
+	arrow = rvn_mm_find(p, end, "-->");
+
+	/* Optional quoted or bare title preceding [cats] or min --> max */
+	if (bracket) {
+		title_end = bracket;
+	} else if (arrow) {
+		/* Walk back over the min number before --> */
+		const char* q = arrow;
+		while (q > p && rvn_mm_space(q[-1])) q--;
+		while (q > p && !rvn_mm_space(q[-1])) q--;
+		title_end = q;
+	}
+	if (title_end > p) {
+		const char* ts = p;
+		const char* te = title_end;
+		rvn_mm_trim(&ts, &te);
+		if (ts < te) {
+			if (is_y) {
+				rvn_free(mm->xy_y_title);
+				mm->xy_y_title = rvn_mm_label(ts, te);
+			} else {
+				rvn_free(mm->xy_x_title);
+				mm->xy_x_title = rvn_mm_label(ts, te);
+			}
+		}
+	}
+
+	if (bracket) {
+		const char* close = memchr(bracket + 1, ']', (size_t)(end - bracket - 1));
+		const char* q;
+		if (!close) {
+			rvn_mm_error(r, "missing \"]\" in x-axis categories");
+			return;
+		}
+		q = bracket + 1;
+		while (q < close) {
+			const char* s = rvn_mm_skip(q, close);
+			const char* e;
+			if (s >= close) break;
+			if (*s == '"' || *s == '\'') {
+				char qc = *s++;
+				e = memchr(s, qc, (size_t)(close - s));
+				if (!e) {
+					rvn_mm_error(r, "the quote is not closed");
+					return;
+				}
+				q = rvn_mm_skip(e + 1, close);
+				if (q < close && *q == ',') q++;
+			} else {
+				const char* comma = memchr(s, ',', (size_t)(close - s));
+				e = comma ? comma : close;
+				q = comma ? comma + 1 : close;
+				rvn_mm_trim(&s, &e);
+			}
+			if (mm->xy_x_cat_count < 256u) {
+				RVN_ARRAY_RESERVE(mm->xy_x_cats, mm->xy_x_cat_cap, mm->xy_x_cat_count + 1);
+				mm->xy_x_cats[mm->xy_x_cat_count++] = rvn_mm_label(s, e);
+			}
+		}
+		return;
+	}
+
+	if (arrow) {
+		double vmin = 0.0, vmax = 0.0;
+		if (!rvn_mm_parse_double(title_end, arrow, &vmin) || !rvn_mm_parse_double(arrow + 3, end, &vmax)) {
+			rvn_mm_error(r, "invalid axis range");
+			return;
+		}
+		if (is_y) {
+			mm->xy_y_has_range = R_TRUE;
+			mm->xy_y_min = vmin;
+			mm->xy_y_max = vmax;
+		} else {
+			mm->xy_x_has_range = R_TRUE;
+			mm->xy_x_min = vmin;
+			mm->xy_x_max = vmax;
+		}
+	}
+}
+
+static void rvn_mm_xychart_statement(rvn_mm_reader_t* r, const char* p, const char* end) {
+	rvn_mm_t* mm = r->mm;
+	rvn_mm_trim(&p, &end);
+	if (p >= end) return;
+	if (rvn_mm_common_statement(r, p, end)) return;
+	if (rvn_mm_word(p, end, "title")) {
+		rvn_free(mm->title);
+		mm->title = rvn_mm_label(p + 5, end);
+		return;
+	}
+	if (rvn_mm_word(p, end, "horizontal")) {
+		mm->xy_horizontal = R_TRUE;
+		return;
+	}
+	if (rvn_mm_word(p, end, "vertical")) {
+		mm->xy_horizontal = R_FALSE;
+		return;
+	}
+	if (rvn_mm_word(p, end, "x-axis")) {
+		rvn_mm_xy_parse_axis(r, R_FALSE, p + 6, end);
+		return;
+	}
+	if (rvn_mm_word(p, end, "y-axis")) {
+		rvn_mm_xy_parse_axis(r, R_TRUE, p + 6, end);
+		return;
+	}
+	if (rvn_mm_word(p, end, "bar") || rvn_mm_word(p, end, "line")) {
+		int is_line = rvn_mm_word(p, end, "line");
+		const char* q = rvn_mm_skip(p + (is_line ? 4 : 3), end);
+		const char* open = memchr(q, '[', (size_t)(end - q));
+		const char* close;
+		char* label = NULL;
+		rvn_mm_xy_series_t* ser;
+		if (!open) {
+			rvn_mm_error(r, "missing \"[\" in %s series", is_line ? "line" : "bar");
+			return;
+		}
+		close = memchr(open + 1, ']', (size_t)(end - open - 1));
+		if (!close) {
+			rvn_mm_error(r, "missing \"]\" in %s series", is_line ? "line" : "bar");
+			return;
+		}
+		if (mm->xy_series_count >= 32u) {
+			rvn_mm_error(r, "too many series");
+			return;
+		}
+		if (open > q) {
+			const char* ls = q;
+			const char* le = open;
+			rvn_mm_trim(&ls, &le);
+			if (ls < le) label = rvn_mm_label(ls, le);
+		}
+		RVN_ARRAY_RESERVE(mm->xy_series, mm->xy_series_cap, mm->xy_series_count + 1);
+		ser = &mm->xy_series[mm->xy_series_count++];
+		memset(ser, 0, sizeof(*ser));
+		ser->kind = is_line ? RVN_MM_XY_LINE : RVN_MM_XY_BAR;
+		ser->label = label;
+		q = open + 1;
+		while (q < close) {
+			const char* comma = memchr(q, ',', (size_t)(close - q));
+			const char* vs = q;
+			const char* ve = comma ? comma : close;
+			double v = 0.0;
+			q = comma ? comma + 1 : close;
+			rvn_mm_trim(&vs, &ve);
+			if (vs >= ve) continue;
+			if (!rvn_mm_parse_double(vs, ve, &v)) {
+				rvn_mm_error(r, "series value is not a number");
+				return;
+			}
+			if (ser->count < 256u) {
+				RVN_ARRAY_RESERVE(ser->values, ser->cap, ser->count + 1);
+				ser->values[ser->count++] = v;
+			}
+		}
+		/* Mirror series in mm->nodes for inspection */
+		{
+			char sid[32];
+			int nidx;
+			snprintf(sid, sizeof(sid), "series%u", mm->xy_series_count - 1u);
+			nidx = rvn_mm_node(r, sid, strlen(sid));
+			if (nidx >= 0) {
+				rvn_free(mm->nodes[nidx].label);
+				if (ser->label && ser->label[0]) {
+					mm->nodes[nidx].label = rvn_strdup(ser->label);
+				} else {
+					char def[32];
+					snprintf(def, sizeof(def), "%s %u", is_line ? "Line" : "Bar", mm->xy_series_count);
+					mm->nodes[nidx].label = rvn_strdup(def);
+				}
+				mm->nodes[nidx].declared = 1;
+			}
+		}
+		return;
+	}
+	{
+		char excerpt[32];
+		rvn_mm_excerpt(p, end, excerpt, sizeof(excerpt));
+		rvn_mm_error(r, "unknown statement \"%s\"", excerpt);
+	}
+}
+
+/* ---------------------------------------------------------------------------
+ *  Timelines
+ * ------------------------------------------------------------------------- */
+
+static void rvn_mm_tl_add_event(rvn_mm_tl_period_t* period, const char* s, const char* e) {
+	rvn_mm_trim(&s, &e);
+	if (s >= e || period->event_count >= 64u) return;
+	RVN_ARRAY_RESERVE(period->events, period->event_cap, period->event_count + 1);
+	period->events[period->event_count++] = rvn_mm_label(s, e);
+}
+
+static void rvn_mm_timeline_statement(rvn_mm_reader_t* r, const char* p, const char* end) {
+	rvn_mm_t* mm = r->mm;
+	rvn_mm_trim(&p, &end);
+	if (p >= end) return;
+	if (rvn_mm_common_statement(r, p, end)) return;
+	if (rvn_mm_word(p, end, "title")) {
+		rvn_free(mm->title);
+		mm->title = rvn_mm_label(p + 5, end);
+		return;
+	}
+	if (rvn_mm_word(p, end, "section")) {
+		const char* title = rvn_mm_skip(p + 7, end);
+		char sid[32];
+		rvn_mm_cluster_t* cl;
+		if (mm->cluster_count >= 200u) {
+			rvn_mm_error(r, "too many sections");
+			return;
+		}
+		snprintf(sid, sizeof(sid), "section%u", mm->cluster_count);
+		RVN_ARRAY_RESERVE(mm->clusters, mm->cluster_cap, mm->cluster_count + 1);
+		cl = &mm->clusters[mm->cluster_count];
+		memset(cl, 0, sizeof(*cl));
+		cl->id = rvn_strdup(sid);
+		cl->title = rvn_mm_label(title, end);
+		cl->parent = -1;
+		r->tl_section = (int)mm->cluster_count++;
+		return;
+	}
+	/* Continuation event line: `: event 1 : event 2` */
+	if (*p == ':') {
+		rvn_mm_tl_period_t* cur;
+		const char* q = p + 1;
+		if (mm->tl_period_count == 0) {
+			rvn_mm_error(r, "an event has no period before it");
+			return;
+		}
+		cur = &mm->tl_periods[mm->tl_period_count - 1];
+		while (q <= end) {
+			const char* next = q;
+			char quote = 0;
+			while (next < end) {
+				if (quote) { if (*next == quote) quote = 0; }
+				else if (*next == '"' || *next == '\'') quote = *next;
+				else if (*next == ':') break;
+				next++;
+			}
+			rvn_mm_tl_add_event(cur, q, next);
+			if (next >= end) break;
+			q = next + 1;
+		}
+		return;
+	}
+	/* New period: `period : event1 : event2` or bare `period` */
+	{
+		const char* first_colon = p;
+		const char* q;
+		char quote = 0;
+		rvn_mm_tl_period_t* period;
+		if (mm->tl_period_count >= 200u) {
+			rvn_mm_error(r, "too many timeline periods");
+			return;
+		}
+		while (first_colon < end) {
+			if (quote) { if (*first_colon == quote) quote = 0; }
+			else if (*first_colon == '"' || *first_colon == '\'') quote = *first_colon;
+			else if (*first_colon == ':') break;
+			first_colon++;
+		}
+		RVN_ARRAY_RESERVE(mm->tl_periods, mm->tl_period_cap, mm->tl_period_count + 1);
+		period = &mm->tl_periods[mm->tl_period_count++];
+		memset(period, 0, sizeof(*period));
+		period->label = rvn_mm_label(p, first_colon);
+		period->section = r->tl_section;
+		/* Mirror period in mm->nodes for inspection */
+		{
+			char pid[32];
+			int nidx;
+			snprintf(pid, sizeof(pid), "period%u", mm->tl_period_count - 1u);
+			nidx = rvn_mm_node(r, pid, strlen(pid));
+			if (nidx >= 0) {
+				rvn_free(mm->nodes[nidx].label);
+				mm->nodes[nidx].label = rvn_strdup(period->label);
+				mm->nodes[nidx].cluster = period->section;
+				mm->nodes[nidx].declared = 1;
+			}
+		}
+		if (first_colon < end) {
+			q = first_colon + 1;
+			while (q <= end) {
+				const char* next = q;
+				quote = 0;
+				while (next < end) {
+					if (quote) { if (*next == quote) quote = 0; }
+					else if (*next == '"' || *next == '\'') quote = *next;
+					else if (*next == ':') break;
+					next++;
+				}
+				rvn_mm_tl_add_event(period, q, next);
+				if (next >= end) break;
+				q = next + 1;
+			}
+		}
+	}
+}
+
+/* ---------------------------------------------------------------------------
  *  The text
  * ------------------------------------------------------------------------- */
 
@@ -2877,8 +3205,8 @@ static void rvn_mm_resolve_cluster_links(rvn_mm_t* mm) {
 /* The kind of diagram from its first line; R_MERMAID_NONE with an error when it is not one that is drawn. */
 static RMermaidKind rvn_mm_header(rvn_mm_reader_t* r, const char* p, const char* end, const char** rest) {
 	static const char* const others[] = {
-		"journey", "gitGraph", "mindmap", "timeline", "quadrantChart",
-		"requirementDiagram", "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment", "sankey-beta", "xychart-beta",
+		"journey", "gitGraph", "mindmap", "quadrantChart",
+		"requirementDiagram", "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment", "sankey-beta",
 		"block-beta", "packet-beta", "architecture-beta", "kanban", "radar-beta"
 	};
 	const char* word_end = p;
@@ -2893,6 +3221,8 @@ static RMermaidKind rvn_mm_header(rvn_mm_reader_t* r, const char* p, const char*
 	if ((n == 12 && memcmp(p, "classDiagram", 12) == 0) || (n == 15 && memcmp(p, "classDiagram-v2", 15) == 0)) return R_MERMAID_CLASS;
 	if (n == 9 && memcmp(p, "erDiagram", 9) == 0) return R_MERMAID_ER;
 	if (n == 5 && memcmp(p, "gantt", 5) == 0) return R_MERMAID_GANTT;
+	if ((n == 12 && memcmp(p, "xychart-beta", 12) == 0) || (n == 7 && memcmp(p, "xychart", 7) == 0)) return R_MERMAID_XYCHART;
+	if (n == 8 && memcmp(p, "timeline", 8) == 0) return R_MERMAID_TIMELINE;
 	for (i = 0; i < RVN_COUNT_OF(others); i++) {
 		if (strlen(others[i]) == n && memcmp(p, others[i], n) == 0) {
 			rvn_mm_error(r, "%s diagrams are not supported", others[i]);
@@ -2947,6 +3277,12 @@ static void rvn_mm_statements(rvn_mm_reader_t* r, RMermaidKind kind, const char*
 	} else if (kind == R_MERMAID_GANTT) {
 		if (end > p && end[-1] == ';') end--;
 		rvn_mm_gantt_statement(r, p, end);
+	} else if (kind == R_MERMAID_XYCHART) {
+		if (end > p && end[-1] == ';') end--;
+		rvn_mm_xychart_statement(r, p, end);
+	} else if (kind == R_MERMAID_TIMELINE) {
+		if (end > p && end[-1] == ';') end--;
+		rvn_mm_timeline_statement(r, p, end);
 	}
 }
 
@@ -3014,6 +3350,7 @@ rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 	reader.in_class = -1;
 	reader.in_er = -1;
 	reader.gantt_section = -1;
+	reader.tl_section = -1;
 	p = source;
 	end = source + length;
 
@@ -3088,6 +3425,8 @@ rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 				if (rest < e) rvn_mm_statements(&reader, kind, rest, e);
 			} else if (kind == R_MERMAID_PIE) {
 				if (rest < e) rvn_mm_pie_statement(&reader, rest, e);
+			} else if (kind == R_MERMAID_XYCHART) {
+				if (rest < e) rvn_mm_xychart_statement(&reader, rest, e);
 			} else if (rest < e && *rest != ';') {
 				char excerpt[32];
 				rvn_mm_excerpt(rest, e, excerpt, sizeof(excerpt));
@@ -3180,6 +3519,17 @@ void rvn_mm_free(rvn_mm_t* mm) {
 		rvn_free(mm->tasks[i].label);
 		rvn_free(mm->tasks[i].after_ids);
 	}
+	for (i = 0; i < mm->xy_x_cat_count; i++) rvn_free(mm->xy_x_cats[i]);
+	for (i = 0; i < mm->xy_series_count; i++) {
+		rvn_free(mm->xy_series[i].label);
+		rvn_free(mm->xy_series[i].values);
+	}
+	for (i = 0; i < mm->tl_period_count; i++) {
+		uint32_t j;
+		rvn_free(mm->tl_periods[i].label);
+		for (j = 0; j < mm->tl_periods[i].event_count; j++) rvn_free(mm->tl_periods[i].events[j]);
+		rvn_free(mm->tl_periods[i].events);
+	}
 	rvn_free(mm->nodes);
 	rvn_free(mm->edges);
 	rvn_free(mm->clusters);
@@ -3188,6 +3538,11 @@ void rvn_mm_free(rvn_mm_t* mm) {
 	rvn_free(mm->tasks);
 	rvn_free(mm->date_format);
 	rvn_free(mm->axis_format);
+	rvn_free(mm->xy_x_title);
+	rvn_free(mm->xy_y_title);
+	rvn_free(mm->xy_x_cats);
+	rvn_free(mm->xy_series);
+	rvn_free(mm->tl_periods);
 	rvn_free(mm->items);
 	rvn_free(mm->points);
 	rvn_free(mm->strings.data);
@@ -3247,6 +3602,8 @@ void rvn_mm_layout(rvn_mm_t* mm, const rvn_mm_measure_t* measure) {
 	else if (mm->kind == R_MERMAID_SEQUENCE) rvn_mm_layout_sequence(mm, measure);
 	else if (mm->kind == R_MERMAID_PIE) rvn_mm_layout_pie(mm, measure);
 	else if (mm->kind == R_MERMAID_GANTT) rvn_mm_layout_gantt(mm, measure);
+	else if (mm->kind == R_MERMAID_XYCHART) rvn_mm_layout_xychart(mm, measure);
+	else if (mm->kind == R_MERMAID_TIMELINE) rvn_mm_layout_timeline(mm, measure);
 	mm->laid = R_TRUE;
 }
 
@@ -3311,6 +3668,20 @@ void rvn_mm_summary(const rvn_mm_t* mm, rvn_text_t* out) {
 			rvn_text_printf(out, "Gantt chart with %u task%s", mm->task_count, mm->task_count == 1 ? "" : "s");
 			if (mm->cluster_count) rvn_text_printf(out, " in %u section%s", mm->cluster_count, mm->cluster_count == 1 ? "" : "s");
 			break;
+		case R_MERMAID_XYCHART: {
+			uint32_t pts = mm->xy_x_cat_count;
+			for (i = 0; i < mm->xy_series_count; i++) if (mm->xy_series[i].count > pts) pts = mm->xy_series[i].count;
+			rvn_text_printf(out, "XY chart with %u series and %u point%s", mm->xy_series_count, pts, pts == 1 ? "" : "s");
+			break;
+		}
+		case R_MERMAID_TIMELINE: {
+			uint32_t evs = 0;
+			for (i = 0; i < mm->tl_period_count; i++) evs += mm->tl_periods[i].event_count;
+			rvn_text_printf(out, "timeline with %u period%s and %u event%s", mm->tl_period_count, mm->tl_period_count == 1 ? "" : "s",
+				evs, evs == 1 ? "" : "s");
+			if (mm->cluster_count) rvn_text_printf(out, " in %u section%s", mm->cluster_count, mm->cluster_count == 1 ? "" : "s");
+			break;
+		}
 		default:
 			rvn_text_add(out, "empty Mermaid diagram");
 			break;

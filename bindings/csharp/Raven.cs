@@ -1156,7 +1156,7 @@ namespace Raven
         /// </summary>
         R_WIDGET_DIFF_VIEW = 0x0238,
         /// <summary>
-        /// A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, pie (raven_tools.h).
+        /// A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, pie (raven_tools.h).
         /// </summary>
         R_WIDGET_MERMAID_VIEW = 0x0239,
         /// <summary>
@@ -2164,6 +2164,8 @@ namespace Raven
         R_MERMAID_CLASS = 0x0CF5,
         R_MERMAID_ER = 0x0CF6,
         R_MERMAID_GANTT = 0x0CF7,
+        R_MERMAID_XYCHART = 0x0E90,
+        R_MERMAID_TIMELINE = 0x0E91,
     }
 
     public enum RMermaidFit : int
@@ -13563,8 +13565,8 @@ namespace Raven
 
         /// <summary>
         /// The nodes of a flowchart, state, class or ER diagram, the
-        /// participants of a sequence diagram, the tasks of a Gantt chart, or the
-        /// slices of a pie.
+        /// participants of a sequence diagram, the tasks of a Gantt chart, the
+        /// series of an XY chart, the periods of a timeline, or the slices of a pie.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rmermaid_view_get_node_count(uint view);

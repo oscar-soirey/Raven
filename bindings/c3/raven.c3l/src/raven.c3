@@ -955,7 +955,7 @@ constset WidgetType : CInt
 	SYSTEM_WEB_VIEW = 0x0237,
 	<* The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h). *>
 	DIFF_VIEW = 0x0238,
-	<* A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, pie (raven_tools.h). *>
+	<* A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, pie (raven_tools.h). *>
 	MERMAID_VIEW = 0x0239,
 	<* A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h). *>
 	TREE_TABLE = 0x023A,
@@ -1650,6 +1650,8 @@ constset MermaidKind : CInt
 	CLASS = 0x0CF5,
 	ER = 0x0CF6,
 	GANTT = 0x0CF7,
+	XYCHART = 0x0E90,
+	TIMELINE = 0x0E91,
 }
 
 constset MermaidFit : CInt
@@ -7432,8 +7434,8 @@ fn ZString MermaidView.get_summary(self) @inline => (ZString)c::r_mermaid_view_g
 
 <*
  The nodes of a flowchart, state, class or ER diagram, the
- participants of a sequence diagram, the tasks of a Gantt chart, or the
- slices of a pie.
+ participants of a sequence diagram, the tasks of a Gantt chart, the
+ series of an XY chart, the periods of a timeline, or the slices of a pie.
 *>
 fn CInt MermaidView.get_node_count(self) @inline => c::r_mermaid_view_get_node_count((c::Rid)self);
 

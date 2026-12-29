@@ -798,7 +798,7 @@ const RWidgetType R_WIDGET_CAROUSEL = 0x0236;
 const RWidgetType R_WIDGET_SYSTEM_WEB_VIEW = 0x0237;
 <* The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h). *>
 const RWidgetType R_WIDGET_DIFF_VIEW = 0x0238;
-<* A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, pie (raven_tools.h). *>
+<* A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, pie (raven_tools.h). *>
 const RWidgetType R_WIDGET_MERMAID_VIEW = 0x0239;
 <* A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h). *>
 const RWidgetType R_WIDGET_TREE_TABLE = 0x023A;
@@ -1366,6 +1366,8 @@ const RMermaidKind R_MERMAID_PIE = 0x0CF4;
 const RMermaidKind R_MERMAID_CLASS = 0x0CF5;
 const RMermaidKind R_MERMAID_ER = 0x0CF6;
 const RMermaidKind R_MERMAID_GANTT = 0x0CF7;
+const RMermaidKind R_MERMAID_XYCHART = 0x0E90;
+const RMermaidKind R_MERMAID_TIMELINE = 0x0E91;
 
 alias RMermaidFit = CInt;
 <* Scaled down to the width of the widget, never up (the default). *>
@@ -8750,8 +8752,8 @@ extern fn char* r_mermaid_view_get_summary(Rid view) @cname("Rmermaid_view_get_s
 
 <*
  The nodes of a flowchart, state, class or ER diagram, the
- participants of a sequence diagram, the tasks of a Gantt chart, or the
- slices of a pie.
+ participants of a sequence diagram, the tasks of a Gantt chart, the
+ series of an XY chart, the periods of a timeline, or the slices of a pie.
 *>
 extern fn CInt r_mermaid_view_get_node_count(Rid view) @cname("Rmermaid_view_get_node_count");
 

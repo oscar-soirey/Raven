@@ -2750,6 +2750,501 @@ void rvn_mm_layout_gantt(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 }
 
 /* ---------------------------------------------------------------------------
+ *  XY charts (xychart-beta / xychart)
+ * ------------------------------------------------------------------------- */
+
+static double rvn_mm_nice_step(double range, int target_ticks) {
+	double raw, mag, norm, nice;
+	if (!(range > 0.0) || target_ticks <= 0) return 1.0;
+	raw = range / (double)target_ticks;
+	mag = pow(10.0, floor(log10(raw)));
+	if (!(mag > 0.0)) mag = 1.0;
+	norm = raw / mag;
+	if (norm <= 1.0) nice = 1.0;
+	else if (norm <= 2.0) nice = 2.0;
+	else if (norm <= 2.5) nice = 2.5;
+	else if (norm <= 5.0) nice = 5.0;
+	else nice = 10.0;
+	return nice * mag;
+}
+
+static void rvn_mm_xy_format_num(double v, char* out, size_t cap) {
+	double a = fabs(v);
+	if (a < 1e-9) { snprintf(out, cap, "0"); return; }
+	if (a >= 1e6) snprintf(out, cap, "%.3gM", v / 1e6);
+	else if (a >= 1e4 && fabs(v - floor(v + 0.5)) < 1e-6) snprintf(out, cap, "%.4gk", v / 1e3);
+	else snprintf(out, cap, "%.5g", v);
+}
+
+void rvn_mm_layout_xychart(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
+	float k = m->size / 14.0f, margin = 12.0f * k;
+	float top = 0.0f, left_w = 56.0f * k, plot_w, plot_h;
+	uint32_t i, s, num_pts = mm->xy_x_cat_count, bar_series = 0;
+	double vmin = 1e30, vmax = -1e30, step, v;
+	int has_bar = 0, ticks = 0;
+	rvn_text_t text = { NULL, 0, 0 };
+
+	for (s = 0; s < mm->xy_series_count; s++) {
+		if (mm->xy_series[s].count > num_pts) num_pts = mm->xy_series[s].count;
+		if (mm->xy_series[s].kind == RVN_MM_XY_BAR) { has_bar = 1; bar_series++; }
+		for (i = 0; i < mm->xy_series[s].count; i++) {
+			double val = mm->xy_series[s].values[i];
+			if (val < vmin) vmin = val;
+			if (val > vmax) vmax = val;
+		}
+	}
+	if (mm->xy_y_has_range) {
+		vmin = mm->xy_y_min;
+		vmax = mm->xy_y_max;
+		if (vmin > vmax) { double tmp = vmin; vmin = vmax; vmax = tmp; }
+	} else {
+		if (!(vmin < 1e29) || !(vmax > -1e29)) { vmin = 0.0; vmax = 100.0; }
+		if (has_bar && vmin > 0.0) vmin = 0.0;
+		if (has_bar && vmax < 0.0) vmax = 0.0;
+		if (vmax - vmin < 1e-9) { vmax = vmin + 1.0; }
+		step = rvn_mm_nice_step(vmax - vmin, 5);
+		vmin = floor(vmin / step) * step;
+		vmax = ceil(vmax / step) * step;
+	}
+	if (vmax - vmin < 1e-9) vmax = vmin + 1.0;
+	step = rvn_mm_nice_step(vmax - vmin, 5);
+	if (step <= 0.0) step = (vmax - vmin) / 5.0;
+
+	if (!mm->xy_horizontal) {
+		/* Vertical orientation (standard): categories on X, values on Y */
+		float plot_x, plot_y, y_zero, slot_w;
+		uint32_t bar_idx = 0;
+		/* Measure widest Y tick label for left gutter */
+		for (v = vmin; v <= vmax + step * 0.01 && ticks < 20; v += step, ticks++) {
+			char buf[32];
+			float lw;
+			rvn_mm_xy_format_num(v, buf, sizeof(buf));
+			lw = rvn_mm_width(m, buf, (int)strlen(buf), R_FALSE) * 0.85f + 16.0f * k;
+			left_w = rvn_maxf(left_w, lw);
+		}
+		if (mm->xy_y_title && mm->xy_y_title[0]) left_w += m->line_height * 0.95f + 8.0f * k;
+		plot_w = rvn_clampf((float)(num_pts > 0 ? num_pts : 5u) * 56.0f * k, 460.0f * k, 760.0f * k);
+		plot_h = 260.0f * k;
+		plot_x = left_w;
+
+		if (mm->title && mm->title[0]) {
+			rvn_mm_block_t tb = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+			rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, plot_x, 0.0f, rvn_maxf(plot_w, tb.w), tb.h, 0.5f, RVN_MM_C_TEXT);
+			ti->bold = 1;
+			ti->text_scale = 1.15f;
+			top = tb.h + 14.0f * k;
+		}
+		/* Optional Y-axis subtitle placed neatly above the Y axis */
+		if (mm->xy_y_title && mm->xy_y_title[0]) {
+			rvn_mm_block_t yb = rvn_mm_text_block(m, mm->xy_y_title, 220.0f * k, R_FALSE, 0.85f, &text);
+			rvn_mm_item_t* yi = rvn_mm_add_text(mm, text.data, 0.0f, top, left_w + 80.0f * k, yb.h, 0.0f, RVN_MM_C_TEXT);
+			yi->text_scale = 0.85f;
+			top += yb.h + 6.0f * k;
+		}
+		plot_y = top;
+
+		/* Plot frame background */
+		{
+			rvn_mm_item_t* bg = rvn_mm_add_shape(mm, RVN_MM_RECT, plot_x, plot_y, plot_w, plot_h, RVN_MM_C_CLUSTER, RVN_MM_C_NONE);
+			bg->stroke_width = 0.0f;
+		}
+
+		/* Horizontal gridlines + Y tick labels */
+		ticks = 0;
+		for (v = ceil(vmin / step - 1e-9) * step; v <= vmax + step * 0.01 && ticks < 20; v += step, ticks++) {
+			float frac = (float)((v - vmin) / (vmax - vmin));
+			float py = plot_y + plot_h * (1.0f - frac);
+			char buf[32];
+			rvn_mm_item_t* gl;
+			rvn_mm_item_t* tl;
+			if (py < plot_y - 1.0f || py > plot_y + plot_h + 1.0f) continue;
+			gl = rvn_mm_add_line(mm, plot_x, py, plot_x + plot_w, py, RVN_MM_LINE_DOTTED, RVN_MM_C_CLUSTER_BORDER);
+			gl->stroke_width = 0.8f * k;
+			rvn_mm_xy_format_num(v, buf, sizeof(buf));
+			tl = rvn_mm_add_text(mm, buf, 0.0f, py - m->line_height * 0.42f, plot_x - 8.0f * k, m->line_height * 0.85f, 1.0f, RVN_MM_C_TEXT);
+			tl->text_scale = 0.84f;
+		}
+
+		/* Solid axes */
+		rvn_mm_add_line(mm, plot_x, plot_y, plot_x, plot_y + plot_h, RVN_MM_LINE_SOLID, RVN_MM_C_LINE)->stroke_width = 1.2f * k;
+		rvn_mm_add_line(mm, plot_x, plot_y + plot_h, plot_x + plot_w, plot_y + plot_h, RVN_MM_LINE_SOLID, RVN_MM_C_LINE)->stroke_width = 1.2f * k;
+
+		y_zero = plot_y + plot_h * (1.0f - rvn_clampf((float)((0.0 - vmin) / (vmax - vmin)), 0.0f, 1.0f));
+		slot_w = num_pts > 0 ? plot_w / (float)num_pts : plot_w;
+
+		/* Bar series first (behind lines) */
+		for (s = 0; s < mm->xy_series_count; s++) {
+			const rvn_mm_xy_series_t* ser = &mm->xy_series[s];
+			uint8_t col = (uint8_t)(RVN_MM_C_SLICE + (s % 12u));
+			float group_w, bw;
+			if (ser->kind != RVN_MM_XY_BAR) continue;
+			group_w = slot_w * 0.68f;
+			bw = bar_series > 0 ? rvn_maxf(group_w / (float)bar_series - 2.0f * k, 4.0f * k) : group_w;
+			for (i = 0; i < ser->count; i++) {
+				float cx = plot_x + ((float)i + 0.5f) * slot_w;
+				float bx = cx - group_w * 0.5f + (float)bar_idx * (group_w / (float)bar_series) + 1.0f * k;
+				float frac = rvn_clampf((float)((ser->values[i] - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+				float py = plot_y + plot_h * (1.0f - frac);
+				float ry = rvn_minf(py, y_zero);
+				float rh = rvn_maxf(fabsf(y_zero - py), 2.0f * k);
+				rvn_mm_item_t* bar = rvn_mm_add_shape(mm, RVN_MM_ROUND, bx, ry, bw, rh, col, RVN_MM_C_BACKGROUND);
+				bar->stroke_width = 0.8f * k;
+			}
+			bar_idx++;
+		}
+
+		/* Line series on top of bars */
+		for (s = 0; s < mm->xy_series_count; s++) {
+			const rvn_mm_xy_series_t* ser = &mm->xy_series[s];
+			uint8_t col = (uint8_t)(RVN_MM_C_SLICE + (s % 12u));
+			uint32_t start;
+			rvn_mm_item_t* path;
+			if (ser->kind != RVN_MM_XY_LINE || ser->count == 0) continue;
+			start = mm->point_count;
+			for (i = 0; i < ser->count; i++) {
+				float cx = plot_x + ((float)i + 0.5f) * slot_w;
+				float frac = rvn_clampf((float)((ser->values[i] - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+				float py = plot_y + plot_h * (1.0f - frac);
+				rvn_mm_add_point(mm, cx, py);
+			}
+			if (ser->count >= 2) {
+				path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+				path->first_point = start;
+				path->point_count = ser->count;
+				path->line = RVN_MM_LINE_SOLID;
+				path->stroke = col;
+				path->stroke_width = 2.4f * k;
+			}
+			for (i = 0; i < ser->count; i++) {
+				float cx = plot_x + ((float)i + 0.5f) * slot_w;
+				float frac = rvn_clampf((float)((ser->values[i] - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+				float py = plot_y + plot_h * (1.0f - frac);
+				float d = 8.0f * k;
+				rvn_mm_item_t* dot = rvn_mm_add_shape(mm, RVN_MM_CIRCLE, cx - d * 0.5f, py - d * 0.5f, d, d, col, RVN_MM_C_BACKGROUND);
+				dot->stroke_width = 1.5f * k;
+			}
+		}
+
+		/* X-axis ticks & labels */
+		{
+			float last_right = -1e9f;
+			float label_y = plot_y + plot_h + 7.0f * k;
+			for (i = 0; i < num_pts; i++) {
+				float cx = plot_x + ((float)i + 0.5f) * slot_w;
+				char num_buf[32];
+				const char* lbl = NULL;
+				float lw;
+				rvn_mm_add_line(mm, cx, plot_y + plot_h, cx, plot_y + plot_h + 4.0f * k, RVN_MM_LINE_SOLID, RVN_MM_C_LINE)->stroke_width = 1.0f * k;
+				if (i < mm->xy_x_cat_count && mm->xy_x_cats[i]) {
+					lbl = mm->xy_x_cats[i];
+				} else if (mm->xy_x_has_range && num_pts > 1) {
+					double xv = mm->xy_x_min + (mm->xy_x_max - mm->xy_x_min) * (double)i / (double)(num_pts - 1);
+					rvn_mm_xy_format_num(xv, num_buf, sizeof(num_buf));
+					lbl = num_buf;
+				} else {
+					snprintf(num_buf, sizeof(num_buf), "%u", i + 1u);
+					lbl = num_buf;
+				}
+				lw = rvn_mm_width(m, lbl, (int)strlen(lbl), R_FALSE) * 0.84f + 4.0f * k;
+				if (cx - lw * 0.5f >= last_right + 4.0f * k) {
+					rvn_mm_item_t* xl = rvn_mm_add_text(mm, lbl, cx - lw * 0.5f, label_y, lw, m->line_height * 0.84f, 0.5f, RVN_MM_C_TEXT);
+					xl->text_scale = 0.84f;
+					last_right = cx + lw * 0.5f;
+				}
+			}
+			label_y += m->line_height * 0.9f + 6.0f * k;
+			if (mm->xy_x_title && mm->xy_x_title[0]) {
+				rvn_mm_block_t xb = rvn_mm_text_block(m, mm->xy_x_title, 0.0f, R_TRUE, 0.90f, &text);
+				rvn_mm_item_t* xt = rvn_mm_add_text(mm, text.data, plot_x, label_y, plot_w, xb.h, 0.5f, RVN_MM_C_TEXT);
+				xt->bold = 1;
+				xt->text_scale = 0.90f;
+				label_y += xb.h + 8.0f * k;
+			}
+			/* Legend when >1 series or custom labels exist */
+			if (mm->xy_series_count > 1 || (mm->xy_series_count == 1 && mm->xy_series[0].label)) {
+				float lx = plot_x;
+				for (s = 0; s < mm->xy_series_count; s++) {
+					char def[32];
+					const char* sname = (mm->xy_series[s].label && mm->xy_series[s].label[0]) ? mm->xy_series[s].label :
+						(snprintf(def, sizeof(def), "%s %u", mm->xy_series[s].kind == RVN_MM_XY_LINE ? "Line" : "Bar", s + 1u), def);
+					uint8_t col = (uint8_t)(RVN_MM_C_SLICE + (s % 12u));
+					float lw = rvn_mm_width(m, sname, (int)strlen(sname), R_FALSE) * 0.82f + 4.0f * k;
+					if (mm->xy_series[s].kind == RVN_MM_XY_LINE) {
+						float cy = label_y + m->line_height * 0.41f;
+						rvn_mm_add_line(mm, lx, cy, lx + 14.0f * k, cy, RVN_MM_LINE_SOLID, col)->stroke_width = 2.2f * k;
+						rvn_mm_add_shape(mm, RVN_MM_CIRCLE, lx + 4.0f * k, cy - 3.0f * k, 6.0f * k, 6.0f * k, col, RVN_MM_C_BACKGROUND)->stroke_width = 1.0f * k;
+					} else {
+						rvn_mm_add_shape(mm, RVN_MM_ROUND, lx, label_y + 2.0f * k, 12.0f * k, 11.0f * k, col, RVN_MM_C_NONE)->stroke_width = 0.0f;
+					}
+					rvn_mm_add_text(mm, sname, lx + 18.0f * k, label_y, lw, m->line_height * 0.82f, 0.0f, RVN_MM_C_TEXT)->text_scale = 0.82f;
+					lx += 18.0f * k + lw + 16.0f * k;
+				}
+			}
+		}
+		for (s = 0; s < mm->xy_series_count && s < mm->node_count; s++) {
+			mm->nodes[s].x = plot_x + plot_w * 0.5f;
+			mm->nodes[s].y = plot_y + plot_h * 0.5f;
+			mm->nodes[s].w = plot_w;
+			mm->nodes[s].h = plot_h;
+		}
+	} else {
+		/* Horizontal orientation: categories top-to-bottom on Y, values left-to-right on X */
+		float plot_x, plot_y, x_zero, slot_h;
+		uint32_t bar_idx = 0;
+		left_w = 72.0f * k;
+		for (i = 0; i < mm->xy_x_cat_count; i++) {
+			float lw = rvn_mm_width(m, mm->xy_x_cats[i], (int)strlen(mm->xy_x_cats[i]), R_FALSE) * 0.86f + 16.0f * k;
+			left_w = rvn_maxf(left_w, lw);
+		}
+		left_w = rvn_minf(left_w, 160.0f * k);
+		plot_w = 500.0f * k;
+		plot_h = rvn_clampf((float)(num_pts > 0 ? num_pts : 5u) * 38.0f * k, 200.0f * k, 520.0f * k);
+		plot_x = left_w;
+
+		if (mm->title && mm->title[0]) {
+			rvn_mm_block_t tb = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+			rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, plot_x, 0.0f, rvn_maxf(plot_w, tb.w), tb.h, 0.5f, RVN_MM_C_TEXT);
+			ti->bold = 1;
+			ti->text_scale = 1.15f;
+			top = tb.h + 14.0f * k;
+		}
+		plot_y = top;
+		rvn_mm_add_shape(mm, RVN_MM_RECT, plot_x, plot_y, plot_w, plot_h, RVN_MM_C_CLUSTER, RVN_MM_C_NONE)->stroke_width = 0.0f;
+
+		ticks = 0;
+		for (v = ceil(vmin / step - 1e-9) * step; v <= vmax + step * 0.01 && ticks < 20; v += step, ticks++) {
+			float frac = (float)((v - vmin) / (vmax - vmin));
+			float px = plot_x + plot_w * frac;
+			char buf[32];
+			float lw;
+			if (px < plot_x - 1.0f || px > plot_x + plot_w + 1.0f) continue;
+			rvn_mm_add_line(mm, px, plot_y, px, plot_y + plot_h, RVN_MM_LINE_DOTTED, RVN_MM_C_CLUSTER_BORDER)->stroke_width = 0.8f * k;
+			rvn_mm_xy_format_num(v, buf, sizeof(buf));
+			lw = rvn_mm_width(m, buf, (int)strlen(buf), R_FALSE) * 0.84f + 4.0f * k;
+			rvn_mm_add_text(mm, buf, px - lw * 0.5f, plot_y + plot_h + 6.0f * k, lw, m->line_height * 0.84f, 0.5f, RVN_MM_C_TEXT)->text_scale = 0.84f;
+		}
+		rvn_mm_add_line(mm, plot_x, plot_y, plot_x, plot_y + plot_h, RVN_MM_LINE_SOLID, RVN_MM_C_LINE)->stroke_width = 1.2f * k;
+		rvn_mm_add_line(mm, plot_x, plot_y + plot_h, plot_x + plot_w, plot_y + plot_h, RVN_MM_LINE_SOLID, RVN_MM_C_LINE)->stroke_width = 1.2f * k;
+
+		x_zero = plot_x + plot_w * rvn_clampf((float)((0.0 - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+		slot_h = num_pts > 0 ? plot_h / (float)num_pts : plot_h;
+		for (i = 0; i < num_pts; i++) {
+			float cy = plot_y + ((float)i + 0.5f) * slot_h;
+			char num_buf[32];
+			const char* lbl = (i < mm->xy_x_cat_count && mm->xy_x_cats[i]) ? mm->xy_x_cats[i] : (snprintf(num_buf, sizeof(num_buf), "%u", i + 1u), num_buf);
+			rvn_mm_add_text(mm, lbl, 0.0f, cy - m->line_height * 0.42f, plot_x - 8.0f * k, m->line_height * 0.85f, 1.0f, RVN_MM_C_TEXT)->text_scale = 0.85f;
+		}
+		for (s = 0; s < mm->xy_series_count; s++) {
+			const rvn_mm_xy_series_t* ser = &mm->xy_series[s];
+			uint8_t col = (uint8_t)(RVN_MM_C_SLICE + (s % 12u));
+			if (ser->kind == RVN_MM_XY_BAR) {
+				float group_h = slot_h * 0.68f;
+				float bh = bar_series > 0 ? rvn_maxf(group_h / (float)bar_series - 2.0f * k, 4.0f * k) : group_h;
+				for (i = 0; i < ser->count; i++) {
+					float cy = plot_y + ((float)i + 0.5f) * slot_h;
+					float by = cy - group_h * 0.5f + (float)bar_idx * (group_h / (float)bar_series) + 1.0f * k;
+					float frac = rvn_clampf((float)((ser->values[i] - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+					float px = plot_x + plot_w * frac;
+					float rx = rvn_minf(px, x_zero);
+					float rw = rvn_maxf(fabsf(px - x_zero), 2.0f * k);
+					rvn_mm_add_shape(mm, RVN_MM_ROUND, rx, by, rw, bh, col, RVN_MM_C_BACKGROUND)->stroke_width = 0.8f * k;
+				}
+				bar_idx++;
+			} else if (ser->count > 0) {
+				uint32_t start = mm->point_count;
+				for (i = 0; i < ser->count; i++) {
+					float cy = plot_y + ((float)i + 0.5f) * slot_h;
+					float frac = rvn_clampf((float)((ser->values[i] - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+					rvn_mm_add_point(mm, plot_x + plot_w * frac, cy);
+				}
+				if (ser->count >= 2) {
+					rvn_mm_item_t* path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+					path->first_point = start;
+					path->point_count = ser->count;
+					path->line = RVN_MM_LINE_SOLID;
+					path->stroke = col;
+					path->stroke_width = 2.4f * k;
+				}
+				for (i = 0; i < ser->count; i++) {
+					float cy = plot_y + ((float)i + 0.5f) * slot_h;
+					float frac = rvn_clampf((float)((ser->values[i] - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+					float d = 8.0f * k;
+					rvn_mm_add_shape(mm, RVN_MM_CIRCLE, plot_x + plot_w * frac - d * 0.5f, cy - d * 0.5f, d, d, col, RVN_MM_C_BACKGROUND)->stroke_width = 1.5f * k;
+				}
+			}
+		}
+		if (mm->xy_y_title && mm->xy_y_title[0]) {
+			rvn_mm_block_t yb = rvn_mm_text_block(m, mm->xy_y_title, 0.0f, R_TRUE, 0.90f, &text);
+			rvn_mm_item_t* yt = rvn_mm_add_text(mm, text.data, plot_x, plot_y + plot_h + m->line_height + 12.0f * k, plot_w, yb.h, 0.5f, RVN_MM_C_TEXT);
+			yt->bold = 1;
+			yt->text_scale = 0.90f;
+		}
+	}
+
+	rvn_free(text.data);
+	rvn_mm_fit(mm, margin);
+}
+
+/* ---------------------------------------------------------------------------
+ *  Timelines
+ * ------------------------------------------------------------------------- */
+
+void rvn_mm_layout_timeline(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
+	float k = m->size / 14.0f, margin = 12.0f * k;
+	float top = 0.0f, gap = 18.0f * k, col_x = 0.0f;
+	float spine_y, period_y, events_top;
+	float* col_w = NULL;
+	float* col_left = NULL;
+	float* period_h = NULL;
+	float max_period_h = m->line_height + 18.0f * k;
+	int has_sections = mm->cluster_count > 0;
+	uint32_t i, j;
+	rvn_text_t text = { NULL, 0, 0 };
+
+	if (mm->tl_period_count == 0) {
+		if (mm->title && mm->title[0]) {
+			rvn_mm_block_t b = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+			rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, 0.0f, 0.0f, rvn_maxf(320.0f * k, b.w), b.h, 0.5f, RVN_MM_C_TEXT);
+			ti->bold = 1;
+			ti->text_scale = 1.15f;
+		}
+		rvn_free(text.data);
+		rvn_mm_fit(mm, margin);
+		return;
+	}
+
+	col_w = (float*)rvn_alloc(sizeof(float) * mm->tl_period_count);
+	col_left = (float*)rvn_alloc(sizeof(float) * mm->tl_period_count);
+	period_h = (float*)rvn_alloc(sizeof(float) * mm->tl_period_count);
+
+	/* Measure each column width & period box height */
+	for (i = 0; i < mm->tl_period_count; i++) {
+		const rvn_mm_tl_period_t* p = &mm->tl_periods[i];
+		rvn_mm_block_t pb = rvn_mm_text_block(m, p->label, 180.0f * k, R_TRUE, 0.96f, &text);
+		float w = rvn_maxf(pb.w + 28.0f * k, 130.0f * k);
+		for (j = 0; j < p->event_count; j++) {
+			rvn_mm_block_t eb = rvn_mm_text_block(m, p->events[j], 180.0f * k, R_FALSE, 0.88f, &text);
+			w = rvn_maxf(w, eb.w + 24.0f * k);
+		}
+		col_w[i] = rvn_minf(w, 210.0f * k);
+		col_left[i] = col_x;
+		col_x += col_w[i] + gap;
+		period_h[i] = pb.h + 16.0f * k;
+		max_period_h = rvn_maxf(max_period_h, period_h[i]);
+	}
+	col_x -= gap;
+
+	/* Title */
+	if (mm->title && mm->title[0]) {
+		rvn_mm_block_t tb = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+		rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, 0.0f, 0.0f, rvn_maxf(col_x, tb.w), tb.h, 0.5f, RVN_MM_C_TEXT);
+		ti->bold = 1;
+		ti->text_scale = 1.15f;
+		top = tb.h + 16.0f * k;
+	}
+
+	/* Section header banners spanning consecutive periods in the same section */
+	if (has_sections) {
+		float sec_h = m->line_height + 14.0f * k;
+		uint32_t cur = 0;
+		while (cur < mm->tl_period_count) {
+			int sec = mm->tl_periods[cur].section;
+			uint32_t run = cur;
+			while (run < mm->tl_period_count && mm->tl_periods[run].section == sec) run++;
+			if (sec >= 0 && (uint32_t)sec < mm->cluster_count) {
+				float sx = col_left[cur];
+				float sw = (col_left[run - 1] + col_w[run - 1]) - sx;
+				uint8_t accent = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)sec % 12u));
+				rvn_mm_item_t* banner = rvn_mm_add_shape(mm, RVN_MM_ROUND, sx, top, sw, sec_h, RVN_MM_C_CLUSTER, accent);
+				rvn_mm_item_t* st;
+				rvn_mm_block_t sb;
+				banner->stroke_width = 1.8f * k;
+				sb = rvn_mm_text_block(m, mm->clusters[sec].title, sw - 16.0f * k, R_TRUE, 0.94f, &text);
+				st = rvn_mm_add_text(mm, text.data, sx + 8.0f * k, top + (sec_h - sb.h) * 0.5f, sw - 16.0f * k, sb.h, 0.5f, RVN_MM_C_TEXT);
+				st->bold = 1;
+				st->text_scale = 0.94f;
+				mm->clusters[sec].x = sx;
+				mm->clusters[sec].y = top;
+				mm->clusters[sec].w = sw;
+				mm->clusters[sec].h = sec_h;
+			}
+			cur = run;
+		}
+		top += sec_h + 18.0f * k;
+	}
+
+	spine_y = top + 8.0f * k;
+	period_y = spine_y + 16.0f * k;
+	events_top = period_y + max_period_h + 16.0f * k;
+
+	/* Horizontal timeline spine with arrow */
+	{
+		float sx0 = col_left[0] + col_w[0] * 0.5f - 16.0f * k;
+		float sx1 = col_left[mm->tl_period_count - 1] + col_w[mm->tl_period_count - 1] * 0.5f + 28.0f * k;
+		rvn_mm_item_t* spine = rvn_mm_add_line(mm, sx0, spine_y, sx1, spine_y, RVN_MM_LINE_SOLID, RVN_MM_C_LINE);
+		spine->stroke_width = 2.4f * k;
+		spine->head_end = RVN_MM_HEAD_ARROW;
+	}
+
+	/* Period cards, spine dots, and stacked event cards */
+	for (i = 0; i < mm->tl_period_count; i++) {
+		const rvn_mm_tl_period_t* p = &mm->tl_periods[i];
+		float x0 = col_left[i];
+		float w = col_w[i];
+		float cx = x0 + w * 0.5f;
+		uint8_t accent = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)(p->section >= 0 ? p->section : (int)i) % 12u));
+		float dot_d = 12.0f * k;
+		rvn_mm_item_t* card;
+		rvn_mm_item_t* ptext;
+		rvn_mm_block_t pb;
+		float ey = events_top;
+
+		/* Vertical connector from spine to period card */
+		rvn_mm_add_line(mm, cx, spine_y + dot_d * 0.5f, cx, period_y, RVN_MM_LINE_SOLID, accent)->stroke_width = 1.6f * k;
+		/* Dot on the spine */
+		rvn_mm_add_shape(mm, RVN_MM_CIRCLE, cx - dot_d * 0.5f, spine_y - dot_d * 0.5f, dot_d, dot_d, accent, RVN_MM_C_BACKGROUND)->stroke_width = 2.0f * k;
+
+		/* Period card */
+		card = rvn_mm_add_shape(mm, RVN_MM_ROUND, x0, period_y, w, max_period_h, RVN_MM_C_NODE, accent);
+		card->stroke_width = 1.8f * k;
+		pb = rvn_mm_text_block(m, p->label, w - 16.0f * k, R_TRUE, 0.96f, &text);
+		ptext = rvn_mm_add_text(mm, text.data, x0 + 8.0f * k, period_y + (max_period_h - pb.h) * 0.5f, w - 16.0f * k, pb.h, 0.5f, RVN_MM_C_TEXT);
+		ptext->bold = 1;
+		ptext->text_scale = 0.96f;
+
+		if (i < mm->node_count) {
+			mm->nodes[i].x = cx;
+			mm->nodes[i].y = period_y + max_period_h * 0.5f;
+			mm->nodes[i].w = w;
+			mm->nodes[i].h = max_period_h;
+		}
+
+		/* Vertical stem & stacked event cards */
+		if (p->event_count > 0) {
+			float last_y = period_y + max_period_h;
+			for (j = 0; j < p->event_count; j++) {
+				rvn_mm_block_t eb = rvn_mm_text_block(m, p->events[j], w - 20.0f * k, R_FALSE, 0.88f, &text);
+				float eh = eb.h + 14.0f * k;
+				rvn_mm_item_t* stem = rvn_mm_add_line(mm, cx, last_y, cx, ey, RVN_MM_LINE_DOTTED, RVN_MM_C_LINE);
+				rvn_mm_item_t* ev = rvn_mm_add_shape(mm, RVN_MM_ROUND, x0, ey, w, eh, RVN_MM_C_CLUSTER, accent);
+				rvn_mm_item_t* et = rvn_mm_add_text(mm, text.data, x0 + 10.0f * k, ey + 7.0f * k, w - 20.0f * k, eb.h, 0.5f, RVN_MM_C_TEXT);
+				stem->stroke_width = 1.2f * k;
+				ev->stroke_width = 1.1f * k;
+				et->text_scale = 0.88f;
+				last_y = ey + eh;
+				ey = last_y + 10.0f * k;
+			}
+		}
+	}
+
+	rvn_free(col_w);
+	rvn_free(col_left);
+	rvn_free(period_h);
+	rvn_free(text.data);
+	rvn_mm_fit(mm, margin);
+}
+
+/* ---------------------------------------------------------------------------
  *  Errors
  * ------------------------------------------------------------------------- */
 

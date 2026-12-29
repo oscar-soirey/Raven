@@ -1266,6 +1266,8 @@ const (
 	R_MERMAID_CLASS     RMermaidKind = 0x0CF5
 	R_MERMAID_ER        RMermaidKind = 0x0CF6
 	R_MERMAID_GANTT     RMermaidKind = 0x0CF7
+	R_MERMAID_XYCHART   RMermaidKind = 0x0E90
+	R_MERMAID_TIMELINE  RMermaidKind = 0x0E91
 )
 
 type RMermaidFit int32
@@ -9454,7 +9456,8 @@ func MermaidViewGetSummary(view ID) string {
 }
 
 // MermaidViewGetNodeCount: The nodes of a flowchart, state, class or ER diagram, the participants of a
-// sequence diagram, the tasks of a Gantt chart, or the slices of a pie.
+// sequence diagram, the tasks of a Gantt chart, the series of an XY chart, the periods of a timeline, or the
+// slices of a pie.
 func MermaidViewGetNodeCount(view ID) int {
 	return int(C.Rmermaid_view_get_node_count(C.Rid(view)))
 }

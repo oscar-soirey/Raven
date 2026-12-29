@@ -10,7 +10,8 @@
  * shows one for each ```mermaid block, and the scene is written as SVG.
  *
  * Understood: flowchart / graph, sequenceDiagram, stateDiagram(-v2),
- * classDiagram(-v2), erDiagram, gantt and pie. A text that cannot be read gives a
+ * classDiagram(-v2), erDiagram, gantt, xychart(-beta), timeline and pie. A text
+ * that cannot be read gives a
  * scene that tells the error and its line. Reading and laying out never fail
  * otherwise: any text, however
  * broken, gives a model and a scene, in a time bounded by its size (the
@@ -205,6 +206,24 @@ typedef struct rvn_mm_gantt_task_t {
 	double duration_days;
 } rvn_mm_gantt_task_t;
 
+/** XYChart series kind. */
+enum { RVN_MM_XY_BAR, RVN_MM_XY_LINE };
+
+typedef struct rvn_mm_xy_series_t {
+	uint8_t kind;
+	char* label;
+	double* values;
+	uint32_t count, cap;
+} rvn_mm_xy_series_t;
+
+typedef struct rvn_mm_tl_period_t {
+	char* label;
+	/** Section index into mm->clusters, or -1 before any section. */
+	int section;
+	char** events;
+	uint32_t event_count, event_cap;
+} rvn_mm_tl_period_t;
+
 /* ---------------------------------------------------------------------------
  *  The scene
  * ------------------------------------------------------------------------- */
@@ -316,6 +335,21 @@ typedef struct rvn_mm_t {
 	int today_marker_off;
 	rvn_color_t today_marker_color;
 
+	/* XYChart */
+	int xy_horizontal;
+	char* xy_x_title;
+	char* xy_y_title;
+	char** xy_x_cats;
+	uint32_t xy_x_cat_count, xy_x_cat_cap;
+	int xy_x_has_range, xy_y_has_range;
+	double xy_x_min, xy_x_max, xy_y_min, xy_y_max;
+	rvn_mm_xy_series_t* xy_series;
+	uint32_t xy_series_count, xy_series_cap;
+
+	/* Timeline */
+	rvn_mm_tl_period_t* tl_periods;
+	uint32_t tl_period_count, tl_period_cap;
+
 	/* the scene */
 	rvn_mm_item_t* items;
 	uint32_t item_count, item_cap;
@@ -360,6 +394,8 @@ void rvn_mm_layout_graph(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_sequence(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_pie(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_gantt(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
+void rvn_mm_layout_xychart(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
+void rvn_mm_layout_timeline(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_error(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 
 /* the scene, filled by the layouts (core/mermaid.c) */

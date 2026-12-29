@@ -1150,7 +1150,7 @@ public final class R {
      */
     public static final int R_WIDGET_DIFF_VIEW = 0x0238;
     /**
-     * A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, pie (raven_tools.h).
+     * A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, pie (raven_tools.h).
      */
     public static final int R_WIDGET_MERMAID_VIEW = 0x0239;
     /**
@@ -1942,6 +1942,8 @@ public final class R {
     public static final int R_MERMAID_CLASS = 0x0CF5;
     public static final int R_MERMAID_ER = 0x0CF6;
     public static final int R_MERMAID_GANTT = 0x0CF7;
+    public static final int R_MERMAID_XYCHART = 0x0E90;
+    public static final int R_MERMAID_TIMELINE = 0x0E91;
 
     // RMermaidFit
     /**
@@ -32423,8 +32425,8 @@ public final class R {
 
     /**
      * The nodes of a flowchart, state, class or ER diagram, the
-     * participants of a sequence diagram, the tasks of a Gantt chart, or the
-     * slices of a pie.
+     * participants of a sequence diagram, the tasks of a Gantt chart, the
+     * series of an XY chart, the periods of a timeline, or the slices of a pie.
      */
     public static int Rmermaid_view_get_node_count(int view) {
         MethodHandle $h = Rmermaid_view_get_node_count$;

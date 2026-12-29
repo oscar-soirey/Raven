@@ -758,7 +758,7 @@ Widget_Type :: enum i32 {
 	System_Web_View = 0x0237,
 	// The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h).
 	Diff_View = 0x0238,
-	// A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, pie (raven_tools.h).
+	// A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, pie (raven_tools.h).
 	Mermaid_View = 0x0239,
 	// A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
 	Tree_Table = 0x023A,
@@ -1367,6 +1367,8 @@ Mermaid_Kind :: enum i32 {
 	Class = 0x0CF5,
 	Er = 0x0CF6,
 	Gantt = 0x0CF7,
+	Xychart = 0x0E90,
+	Timeline = 0x0E91,
 }
 
 Mermaid_Fit :: enum i32 {

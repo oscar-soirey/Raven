@@ -164,6 +164,32 @@ gantt
     Public release      :milestone, after qa, 0d
 ```
 
+## Monthly metrics (XYChart)
+
+```mermaid
+xychart-beta
+    title "Monthly Requests vs Forecast"
+    x-axis [Jan, Feb, Mar, Apr, May, Jun]
+    y-axis "Requests (k)" 0 --> 120
+    bar "Throughput" [48, 62, 74, 88, 96, 114]
+    line "Forecast" [50, 60, 72, 84, 98, 110]
+```
+
+## Platform history (Timeline)
+
+```mermaid
+timeline
+    title Platform Milestones
+    section Core Engine
+        2023 : C11 Core : Direct3D & Vulkan
+        2024 : Declarative XML
+             : Rich Markdown Engine
+    section Visualization
+        2025 : Native Mermaid
+             : UML, ER & Gantt
+        2026 : XYChart & Timelines
+```
+
 ## Where the time goes
 
 ```mermaid

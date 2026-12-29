@@ -1740,6 +1740,8 @@ class RMermaidKind(enum.IntEnum):
     R_MERMAID_CLASS = 0x0CF5
     R_MERMAID_ER = 0x0CF6
     R_MERMAID_GANTT = 0x0CF7
+    R_MERMAID_XYCHART = 0x0E90
+    R_MERMAID_TIMELINE = 0x0E91
 
 R_MERMAID_NONE = RMermaidKind.R_MERMAID_NONE
 R_MERMAID_FLOWCHART = RMermaidKind.R_MERMAID_FLOWCHART
@@ -1749,6 +1751,8 @@ R_MERMAID_PIE = RMermaidKind.R_MERMAID_PIE
 R_MERMAID_CLASS = RMermaidKind.R_MERMAID_CLASS
 R_MERMAID_ER = RMermaidKind.R_MERMAID_ER
 R_MERMAID_GANTT = RMermaidKind.R_MERMAID_GANTT
+R_MERMAID_XYCHART = RMermaidKind.R_MERMAID_XYCHART
+R_MERMAID_TIMELINE = RMermaidKind.R_MERMAID_TIMELINE
 
 class RMermaidFit(enum.IntEnum):
     R_MERMAID_FIT_WIDTH = 0x0CF8
@@ -18179,8 +18183,8 @@ _lib.Rmermaid_view_get_node_count.restype = ctypes.c_int
 
 def Rmermaid_view_get_node_count(view):
     """The nodes of a flowchart, state, class or ER diagram, the
-    participants of a sequence diagram, the tasks of a Gantt chart, or the
-    slices of a pie."""
+    participants of a sequence diagram, the tasks of a Gantt chart, the
+    series of an XY chart, the periods of a timeline, or the slices of a pie."""
     return _lib.Rmermaid_view_get_node_count(view)
 
 

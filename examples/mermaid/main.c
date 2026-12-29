@@ -142,6 +142,37 @@ static const preset_t presets[] = {
 		"    Public release      :milestone, after qa, 0d\n"
 	},
 	{
+		"XYChart (Bar + Line metrics)",
+		"xychart-beta\n"
+		"    title \"Monthly Requests vs Latency Target\"\n"
+		"    x-axis [Jan, Feb, Mar, Apr, May, Jun]\n"
+		"    y-axis \"Requests (k)\" 0 --> 120\n"
+		"    bar \"Throughput\" [48, 62, 74, 88, 96, 114]\n"
+		"    line \"Forecast\" [50, 60, 72, 84, 98, 110]\n"
+	},
+	{
+		"XYChart (Horizontal bars)",
+		"xychart-beta horizontal\n"
+		"    title \"Build Time by Target (seconds)\"\n"
+		"    x-axis [Windows, Linux, macOS, WASM]\n"
+		"    y-axis \"Seconds\" 0 --> 60\n"
+		"    bar [34, 22, 29, 18]\n"
+	},
+	{
+		"Timeline (Product history)",
+		"timeline\n"
+		"    title Platform Milestones\n"
+		"    section Core Engine\n"
+		"        2023 : C11 Core : Direct3D & Vulkan\n"
+		"        2024 : Declarative XML\n"
+		"             : Rich Markdown Engine\n"
+		"    section Visualization\n"
+		"        2025 : Native Mermaid\n"
+		"             : UML, ER & Gantt\n"
+		"        2026 : XYChart & Timelines\n"
+		"             : GitGraph & Mindmaps\n"
+	},
+	{
 		"Pie chart",
 		"pie showData\n"
 		"    title Hours in a sprint\n"

@@ -849,7 +849,7 @@ enum : RWidgetType
     R_WIDGET_SYSTEM_WEB_VIEW = 0x0237,
     /// The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h).
     R_WIDGET_DIFF_VIEW = 0x0238,
-    /// A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, pie (raven_tools.h).
+    /// A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, pie (raven_tools.h).
     R_WIDGET_MERMAID_VIEW = 0x0239,
     /// A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
     R_WIDGET_TREE_TABLE = 0x023A,
@@ -1556,6 +1556,8 @@ enum : RMermaidKind
     R_MERMAID_CLASS = 0x0CF5,
     R_MERMAID_ER = 0x0CF6,
     R_MERMAID_GANTT = 0x0CF7,
+    R_MERMAID_XYCHART = 0x0E90,
+    R_MERMAID_TIMELINE = 0x0E91,
 }
 
 alias RMermaidFit = int;
@@ -6507,8 +6509,8 @@ const(char)* Rmermaid_view_get_error(Rid view);
 /// "flowchart with 12 nodes and 11 links": the accessible name of the view.
 const(char)* Rmermaid_view_get_summary(Rid view);
 /// The nodes of a flowchart, state, class or ER diagram, the
-/// participants of a sequence diagram, the tasks of a Gantt chart, or the
-/// slices of a pie.
+/// participants of a sequence diagram, the tasks of a Gantt chart, the
+/// series of an XY chart, the periods of a timeline, or the slices of a pie.
 int Rmermaid_view_get_node_count(Rid view);
 /// A node: its name in the text, its label, and its rectangle in the
 /// units of the diagram (Rmermaid_view_get_scale gives the size on screen).

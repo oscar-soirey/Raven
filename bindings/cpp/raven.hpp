@@ -6204,8 +6204,8 @@ inline const char* mermaid_view_get_error(Rid view) { return Rmermaid_view_get_e
 inline const char* mermaid_view_get_summary(Rid view) { return Rmermaid_view_get_summary(view); }
 
 /// The nodes of a flowchart, state, class or ER diagram, the
-/// participants of a sequence diagram, the tasks of a Gantt chart, or the
-/// slices of a pie.
+/// participants of a sequence diagram, the tasks of a Gantt chart, the
+/// series of an XY chart, the periods of a timeline, or the slices of a pie.
 inline int mermaid_view_get_node_count(Rid view) { return Rmermaid_view_get_node_count(view); }
 
 /// A node: its name in the text, its label, and its rectangle in the

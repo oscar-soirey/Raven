@@ -654,11 +654,80 @@ static void test_gantt(void) {
 	CHECK(error_line("gantt\n    badline\n") == 2);
 }
 
+static void test_xychart(void) {
+	rvn_mm_t* mm = parse_laid(
+		"xychart-beta\n"
+		"    title \"Quarterly Revenue & Margin\"\n"
+		"    x-axis [Q1, Q2, Q3, Q4]\n"
+		"    y-axis \"Revenue ($k)\" 0 --> 120\n"
+		"    bar \"Actual\" [62, 78, 95, 112]\n"
+		"    line \"Forecast\" [60, 75, 90, 108]\n");
+	CHECK(mm->kind == R_MERMAID_XYCHART && mm->error == NULL);
+	CHECK_STR(mm->title, "Quarterly Revenue & Margin");
+	CHECK(mm->xy_x_cat_count == 4 && strcmp(mm->xy_x_cats[3], "Q4") == 0);
+	CHECK(mm->xy_y_has_range && mm->xy_y_min == 0.0 && mm->xy_y_max == 120.0);
+	CHECK_STR(mm->xy_y_title, "Revenue ($k)");
+	CHECK(mm->xy_series_count == 2);
+	CHECK(mm->xy_series[0].kind == RVN_MM_XY_BAR && mm->xy_series[0].count == 4 && mm->xy_series[0].values[3] == 112.0);
+	CHECK(mm->xy_series[1].kind == RVN_MM_XY_LINE && mm->xy_series[1].count == 4 && mm->xy_series[1].values[0] == 60.0);
+	CHECK(mm->width > 400.0f && mm->height > 250.0f);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "XY chart with 2 series and 4 points") != NULL);
+		Rmemory_free(out.data);
+	}
+	rvn_mm_free(mm);
+
+	/* horizontal variant */
+	mm = parse_laid(
+		"xychart-beta horizontal\n"
+		"    x-axis [Alpha, Beta, Gamma]\n"
+		"    bar [15, 42, 28]\n");
+	CHECK(mm->kind == R_MERMAID_XYCHART && mm->error == NULL && mm->xy_horizontal);
+	CHECK(mm->width > 400.0f && mm->height > 150.0f);
+	rvn_mm_free(mm);
+
+	CHECK(error_line("xychart-beta\n    bar [1, oops, 3]\n") == 2);
+	CHECK(error_line("xychart-beta\n    line [1, 2\n") == 2);
+}
+
+static void test_timeline(void) {
+	rvn_mm_t* mm = parse_laid(
+		"timeline\n"
+		"    title Platform Evolution\n"
+		"    section Foundations\n"
+		"        2023 : Core C11 Engine : Vulkan Backend\n"
+		"        2024 : Declarative XML UI\n"
+		"             : Text & Markdown Renderer\n"
+		"    section Diagrams\n"
+		"        2025 : Native Mermaid\n"
+		"             : Charts & Timelines\n");
+	CHECK(mm->kind == R_MERMAID_TIMELINE && mm->error == NULL);
+	CHECK_STR(mm->title, "Platform Evolution");
+	CHECK(mm->cluster_count == 2);
+	CHECK(mm->tl_period_count == 3);
+	CHECK(mm->tl_periods[0].event_count == 2);
+	CHECK_STR(mm->tl_periods[0].events[1], "Vulkan Backend");
+	CHECK(mm->tl_periods[1].event_count == 2);
+	CHECK(mm->tl_periods[2].section == 1 && mm->tl_periods[2].event_count == 2);
+	CHECK(mm->width > 350.0f && mm->height > 150.0f);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "timeline with 3 periods and 6 events in 2 sections") != NULL);
+		Rmemory_free(out.data);
+	}
+	rvn_mm_free(mm);
+
+	CHECK(error_line("timeline\n    : orphan event\n") == 2);
+}
+
 /* ---- random texts ---- */
 
 static void test_fuzz(void) {
 	static const char* const pieces[] = {
-		"flowchart TD\n", "graph LR\n", "sequenceDiagram\n", "stateDiagram-v2\n", "pie\n", "classDiagram\n", "erDiagram\n", "gantt\n",
+		"flowchart TD\n", "graph LR\n", "sequenceDiagram\n", "stateDiagram-v2\n", "pie\n", "classDiagram\n", "erDiagram\n", "gantt\n", "xychart-beta\n", "timeline\n",
 		"A", "B", "C", "-->", "---", "-.->", "==>",
 		"--", "|", "[", "]", "(", ")", "{", "}", "{{", "((", "[(", "[/", "\\]", ">", "<", "&", ";", ":", ":::", "\"", "'", "subgraph ",
 		"end\n", "\n", " ", "text", "classDef c fill:#f00\n", "class A c\n", "style A fill:#0f0\n", "%%", "%%{init: {'theme':'dark'}}%%\n",
@@ -667,7 +736,8 @@ static void test_fuzz(void) {
 		"<<choice>>", "<<fork>>", " {\n", "}\n", "note left of ", "end note\n", "title ", "showData", "\"x\" : 3\n", "#quot;", "<br>",
 		"accDescr {", "accTitle: ", "direction LR\n", "\xC3\xA9", "\xFF", "\t", "1", "x", "o", "~~~", "=", ".",
 		"<|--", "*--", "o--", "..|>", "class ", "namespace ", "<<interface>>", "||--o{", "}|..||", "PK", "FK", "~T~",
-		"section ", "dateFormat YYYY-MM-DD\n", "done, ", "active, ", "crit, ", "milestone, ", "after ", "2025-01-01", "5d", "2w", ","
+		"section ", "dateFormat YYYY-MM-DD\n", "done, ", "active, ", "crit, ", "milestone, ", "after ", "2025-01-01", "5d", "2w", ",",
+		"x-axis ", "y-axis ", "bar ", "line ", "horizontal\n", "2024 : Event A : Event B\n", ": Event C\n"
 	};
 	rvn_mm_measure_t m = fake_measure();
 	double start = now_ms(), elapsed;
@@ -679,7 +749,7 @@ static void test_fuzz(void) {
 		rvn_mm_t* mm;
 		if (iteration % 5 == 0) {
 			/* raw bytes after a header */
-			const char* header = pieces[rnd() % 8u];
+			const char* header = pieces[rnd() % 10u];
 			length = strlen(header);
 			memcpy(text, header, length);
 			for (i = 0; i < count * 4 && length + 1 < sizeof(text); i++) text[length++] = (char)(rnd() & 0xFFu);
@@ -687,7 +757,7 @@ static void test_fuzz(void) {
 			for (i = 0; i < count; i++) {
 				const char* piece = pieces[rnd() % RVN_COUNT_OF(pieces)];
 				size_t n = strlen(piece);
-				if (i == 0) piece = pieces[rnd() % 8u], n = strlen(piece);
+				if (i == 0) piece = pieces[rnd() % 10u], n = strlen(piece);
 				if (length + n + 1 >= sizeof(text)) break;
 				memcpy(text + length, piece, n);
 				length += n;
@@ -1200,6 +1270,8 @@ int main(void) {
 	RUN(test_class);
 	RUN(test_er);
 	RUN(test_gantt);
+	RUN(test_xychart);
+	RUN(test_timeline);
 	RUN(test_fuzz);
 	RUN(test_layout);
 	RUN(test_random_graphs);
