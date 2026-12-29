@@ -22,7 +22,11 @@
 
 			<!-- the live editor: the diagram follows the text -->
 			<VBox Spacing="8" Slot.Fill="9">
-				<Label Text="Live editor" TextSize="17"/>
+				<HBox Spacing="8">
+					<Label Text="Live editor" TextSize="17" Slot.Fill="1" Slot.VAlign="Center"/>
+					<Label Text="Preset:" Opacity="0.7" Slot.VAlign="Center"/>
+					<ComboBox Name="preset" Width="240" OnChanged="mermaid.preset"/>
+				</HBox>
 				<TextEditor Name="source" LineNumbers="true" Height="250"/>
 				<Label Name="status" Text="" Opacity="0.7"/>
 				<Border CornerRadius="12" Padding="12" Slot.Fill="1" Background="#8080800F" BorderColor="#80808040" BorderWidth="1">

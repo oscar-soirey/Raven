@@ -81,6 +81,8 @@ typedef struct rvn_mm_node_t {
 	uint8_t shape;
 	/** Its shape was written (A[...]), not only its name. */
 	uint8_t declared;
+	/** State diagram: a ":" description line has been set (more ":" lines append). */
+	uint8_t has_desc;
 	/** The cluster it is directly in, or -1. */
 	int cluster;
 	rvn_mm_style_t style;
@@ -96,6 +98,8 @@ typedef struct rvn_mm_edge_t {
 	uint8_t head_start, head_end;
 	/** 1 + the extra dashes of a longer link (--->). */
 	uint8_t length;
+	/** Link style given by `linkStyle`. */
+	rvn_mm_style_t style;
 	/* layout: the points of its path in rvn_mm_t::points, the center of its label */
 	uint32_t first_point, point_count;
 	float label_x, label_y;
@@ -106,6 +110,8 @@ typedef struct rvn_mm_cluster_t {
 	char* id;
 	char* title;
 	int parent;
+	/** Concurrent region inside a composite state (drawn with a dashed border). */
+	uint8_t is_region;
 	rvn_mm_style_t style;
 	/* layout */
 	float x, y, w, h;
@@ -122,7 +128,9 @@ typedef enum rvn_mm_event_kind_t {
 	/** else, and, option */
 	RVN_MM_EV_SECTION,
 	RVN_MM_EV_END,
-	RVN_MM_EV_AUTONUMBER
+	RVN_MM_EV_AUTONUMBER,
+	RVN_MM_EV_CREATE,
+	RVN_MM_EV_DESTROY
 } rvn_mm_event_kind_t;
 
 /** Where a note of a sequence diagram is. */

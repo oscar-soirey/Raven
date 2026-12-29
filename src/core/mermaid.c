@@ -280,13 +280,21 @@ typedef struct rvn_mm_class_t {
 	rvn_mm_style_t style;
 } rvn_mm_class_t;
 
-/** A class or a style given to a node, applied once everything is read. */
+/** A class or a style given to a node or cluster, applied once everything is read. */
 typedef struct rvn_mm_apply_t {
+	/** Node index (>= 0 for inline :::), or -1 when targeting by `target` name (node or cluster). */
 	int node;
-	/** Index in the classes, or -1 for `style`. */
+	char* target;
+	/** Class name, or NULL for direct `style`. */
 	char* name;
 	rvn_mm_style_t style;
 } rvn_mm_apply_t;
+
+/** A linkStyle rule: edge index >= 0, or -1 for `default`. */
+typedef struct rvn_mm_link_style_t {
+	int edge;
+	rvn_mm_style_t style;
+} rvn_mm_link_style_t;
 
 typedef struct rvn_mm_reader_t {
 	rvn_mm_t* mm;
@@ -300,12 +308,14 @@ typedef struct rvn_mm_reader_t {
 	/* clusters open (subgraphs, composite states, boxes, blocks) */
 	int stack[64];
 	int depth;
-	/* sequence diagrams: what each open `end` closes (0 block, 1 box) */
+	/* sequence diagrams: what each open `end` closes (0 block, 1 box); state diagrams: 1 if current frame is a concurrent region */
 	uint8_t stack_kind[64];
 	rvn_mm_class_t* classes;
 	uint32_t class_count, class_cap;
 	rvn_mm_apply_t* applies;
 	uint32_t apply_count, apply_cap;
+	rvn_mm_link_style_t* link_styles;
+	uint32_t link_style_count, link_style_cap;
 	/* accDescr { ... } over several lines */
 	int in_description;
 	rvn_text_t description;
@@ -496,6 +506,27 @@ static void rvn_mm_add_apply(rvn_mm_reader_t* r, int node, const char* name, siz
 	if (style) apply->style = *style;
 }
 
+static void rvn_mm_add_apply_target(rvn_mm_reader_t* r, const char* target, size_t target_len, const char* name, size_t name_len, const rvn_mm_style_t* style) {
+	rvn_mm_apply_t* apply;
+	if (!target || target_len == 0 || r->apply_count >= 20000u) return;
+	RVN_ARRAY_RESERVE(r->applies, r->apply_cap, r->apply_count + 1);
+	apply = &r->applies[r->apply_count++];
+	memset(apply, 0, sizeof(*apply));
+	apply->node = -1;
+	apply->target = rvn_strndup(target, target_len);
+	apply->name = name ? rvn_strndup(name, name_len) : NULL;
+	if (style) apply->style = *style;
+}
+
+static void rvn_mm_add_link_style(rvn_mm_reader_t* r, int edge, const rvn_mm_style_t* style) {
+	rvn_mm_link_style_t* ls;
+	if (r->link_style_count >= 20000u) return;
+	RVN_ARRAY_RESERVE(r->link_styles, r->link_style_cap, r->link_style_count + 1);
+	ls = &r->link_styles[r->link_style_count++];
+	ls->edge = edge;
+	ls->style = *style;
+}
+
 static const rvn_mm_class_t* rvn_mm_class(const rvn_mm_reader_t* r, const char* name) {
 	uint32_t i;
 	for (i = 0; i < r->class_count; i++) {
@@ -504,7 +535,29 @@ static const rvn_mm_class_t* rvn_mm_class(const rvn_mm_reader_t* r, const char* 
 	return NULL;
 }
 
-/* classDef default first, then the classes, then the styles, in the order written. */
+static void rvn_mm_apply_one_style(rvn_mm_reader_t* r, const rvn_mm_apply_t* apply, const rvn_mm_style_t* style) {
+	rvn_mm_t* mm = r->mm;
+	if (apply->node >= 0 && (uint32_t)apply->node < mm->node_count) {
+		rvn_mm_style_merge(&mm->nodes[apply->node].style, style);
+		return;
+	}
+	if (apply->target) {
+		int idx = rvn_mm_find_node(r, apply->target, strlen(apply->target));
+		uint32_t c;
+		int matched_cluster = R_FALSE;
+		for (c = 0; c < mm->cluster_count; c++) {
+			if (mm->clusters[c].id && strcmp(mm->clusters[c].id, apply->target) == 0) {
+				rvn_mm_style_merge(&mm->clusters[c].style, style);
+				matched_cluster = R_TRUE;
+			}
+		}
+		if (idx >= 0 && (!matched_cluster || mm->nodes[idx].declared)) {
+			rvn_mm_style_merge(&mm->nodes[idx].style, style);
+		}
+	}
+}
+
+/* classDef default first, then the classes, then the styles, in the order written; then linkStyle. */
 static void rvn_mm_apply_styles(rvn_mm_reader_t* r) {
 	rvn_mm_t* mm = r->mm;
 	const rvn_mm_class_t* fallback = rvn_mm_class(r, "default");
@@ -514,16 +567,25 @@ static void rvn_mm_apply_styles(rvn_mm_reader_t* r) {
 	}
 	for (i = 0; i < r->apply_count; i++) {
 		const rvn_mm_apply_t* apply = &r->applies[i];
-		if (apply->node < 0 || (uint32_t)apply->node >= mm->node_count) continue;
 		if (apply->name) {
 			const rvn_mm_class_t* c = rvn_mm_class(r, apply->name);
-			if (c) rvn_mm_style_merge(&mm->nodes[apply->node].style, &c->style);
+			if (c) rvn_mm_apply_one_style(r, apply, &c->style);
 		}
 	}
 	for (i = 0; i < r->apply_count; i++) {
 		const rvn_mm_apply_t* apply = &r->applies[i];
-		if (apply->node < 0 || (uint32_t)apply->node >= mm->node_count || apply->name) continue;
-		rvn_mm_style_merge(&mm->nodes[apply->node].style, &apply->style);
+		if (!apply->name) rvn_mm_apply_one_style(r, apply, &apply->style);
+	}
+	/* linkStyle: default rules first, then explicit edge indices */
+	for (i = 0; i < r->link_style_count; i++) {
+		if (r->link_styles[i].edge < 0) {
+			uint32_t e;
+			for (e = 0; e < mm->edge_count; e++) rvn_mm_style_merge(&mm->edges[e].style, &r->link_styles[i].style);
+		}
+	}
+	for (i = 0; i < r->link_style_count; i++) {
+		int e = r->link_styles[i].edge;
+		if (e >= 0 && (uint32_t)e < mm->edge_count) rvn_mm_style_merge(&mm->edges[e].style, &r->link_styles[i].style);
 	}
 }
 
@@ -574,16 +636,48 @@ static int rvn_mm_style_statement(rvn_mm_reader_t* r, const char* p, const char*
 		while (name < names_end) {
 			const char* stop = name;
 			while (stop < names_end && *stop != ',') stop++;
-			if (stop > name) rvn_mm_add_apply(r, rvn_mm_node(r, name, (size_t)(stop - name)), rest, (size_t)(class_end - rest), NULL);
+			if (stop > name) rvn_mm_add_apply_target(r, name, (size_t)(stop - name), rest, (size_t)(class_end - rest), NULL);
 			name = stop + 1;
 		}
 	} else {
 		rvn_mm_style_t style;
 		memset(&style, 0, sizeof(style));
 		rvn_mm_parse_style(rest, end, &style);
-		rvn_mm_add_apply(r, rvn_mm_node(r, names, (size_t)(names_end - names)), NULL, 0, &style);
+		rvn_mm_add_apply_target(r, names, (size_t)(names_end - names), NULL, 0, &style);
 	}
 	return !r->mm->error;
+}
+
+/* "linkStyle default stroke:#888" or "linkStyle 0,2 stroke:#f00,stroke-width:3px" */
+static void rvn_mm_link_style_statement(rvn_mm_reader_t* r, const char* p, const char* end) {
+	const char* spec = rvn_mm_skip(p, end);
+	const char* spec_end = spec;
+	const char* rest;
+	rvn_mm_style_t style;
+	while (spec_end < end && !rvn_mm_space(*spec_end)) spec_end++;
+	rest = rvn_mm_skip(spec_end, end);
+	if (spec_end == spec || rest >= end) return;
+	if (end > rest && end[-1] == ';') end--;
+	memset(&style, 0, sizeof(style));
+	rvn_mm_parse_style(rest, end, &style);
+	if (spec_end - spec == 7 && rvn_strnicmp(spec, "default", 7) == 0) {
+		rvn_mm_add_link_style(r, -1, &style);
+		return;
+	}
+	while (spec < spec_end) {
+		const char* comma = spec;
+		char digits[16];
+		size_t n;
+		char* stop = NULL;
+		long idx;
+		while (comma < spec_end && *comma != ',') comma++;
+		n = rvn_minu((uint32_t)(comma - spec), (uint32_t)sizeof(digits) - 1u);
+		memcpy(digits, spec, n);
+		digits[n] = '\0';
+		idx = strtol(digits, &stop, 10);
+		if (stop > digits && idx >= 0 && idx < RVN_MM_MAX_EDGES) rvn_mm_add_link_style(r, (int)idx, &style);
+		spec = comma < spec_end ? comma + 1 : spec_end;
+	}
 }
 
 /* accTitle, accDescr (on one line or in { }): what is the same for every kind. R_TRUE when the line was one. */
@@ -774,7 +868,108 @@ static const char* rvn_mm_read_link(const char* p, const char* end, rvn_mm_link_
 	return p;
 }
 
-/* A shape around a text at p: [text] (text) {text}... Returns where it ends, NULL when malformed, p when there is none. */
+/* Maps a Mermaid v11 shape name (from @{ shape: ... }) to an rvn_mm_shape_t. */
+static uint8_t rvn_mm_v11_shape(const char* s, size_t n) {
+	static const struct { const char* name; uint8_t shape; } map[] = {
+		{ "rect", RVN_MM_RECT }, { "proc", RVN_MM_RECT }, { "process", RVN_MM_RECT },
+		{ "rounded", RVN_MM_ROUND }, { "event", RVN_MM_ROUND },
+		{ "stadium", RVN_MM_STADIUM }, { "pill", RVN_MM_STADIUM }, { "terminal", RVN_MM_STADIUM }, { "cloud", RVN_MM_STADIUM },
+		{ "subproc", RVN_MM_SUBROUTINE }, { "subprocess", RVN_MM_SUBROUTINE }, { "fr-rect", RVN_MM_SUBROUTINE },
+		{ "cyl", RVN_MM_CYLINDER }, { "cylinder", RVN_MM_CYLINDER }, { "db", RVN_MM_CYLINDER }, { "database", RVN_MM_CYLINDER }, { "lin-cyl", RVN_MM_CYLINDER }, { "h-cyl", RVN_MM_CYLINDER },
+		{ "circle", RVN_MM_CIRCLE }, { "circ", RVN_MM_CIRCLE }, { "sm-circ", RVN_MM_CIRCLE }, { "f-circ", RVN_MM_CIRCLE },
+		{ "dbl-circ", RVN_MM_DOUBLE_CIRCLE }, { "double-circle", RVN_MM_DOUBLE_CIRCLE }, { "fr-circ", RVN_MM_DOUBLE_CIRCLE },
+		{ "diam", RVN_MM_RHOMBUS }, { "diamond", RVN_MM_RHOMBUS }, { "decision", RVN_MM_RHOMBUS },
+		{ "hex", RVN_MM_HEXAGON }, { "hexagon", RVN_MM_HEXAGON }, { "prepare", RVN_MM_HEXAGON },
+		{ "lean-r", RVN_MM_PARALLELOGRAM }, { "in-out", RVN_MM_PARALLELOGRAM },
+		{ "lean-l", RVN_MM_PARALLELOGRAM_ALT }, { "out-in", RVN_MM_PARALLELOGRAM_ALT },
+		{ "trap-b", RVN_MM_TRAPEZOID }, { "priority", RVN_MM_TRAPEZOID },
+		{ "trap-t", RVN_MM_TRAPEZOID_ALT }, { "manual", RVN_MM_TRAPEZOID_ALT },
+		{ "flag", RVN_MM_ASYMMETRIC }, { "odd", RVN_MM_ASYMMETRIC }, { "notch-pent", RVN_MM_ASYMMETRIC },
+		{ "doc", RVN_MM_NOTE }, { "docs", RVN_MM_NOTE }, { "lin-doc", RVN_MM_NOTE }, { "comment", RVN_MM_NOTE }, { "note", RVN_MM_NOTE }, { "brace", RVN_MM_NOTE }
+	};
+	size_t i;
+	for (i = 0; i < RVN_COUNT_OF(map); i++) {
+		if (strlen(map[i].name) == n && rvn_strnicmp(s, map[i].name, n) == 0) return map[i].shape;
+	}
+	return RVN_MM_RECT;
+}
+
+/* Mermaid v11 expanded node syntax: @{ shape: cyl, label: "Postgres" }. Returns end after '}', NULL if malformed. */
+static const char* rvn_mm_read_v11_shape(rvn_mm_reader_t* r, const char* p, const char* end, uint8_t* shape, const char** text, const char** text_end) {
+	const char* q = p + 2;
+	const char* close = NULL;
+	char quote = 0;
+	int depth = 1;
+	*shape = RVN_MM_RECT;
+	*text = NULL;
+	*text_end = NULL;
+	while (q < end) {
+		char c = *q;
+		if (quote) {
+			if (c == '\\' && q + 1 < end) { q += 2; continue; }
+			if (c == quote) quote = 0;
+		} else if (c == '"' || c == '\'') {
+			quote = c;
+		} else if (c == '{') {
+			depth++;
+		} else if (c == '}') {
+			depth--;
+			if (depth == 0) { close = q; break; }
+		}
+		q++;
+	}
+	if (!close) {
+		rvn_mm_error(r, "\"@{\" is not closed by \"}\"");
+		return NULL;
+	}
+	q = p + 2;
+	while (q < close) {
+		const char* k;
+		const char* k_end;
+		const char* v;
+		const char* v_end;
+		while (q < close && (rvn_mm_space(*q) || *q == ',')) q++;
+		if (q >= close) break;
+		k = q;
+		while (q < close && *q != ':' && *q != ',') q++;
+		k_end = q;
+		rvn_mm_trim(&k, &k_end);
+		if (k_end - k >= 2 && (*k == '"' || *k == '\'') && k_end[-1] == *k) { k++; k_end--; }
+		if (q >= close || *q != ':') {
+			while (q < close && *q != ',') q++;
+			continue;
+		}
+		q++;
+		while (q < close && rvn_mm_space(*q)) q++;
+		v = q;
+		if (q < close && (*q == '"' || *q == '\'')) {
+			char qm = *q++;
+			while (q < close) {
+				if (*q == '\\' && q + 1 < close) { q += 2; continue; }
+				if (*q == qm) { q++; break; }
+				q++;
+			}
+			v_end = q;
+		} else {
+			while (q < close && *q != ',') q++;
+			v_end = q;
+		}
+		rvn_mm_trim(&v, &v_end);
+		if (k_end - k == 5 && rvn_strnicmp(k, "shape", 5) == 0) {
+			const char* s = v;
+			const char* se = v_end;
+			if (se - s >= 2 && (*s == '"' || *s == '\'') && se[-1] == *s) { s++; se--; }
+			*shape = rvn_mm_v11_shape(s, (size_t)(se - s));
+		} else if (k_end - k == 5 && rvn_strnicmp(k, "label", 5) == 0) {
+			if (v_end - v >= 2 && *v == '\'' && v_end[-1] == '\'') { v++; v_end--; }
+			*text = v;
+			*text_end = v_end;
+		}
+	}
+	return close + 1;
+}
+
+/* A shape around a text at p: [text] (text) {text}... or @{ shape: ... }. Returns where it ends, NULL when malformed, p when there is none. */
 static const char* rvn_mm_read_shape(rvn_mm_reader_t* r, const char* p, const char* end, uint8_t* shape, const char** text, const char** text_end) {
 	static const struct { const char* open; const char* close; const char* other; uint8_t shape, other_shape; } shapes[] = {
 		{ "(((", ")))", NULL, RVN_MM_DOUBLE_CIRCLE, 0 },
@@ -791,6 +986,7 @@ static const char* rvn_mm_read_shape(rvn_mm_reader_t* r, const char* p, const ch
 		{ ">", "]", NULL, RVN_MM_ASYMMETRIC, 0 }
 	};
 	size_t i;
+	if (rvn_mm_starts(p, end, "@{")) return rvn_mm_read_v11_shape(r, p, end, shape, text, text_end);
 	for (i = 0; i < RVN_COUNT_OF(shapes); i++) {
 		const char* q;
 		const char* close = NULL;
@@ -851,8 +1047,10 @@ static const char* rvn_mm_read_node(rvn_mm_reader_t* r, const char* p, const cha
 	if (!q) return NULL;
 	if (q != id_end) {
 		rvn_mm_node_t* node = &r->mm->nodes[*index];
-		rvn_free(node->label);
-		node->label = rvn_mm_label(text, text_end);
+		if (text && text_end) {
+			rvn_free(node->label);
+			node->label = rvn_mm_label(text, text_end);
+		}
 		node->shape = shape;
 		node->declared = R_TRUE;
 	}
@@ -942,8 +1140,12 @@ static void rvn_mm_flowchart_statement(rvn_mm_reader_t* r, const char* p, const 
 		rvn_mm_style_statement(r, p + 5, end, 2);
 		return;
 	}
-	/* linkStyle, click and callbacks: understood, not drawn */
-	if (rvn_mm_word(p, end, "linkStyle") || rvn_mm_word(p, end, "click") || rvn_mm_word(p, end, "callback")) return;
+	if (rvn_mm_word(p, end, "linkStyle")) {
+		rvn_mm_link_style_statement(r, p + 9, end);
+		return;
+	}
+	/* click and callbacks: understood, not drawn */
+	if (rvn_mm_word(p, end, "click") || rvn_mm_word(p, end, "callback")) return;
 	if (rvn_mm_common_statement(r, p, end)) return;
 
 	/* nodes and links: a & b --> c --> d & e */
@@ -1078,10 +1280,48 @@ static void rvn_mm_state_statement(rvn_mm_reader_t* r, const char* p, const char
 	if (p >= end) return;
 	if (*p == '}') {
 		if (r->depth <= 0) rvn_mm_error(r, "\"}\" without a composite state to close");
-		else r->depth--;
+		else {
+			/* close any open concurrent region sub-cluster along with the composite state */
+			if (r->stack_kind[r->depth - 1] == 1) r->depth--;
+			if (r->depth > 0) r->depth--;
+		}
 		return;
 	}
-	if (rvn_mm_starts(p, end, "--") && rvn_mm_skip(p + 2, end) == end) return;
+	if (rvn_mm_starts(p, end, "--") && rvn_mm_skip(p + 2, end) == end) {
+		/* concurrent region divider inside a composite state */
+		if (r->depth > 0) {
+			int parent_cl;
+			int reg;
+			char rname[32];
+			if (r->stack_kind[r->depth - 1] == 1) {
+				r->depth--;
+				parent_cl = r->depth > 0 ? r->stack[r->depth - 1] : -1;
+			} else {
+				/* wrap nodes already placed in parent_cl into the first region */
+				uint32_t k;
+				parent_cl = r->stack[r->depth - 1];
+				snprintf(rname, sizeof(rname), "region%d", r->counter++);
+				reg = rvn_mm_add_cluster(r, rvn_strdup(rname), rvn_strdup(""));
+				if (reg >= 0) {
+					mm->clusters[reg].is_region = R_TRUE;
+					for (k = 0; k < mm->node_count; k++) {
+						if (mm->nodes[k].cluster == parent_cl) mm->nodes[k].cluster = reg;
+					}
+					for (k = 0; k < (uint32_t)reg; k++) {
+						if (mm->clusters[k].parent == parent_cl) mm->clusters[k].parent = reg;
+					}
+					r->depth--;
+				}
+			}
+			snprintf(rname, sizeof(rname), "region%d", r->counter++);
+			reg = rvn_mm_add_cluster(r, rvn_strdup(rname), rvn_strdup(""));
+			if (reg >= 0) {
+				mm->clusters[reg].is_region = R_TRUE;
+				r->stack_kind[r->depth - 1] = 1;
+			}
+		}
+		return;
+	}
 	if (rvn_mm_word(p, end, "direction")) {
 		char direction = rvn_mm_direction(rvn_mm_skip(p + 9, end), end);
 		if (!direction) rvn_mm_error(r, "unknown direction (TB, TD, BT, LR or RL)");
@@ -1241,8 +1481,20 @@ static void rvn_mm_state_statement(rvn_mm_reader_t* r, const char* p, const char
 		}
 		q = rvn_mm_skip(q, end);
 		if (q < end && *q == ':') {
-			rvn_free(mm->nodes[index].label);
-			mm->nodes[index].label = rvn_mm_label(q + 1, end);
+			char* added = rvn_mm_label(q + 1, end);
+			if (mm->nodes[index].has_desc && mm->nodes[index].label && mm->nodes[index].label[0] && added[0]) {
+				rvn_text_t joined = { NULL, 0, 0 };
+				rvn_text_add(&joined, mm->nodes[index].label);
+				rvn_text_append(&joined, "\n", 1);
+				rvn_text_add(&joined, added);
+				rvn_free(added);
+				rvn_free(mm->nodes[index].label);
+				mm->nodes[index].label = joined.data;
+			} else {
+				rvn_free(mm->nodes[index].label);
+				mm->nodes[index].label = added;
+			}
+			mm->nodes[index].has_desc = R_TRUE;
 		} else if (q < end) {
 			rvn_mm_excerpt(q, end, excerpt, sizeof(excerpt));
 			rvn_mm_error(r, "unexpected \"%s\"", excerpt);
@@ -1268,22 +1520,38 @@ static void rvn_mm_sequence_statement(rvn_mm_reader_t* r, const char* p, const c
 		{ "-->>", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_ARROW }, { "->>", RVN_MM_LINE_SOLID, RVN_MM_HEAD_ARROW },
 		{ "--x", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_CROSS }, { "-x", RVN_MM_LINE_SOLID, RVN_MM_HEAD_CROSS },
 		{ "--)", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_OPEN }, { "-)", RVN_MM_LINE_SOLID, RVN_MM_HEAD_OPEN },
+		{ "--\\", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_OPEN }, { "-\\", RVN_MM_LINE_SOLID, RVN_MM_HEAD_OPEN },
+		{ "--/", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_OPEN }, { "-/", RVN_MM_LINE_SOLID, RVN_MM_HEAD_OPEN },
 		{ "-->", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_NONE }, { "->", RVN_MM_LINE_SOLID, RVN_MM_HEAD_NONE }
 	};
 	rvn_mm_t* mm = r->mm;
 	rvn_mm_event_t* event;
 	char excerpt[32];
 	const char* q;
+	int created = R_FALSE;
 	rvn_mm_trim(&p, &end);
 	if (p >= end) return;
 	if (rvn_mm_common_statement(r, p, end)) return;
-	if (rvn_mm_word(p, end, "create")) p = rvn_mm_skip(p + 6, end);
+	if (rvn_mm_word(p, end, "create")) {
+		created = R_TRUE;
+		p = rvn_mm_skip(p + 6, end);
+	}
 	if (rvn_mm_word(p, end, "participant") || rvn_mm_word(p, end, "actor")) {
 		int actor = rvn_mm_word(p, end, "actor");
 		const char* name = rvn_mm_skip(p + (actor ? 5 : 11), end);
 		const char* as = name;
 		const char* name_end = end;
+		const char* meta = rvn_mm_find(name, end, "@{");
+		uint8_t shape = (uint8_t)(actor ? RVN_MM_ACTOR : RVN_MM_RECT);
 		int index;
+		if (meta) {
+			const char* close = rvn_mm_find(meta + 2, end, "}");
+			if (rvn_mm_find(meta, close ? close : end, "database")) shape = RVN_MM_CYLINDER;
+			else if (rvn_mm_find(meta, close ? close : end, "actor")) shape = RVN_MM_ACTOR;
+			end = meta;
+			rvn_mm_trim(&name, &end);
+			name_end = end;
+		}
 		/* "participant A as Alice" */
 		while (as < end) {
 			if (rvn_mm_space(*as) && rvn_mm_word(rvn_mm_skip(as, end), end, "as")) break;
@@ -1295,15 +1563,27 @@ static void rvn_mm_sequence_statement(rvn_mm_reader_t* r, const char* p, const c
 			if (!mm->error) rvn_mm_error(r, "the name of the participant is missing");
 			return;
 		}
-		mm->nodes[index].shape = (uint8_t)(actor ? RVN_MM_ACTOR : RVN_MM_RECT);
+		mm->nodes[index].shape = shape;
 		mm->nodes[index].declared = R_TRUE;
 		if (as < end) {
 			rvn_free(mm->nodes[index].label);
 			mm->nodes[index].label = rvn_mm_label(rvn_mm_skip(as, end) + 2, end);
 		}
+		if (created) {
+			event = rvn_mm_add_event(r, RVN_MM_EV_CREATE);
+			if (event) event->from = index;
+		}
 		return;
 	}
-	if (rvn_mm_word(p, end, "destroy") || rvn_mm_word(p, end, "links") || rvn_mm_word(p, end, "link") ||
+	if (rvn_mm_word(p, end, "destroy")) {
+		int index = rvn_mm_participant(r, p + 7, end);
+		if (index >= 0) {
+			event = rvn_mm_add_event(r, RVN_MM_EV_DESTROY);
+			if (event) event->from = index;
+		}
+		return;
+	}
+	if (rvn_mm_word(p, end, "links") || rvn_mm_word(p, end, "link") ||
 		rvn_mm_word(p, end, "properties") || rvn_mm_word(p, end, "details")) return;
 	if (rvn_mm_word(p, end, "title") || (rvn_mm_starts(p, end, "title") && end - p > 5 && p[5] == ':')) {
 		rvn_free(mm->title);
@@ -1697,9 +1977,53 @@ static void rvn_mm_statements(rvn_mm_reader_t* r, RMermaidKind kind, const char*
 	}
 }
 
+/* Strips a trailing inline %% comment outside of quotes. */
+static const char* rvn_mm_strip_comment(const char* s, const char* e) {
+	const char* q;
+	char quote = 0;
+	for (q = s; q + 1 < e; q++) {
+		char c = *q;
+		if (quote) {
+			if (c == '\\' && q + 1 < e) { q++; continue; }
+			if (c == quote) quote = 0;
+		} else if (c == '"' || c == '\'') {
+			quote = c;
+		} else if (c == '%' && q[1] == '%') {
+			e = q;
+			break;
+		}
+	}
+	while (e > s && rvn_mm_space(e[-1])) e--;
+	return e;
+}
+
+/* R_TRUE when a flowchart line leaves a double-quoted string or @{ ... } open across lines. */
+static int rvn_mm_needs_continuation(const char* s, const char* e) {
+	const char* q;
+	int in_quote = 0;
+	int brace_depth = 0;
+	for (q = s; q < e; q++) {
+		char c = *q;
+		if (in_quote) {
+			if (c == '\\' && q + 1 < e) { q++; continue; }
+			if (c == '"') in_quote = 0;
+		} else if (c == '"') {
+			in_quote = 1;
+		} else if (c == '@' && q + 1 < e && q[1] == '{') {
+			brace_depth++;
+			q++;
+		} else if (brace_depth > 0) {
+			if (c == '{') brace_depth++;
+			else if (c == '}') brace_depth--;
+		}
+	}
+	return in_quote || brace_depth > 0;
+}
+
 rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 	rvn_mm_t* mm = (rvn_mm_t*)rvn_calloc(sizeof(rvn_mm_t));
 	rvn_mm_reader_t reader;
+	rvn_text_t joined = { NULL, 0, 0 };
 	const char* p;
 	const char* end;
 	RMermaidKind kind = R_MERMAID_NONE;
@@ -1730,7 +2054,7 @@ rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 		rvn_mm_trim(&s, &e);
 		p = line_end < end ? line_end + 1 : end;
 
-		/* front matter: --- title: ... --- before the diagram */
+		/* front matter: --- title: ... / theme: ... --- before the diagram */
 		if (first && e - s == 3 && memcmp(s, "---", 3) == 0) {
 			front_matter = 1;
 			first = 0;
@@ -1741,6 +2065,15 @@ rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 			else if (rvn_mm_starts(s, e, "title:")) {
 				rvn_free(mm->title);
 				mm->title = rvn_mm_label(s + 6, e);
+			} else if (rvn_mm_starts(s, e, "theme:")) {
+				const char* tv = s + 6;
+				const char* te = e;
+				rvn_mm_trim(&tv, &te);
+				if (te - tv >= 2 && (*tv == '"' || *tv == '\'') && te[-1] == *tv) { tv++; te--; }
+				if (te > tv) {
+					rvn_free(mm->theme);
+					mm->theme = rvn_strndup(tv, (size_t)(te - tv));
+				}
 			}
 			continue;
 		}
@@ -1752,6 +2085,9 @@ rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 			continue;
 		}
 		if (rvn_mm_starts(s, e, "%%")) continue;
+		/* strip trailing inline %% comments */
+		e = rvn_mm_strip_comment(s, e);
+		if (s >= e) continue;
 		if (kind == R_MERMAID_NONE) {
 			const char* rest;
 			kind = rvn_mm_header(&reader, s, e, &rest);
@@ -1783,6 +2119,25 @@ rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 			}
 			continue;
 		}
+		/* join multi-line quoted labels or @{ ... } blocks in flowcharts */
+		if (kind == R_MERMAID_FLOWCHART && rvn_mm_needs_continuation(s, e) && p < end) {
+			joined.length = 0;
+			rvn_text_append(&joined, s, (size_t)(e - s));
+			while (p < end && rvn_mm_needs_continuation(joined.data, joined.data + joined.length) && joined.length < RVN_MM_MAX_LABEL * 2u) {
+				const char* next_end = memchr(p, '\n', (size_t)(end - p));
+				const char* ns = p;
+				const char* ne;
+				if (!next_end) next_end = end;
+				reader.line++;
+				ne = next_end;
+				rvn_mm_trim(&ns, &ne);
+				p = next_end < end ? next_end + 1 : end;
+				rvn_text_append(&joined, "\n", 1);
+				rvn_text_append(&joined, ns, (size_t)(ne - ns));
+			}
+			s = joined.data;
+			e = rvn_mm_strip_comment(joined.data, joined.data + joined.length);
+		}
 		rvn_mm_statements(&reader, kind, s, e);
 	}
 	if (!mm->error && reader.in_description) {
@@ -1807,10 +2162,15 @@ rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 	rvn_free(reader.table);
 	for (i = 0; i < reader.class_count; i++) rvn_free(reader.classes[i].name);
 	rvn_free(reader.classes);
-	for (i = 0; i < reader.apply_count; i++) rvn_free(reader.applies[i].name);
+	for (i = 0; i < reader.apply_count; i++) {
+		rvn_free(reader.applies[i].target);
+		rvn_free(reader.applies[i].name);
+	}
 	rvn_free(reader.applies);
+	rvn_free(reader.link_styles);
 	rvn_free(reader.description.data);
 	rvn_free(reader.note.data);
+	rvn_free(joined.data);
 	return mm;
 }
 

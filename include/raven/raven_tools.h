@@ -972,26 +972,30 @@ extern "C" {
 	 *    flowchart / graph   TD TB BT LR RL; the shapes [rect] (round) ([stadium])
 	 *                        [[subroutine]] [(cylinder)] ((circle)) (((double)))
 	 *                        {rhombus} {{hexagon}} [/parallelogram/] [\alt\]
-	 *                        [/trapezoid\] [\alt/] >flag]; the links --> --- -.->
-	 *                        ==> ~~~ <--> --x --o, longer ones (--->), with a text
+	 *                        [/trapezoid\] [\alt/] >flag] and v11 @{ shape, label };
+	 *                        multi-line quoted labels; the links --> --- -.-> ==>
+	 *                        ~~~ <--> --x --o, longer ones (--->), with a text
 	 *                        (-->|text| or -- text -->), chains (A --> B --> C),
 	 *                        A & B --> C & D, subgraph ... end, classDef, class,
-	 *                        A:::name, style (fill, stroke, stroke-width, color,
-	 *                        stroke-dasharray)
-	 *    sequenceDiagram     participant / actor (as), the messages ->> -->> ->
-	 *                        --> -x --x -) --) with +/- activations, activate,
-	 *                        deactivate, notes left of / right of / over,
+	 *                        A:::name, style on nodes and subgraphs, linkStyle
+	 *                        (default or by index)
+	 *    sequenceDiagram     participant / actor (as, @{ "type": "database" }),
+	 *                        create / destroy lifelines, messages ->> -->> -> -->
+	 *                        -x --x -) --) -\ -/ --\ --/ with +/- activations,
+	 *                        activate, deactivate, notes left of / right of / over,
 	 *                        loop, alt / else, opt, par / and, critical / option,
 	 *                        break, rect, autonumber
 	 *    stateDiagram(-v2)   [*], transitions with a text, state "a" as b,
-	 *                        b : text, composite states { }, <<choice>>,
-	 *                        <<fork>>, <<join>>, notes, direction
+	 *                        multi-line b : text, composite states { } with
+	 *                        concurrent -- regions, <<choice>>, <<fork>>, <<join>>,
+	 *                        notes, direction
 	 *    pie                 title, showData, "label" : value
-	 *  and everywhere %% comments, accTitle, accDescr, a title in front matter
-	 *  (--- title: ... ---) and %%{init: {"theme": "forest"}}%% (default,
-	 *  dark, forest, neutral; without it the colors are those of the theme of
-	 *  Raven: panel, border, accent, text). A text that cannot be read is
-	 *  drawn as a box that tells the error and its line.
+	 *  and everywhere %% comments (whole-line and trailing inline), accTitle,
+	 *  accDescr, front matter (--- title: ..., theme: ... ---) and
+	 *  %%{init: {"theme": "forest"}}%% (default, dark, forest, neutral; without
+	 *  it the colors are those of the theme of Raven: panel, border, accent,
+	 *  text). A text that cannot be read is drawn as a box that tells the error
+	 *  and its line.
 	 *
 	 *  Graphs are laid out in layers (cycles broken, layers by longest path,
 	 *  crossings reduced by barycenters, positions balanced, the subgraphs

@@ -64,6 +64,37 @@ stateDiagram-v2
     note right of Closed : never reopened
 ```
 
+## Concurrent worker state & resilience showcase
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle : Waiting for work
+    Idle : Heartbeat active
+    Idle --> Active : dispatch
+    state Active {
+        [*] --> Fetch
+        Fetch --> Process
+        --
+        [*] --> Metrics
+        Metrics --> Flush
+    }
+    Active --> [*]
+```
+
+## Dynamic lifecycle & database participant
+
+```mermaid
+sequenceDiagram
+    participant API
+    participant DB@{ "type": "database" }
+    API->>DB: INSERT job %% inline comment
+    create participant Worker
+    API-\Worker: run async
+    Worker--/API: done
+    destroy Worker
+```
+
 ## Where the time goes
 
 ```mermaid

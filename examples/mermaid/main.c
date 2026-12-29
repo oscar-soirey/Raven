@@ -18,19 +18,71 @@
 #define RAVEN_EXAMPLE_DIR "."
 #endif
 
-static const char* const initial_diagram =
-	"stateDiagram-v2\n"
-	"    direction LR\n"
-	"    [*] --> Idle\n"
-	"    Idle --> Loading : fetch\n"
-	"    Loading --> Ready : done\n"
-	"    Loading --> Failed : error\n"
-	"    Failed --> Loading : retry\n"
-	"    Ready --> [*]\n";
+typedef struct {
+	const char* name;
+	const char* source;
+} preset_t;
+
+static const preset_t presets[] = {
+	{
+		"Flowchart (v11 shapes + linkStyle + subgraph style)",
+		"flowchart LR\n"
+		"    req@{ shape: stadium, label: \"HTTP Request\" } --> gw[\"API Gateway\n"
+		"(Rate Limit)\"] %% inline comment\n"
+		"    subgraph backend [Backend Cluster]\n"
+		"        gw --> auth@{ shape: diam, label: \"Valid JWT?\" }\n"
+		"        auth -->|yes| db@{ shape: cyl, label: \"Postgres DB\" }\n"
+		"        auth -->|no| err@{ shape: doc, label: \"401 Error\" }\n"
+		"    end\n"
+		"    style backend fill:#1e293b,stroke:#38bdf8,stroke-width:2px\n"
+		"    linkStyle 0 stroke:#38bdf8,stroke-width:2.5px\n"
+		"    linkStyle 3 stroke:#f87171,stroke-dasharray:4 3\n"
+	},
+	{
+		"Sequence (create / destroy / database / half-arrows)",
+		"sequenceDiagram\n"
+		"    autonumber\n"
+		"    actor U as Client\n"
+		"    participant API\n"
+		"    participant DB@{ \"type\": \"database\" }\n"
+		"    U->>API: POST /jobs\n"
+		"    API->>DB: insert job %% inline comment\n"
+		"    create participant W as Worker\n"
+		"    API-\\W: dispatch async\n"
+		"    W--/API: job complete\n"
+		"    destroy W\n"
+		"    API-->>U: 200 OK\n"
+	},
+	{
+		"State (multi-line description + concurrent regions)",
+		"stateDiagram-v2\n"
+		"    [*] --> Idle\n"
+		"    Idle : Waiting for task\n"
+		"    Idle : Heartbeat every 5s\n"
+		"    Idle --> Active : start\n"
+		"    state Active {\n"
+		"        [*] --> Fetch\n"
+		"        Fetch --> Compute\n"
+		"        --\n"
+		"        [*] --> Telemetry\n"
+		"        Telemetry --> Flush\n"
+		"    }\n"
+		"    Active --> [*]\n"
+	},
+	{
+		"Pie chart",
+		"pie showData\n"
+		"    title Hours in a sprint\n"
+		"    \"Features\" : 42\n"
+		"    \"Bugs\" : 21\n"
+		"    \"Reviews\" : 12\n"
+		"    \"Meetings\" : 9\n"
+	}
+};
 
 static struct {
 	Rid window;
-	Rid document, source, view, status, light, diagrams;
+	Rid document, source, view, status, light, diagrams, preset;
 } app;
 
 static char* read_text(const char* path) {
@@ -63,12 +115,22 @@ static void on_typed(Rid editor, void* user_data) {
 	show_status();
 }
 
+static void load_preset(int index) {
+	int count = (int)(sizeof(presets) / sizeof(presets[0]));
+	if (index < 0 || index >= count) return;
+	Rtext_editor_set_text(app.source, presets[index].source);
+	Rmermaid_view_set_source(app.view, presets[index].source);
+	show_status();
+}
+
 static void on_action(Rid sender, const char* action, void* user_data) {
 	(void)user_data;
 	if (strcmp(action, "mermaid.theme") == 0) {
 		Rlook_set(Rcheckbox_is_checked(sender) ? R_LOOK_RAVEN_LIGHT : R_LOOK_RAVEN_DARK);
 	} else if (strcmp(action, "mermaid.diagrams") == 0) {
 		Rlabel_set_mermaid(app.document, Rcheckbox_is_checked(sender));
+	} else if (strcmp(action, "mermaid.preset") == 0) {
+		load_preset(Rcombo_box_get_selected(sender));
 	} else if (strcmp(action, "mermaid.svg") == 0) {
 		Rlabel_set_text(app.status, Rmermaid_view_save_svg(app.view, "diagram.svg") ? "Saved diagram.svg" : "Could not save diagram.svg");
 	} else if (strcmp(action, "mermaid.png") == 0) {
@@ -79,6 +141,7 @@ static void on_action(Rid sender, const char* action, void* user_data) {
 int main(void) {
 	const char* theme = getenv("RAVEN_MERMAID_THEME");
 	char* document;
+	size_t i;
 	if (!example_init("Raven Mermaid")) return 1;
 	if (theme && strcmp(theme, "light") == 0) Rlook_set(R_LOOK_RAVEN_LIGHT);
 	app.window = Rwindow_create_from_xml_file(RAVEN_EXAMPLE_DIR "/mermaid.xml");
@@ -92,19 +155,23 @@ int main(void) {
 	app.status = Rwidget_find(app.window, "status");
 	app.light = Rwidget_find(app.window, "light");
 	app.diagrams = Rwidget_find(app.window, "diagrams");
+	app.preset = Rwidget_find(app.window, "preset");
 	Rcheckbox_set_checked(app.light, theme && strcmp(theme, "light") == 0);
 
 	document = read_text(RAVEN_EXAMPLE_DIR "/document.md");
 	Rlabel_set_text(app.document, document ? document : "*document.md was not found.*");
 	free(document);
 
-	Rtext_editor_set_text(app.source, initial_diagram);
-	Rmermaid_view_set_source(app.view, initial_diagram);
+	for (i = 0; i < sizeof(presets) / sizeof(presets[0]); i++) {
+		Rcombo_box_add_item(app.preset, presets[i].name);
+	}
+	Rcombo_box_set_selected(app.preset, 0);
+	load_preset(0);
 	Rtext_editor_set_changed_callback(app.source, on_typed, NULL);
-	show_status();
 
 	Raction_bind("mermaid.theme", on_action, NULL);
 	Raction_bind("mermaid.diagrams", on_action, NULL);
+	Raction_bind("mermaid.preset", on_action, NULL);
 	Raction_bind("mermaid.svg", on_action, NULL);
 	Raction_bind("mermaid.png", on_action, NULL);
 

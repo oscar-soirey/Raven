@@ -393,6 +393,95 @@ static void test_pie(void) {
 	CHECK(error_line("pie\n\"A : 3\n") == 2);
 }
 
+static void test_parser_resilience(void) {
+	rvn_mm_t* mm;
+	/* 1. Inline trailing %% comments, YAML frontmatter theme, v11 @{ shape, label }, multi-line labels, subgraph style & linkStyle */
+	mm = parse_laid(
+		"---\n"
+		"title: Resilient Flow\n"
+		"config:\n"
+		"  theme: forest\n"
+		"---\n"
+		"flowchart LR\n"
+		"    A@{ shape: cyl, label: \"Primary DB\" } --> B[\"Line 1\n"
+		"Line 2\"] %% inline comment\n"
+		"    subgraph backend [Backend Services] %% subgraph comment\n"
+		"        B --> C@{ shape: diam, label: 'Healthy?' }\n"
+		"        C -->|yes| D@{ shape: doc, label: \"Report\" }\n"
+		"    end\n"
+		"    style backend fill:#eef6ff,stroke:#2266cc,stroke-width:2px\n"
+		"    linkStyle default stroke:#666\n"
+		"    linkStyle 0 stroke:#ff0000,stroke-width:3px,stroke-dasharray: 4 2\n");
+	CHECK(mm->kind == R_MERMAID_FLOWCHART);
+	CHECK(mm->error == NULL);
+	CHECK_STR(mm->title, "Resilient Flow");
+	CHECK_STR(mm->theme, "forest");
+	CHECK(node(mm, "A") && node(mm, "A")->shape == RVN_MM_CYLINDER);
+	CHECK_STR(node(mm, "A")->label, "Primary DB");
+	CHECK(node(mm, "B") && strcmp(node(mm, "B")->label, "Line 1\nLine 2") == 0);
+	CHECK(node(mm, "C") && node(mm, "C")->shape == RVN_MM_RHOMBUS);
+	CHECK_STR(node(mm, "C")->label, "Healthy?");
+	CHECK(node(mm, "D") && node(mm, "D")->shape == RVN_MM_NOTE);
+	/* subgraph style applied to cluster without creating a stray node */
+	CHECK(node(mm, "backend") == NULL);
+	CHECK(mm->cluster_count == 1);
+	CHECK(mm->clusters[0].style.fill == rvn_hex(0xEEF6FF, 255));
+	CHECK(mm->clusters[0].style.stroke == rvn_hex(0x2266CC, 255));
+	/* linkStyle default + index 0 */
+	CHECK(mm->edge_count == 3);
+	CHECK(mm->edges[0].style.stroke == rvn_hex(0xFF0000, 255));
+	CHECK(mm->edges[0].style.stroke_width == 3.0f);
+	CHECK(mm->edges[0].style.dashed);
+	CHECK(mm->edges[1].style.stroke == rvn_hex(0x666666, 255));
+	rvn_mm_free(mm);
+
+	/* 2. State diagram multi-line ":" descriptions and concurrent regions (--) */
+	mm = parse_laid(
+		"stateDiagram-v2\n"
+		"    Idle : waiting for job\n"
+		"    Idle : heartbeat active\n"
+		"    state Running {\n"
+		"        [*] --> Fetch\n"
+		"        Fetch --> Parse\n"
+		"        --\n"
+		"        [*] --> Heartbeat\n"
+		"        Heartbeat --> Metrics\n"
+		"    }\n"
+		"    Idle --> Running\n");
+	CHECK(mm->kind == R_MERMAID_STATE && mm->error == NULL);
+	CHECK(node(mm, "Idle") && strcmp(node(mm, "Idle")->label, "waiting for job\nheartbeat active") == 0);
+	/* composite state + 2 concurrent regions */
+	CHECK(mm->cluster_count == 3);
+	CHECK(!mm->clusters[0].is_region && mm->clusters[1].is_region && mm->clusters[2].is_region);
+	CHECK(mm->clusters[1].parent == 0 && mm->clusters[2].parent == 0);
+	CHECK(node(mm, "Fetch")->cluster == 1 && node(mm, "Heartbeat")->cluster == 2);
+	rvn_mm_free(mm);
+
+	/* 3. Sequence diagram create / destroy / half-arrows / database participant */
+	mm = parse_laid(
+		"sequenceDiagram\n"
+		"    participant API\n"
+		"    participant DB@{ \"type\": \"database\" }\n"
+		"    API->>DB: query %% comment\n"
+		"    create participant Worker\n"
+		"    API-\\Worker: spawn\n"
+		"    Worker--/API: done\n"
+		"    destroy Worker\n");
+	CHECK(mm->kind == R_MERMAID_SEQUENCE && mm->error == NULL);
+	CHECK(mm->node_count == 3);
+	CHECK(node(mm, "DB") && node(mm, "DB")->shape == RVN_MM_CYLINDER);
+	{
+		uint32_t i, creates = 0, destroys = 0, msgs = 0;
+		for (i = 0; i < mm->event_count; i++) {
+			creates += mm->events[i].kind == RVN_MM_EV_CREATE;
+			destroys += mm->events[i].kind == RVN_MM_EV_DESTROY;
+			msgs += mm->events[i].kind == RVN_MM_EV_MESSAGE;
+		}
+		CHECK(creates == 1 && destroys == 1 && msgs == 3);
+	}
+	rvn_mm_free(mm);
+}
+
 /* ---- random texts ---- */
 
 static void test_fuzz(void) {
@@ -932,6 +1021,7 @@ int main(void) {
 	RUN(test_sequence);
 	RUN(test_state);
 	RUN(test_pie);
+	RUN(test_parser_resilience);
 	RUN(test_fuzz);
 	RUN(test_layout);
 	RUN(test_random_graphs);
