@@ -849,7 +849,7 @@ enum : RWidgetType
     R_WIDGET_SYSTEM_WEB_VIEW = 0x0237,
     /// The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h).
     R_WIDGET_DIFF_VIEW = 0x0238,
-    /// A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
+    /// A diagram written in Mermaid: flowchart, sequence, state, class, ER, pie (raven_tools.h).
     R_WIDGET_MERMAID_VIEW = 0x0239,
     /// A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
     R_WIDGET_TREE_TABLE = 0x023A,
@@ -1553,6 +1553,8 @@ enum : RMermaidKind
     R_MERMAID_SEQUENCE = 0x0CF2,
     R_MERMAID_STATE = 0x0CF3,
     R_MERMAID_PIE = 0x0CF4,
+    R_MERMAID_CLASS = 0x0CF5,
+    R_MERMAID_ER = 0x0CF6,
 }
 
 alias RMermaidFit = int;
@@ -6503,16 +6505,15 @@ int Rmermaid_view_get_error_line(Rid view);
 const(char)* Rmermaid_view_get_error(Rid view);
 /// "flowchart with 12 nodes and 11 links": the accessible name of the view.
 const(char)* Rmermaid_view_get_summary(Rid view);
-/// The nodes of a flowchart or a state diagram (states, the start
-/// and end points), the participants of a sequence diagram, the slices of
-/// a pie.
+/// The nodes of a flowchart, state, class or ER diagram, the
+/// participants of a sequence diagram, or the slices of a pie.
 int Rmermaid_view_get_node_count(Rid view);
 /// A node: its name in the text, its label, and its rectangle in the
 /// units of the diagram (Rmermaid_view_get_scale gives the size on screen).
 /// Any pointer may be NULL. The texts are valid until the source changes.
 /// Returns: R_FALSE when `index` is out of range.
 int Rmermaid_view_get_node(Rid view, int index, const(char)** id, const(char)** label, float* x, float* y, float* width, float* height);
-/// Links of a graph, transitions of a state diagram, messages of a sequence diagram.
+/// Links of a flowchart, state, class or ER diagram, or messages of a sequence diagram.
 int Rmermaid_view_get_edge_count(Rid view);
 /// The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label.
 int Rmermaid_view_get_edge(Rid view, int index, int* from, int* to, const(char)** label);

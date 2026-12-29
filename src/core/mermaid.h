@@ -9,9 +9,10 @@
  * (widgets/mermaid_view.c) paints the scene, the Markdown of the labels
  * shows one for each ```mermaid block, and the scene is written as SVG.
  *
- * Understood: flowchart / graph, sequenceDiagram, stateDiagram(-v2) and
- * pie. A text that cannot be read gives a scene that tells the error and
- * its line. Reading and laying out never fail otherwise: any text, however
+ * Understood: flowchart / graph, sequenceDiagram, stateDiagram(-v2),
+ * classDiagram(-v2), erDiagram and pie. A text that cannot be read gives a
+ * scene that tells the error and its line. Reading and laying out never fail
+ * otherwise: any text, however
  * broken, gives a model and a scene, in a time bounded by its size (the
  * graphs are capped at RVN_MM_MAX_NODES nodes and RVN_MM_MAX_EDGES edges).
  */
@@ -65,7 +66,22 @@ typedef enum rvn_mm_shape_t {
 /** How a line is drawn. */
 enum { RVN_MM_LINE_SOLID, RVN_MM_LINE_DOTTED, RVN_MM_LINE_THICK, RVN_MM_LINE_INVISIBLE };
 /** What ends a line. */
-enum { RVN_MM_HEAD_NONE, RVN_MM_HEAD_ARROW, RVN_MM_HEAD_OPEN, RVN_MM_HEAD_CROSS, RVN_MM_HEAD_CIRCLE };
+enum {
+	RVN_MM_HEAD_NONE,
+	RVN_MM_HEAD_ARROW,
+	RVN_MM_HEAD_OPEN,
+	RVN_MM_HEAD_CROSS,
+	RVN_MM_HEAD_CIRCLE,
+	/* UML class diagram heads */
+	RVN_MM_HEAD_TRIANGLE,
+	RVN_MM_HEAD_DIAMOND,
+	RVN_MM_HEAD_DIAMOND_OPEN,
+	/* ER diagram crow's-foot endpoints */
+	RVN_MM_HEAD_ER_ONE,
+	RVN_MM_HEAD_ER_ZERO_ONE,
+	RVN_MM_HEAD_ER_MANY,
+	RVN_MM_HEAD_ER_ZERO_MANY
+};
 
 /** Colors given by `style`, `classDef` (0 alpha: not given). */
 typedef struct rvn_mm_style_t {
@@ -78,6 +94,12 @@ typedef struct rvn_mm_style_t {
 typedef struct rvn_mm_node_t {
 	char* id;
 	char* label;
+	/** Class diagram stereotype (e.g. "<<interface>>"), or NULL. */
+	char* stereotype;
+	/** Class fields (newline-separated) or ER attributes (tab-separated columns per line). */
+	char* fields;
+	/** Class methods (newline-separated), or NULL. */
+	char* methods;
 	uint8_t shape;
 	/** Its shape was written (A[...]), not only its name. */
 	uint8_t declared;
@@ -94,6 +116,9 @@ typedef struct rvn_mm_node_t {
 typedef struct rvn_mm_edge_t {
 	int from, to;
 	char* label;
+	/** Optional endpoint cardinality labels (e.g. "1", "0..*" in classDiagram). */
+	char* label_start;
+	char* label_end;
 	uint8_t line;
 	uint8_t head_start, head_end;
 	/** 1 + the extra dashes of a longer link (--->). */

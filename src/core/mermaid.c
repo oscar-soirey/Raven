@@ -322,6 +322,9 @@ typedef struct rvn_mm_reader_t {
 	/* a note of a state diagram over several lines */
 	int note_node;
 	rvn_text_t note;
+	/* classDiagram / erDiagram block currently open, or -1 */
+	int in_class;
+	int in_er;
 	int counter;
 } rvn_mm_reader_t;
 
@@ -1832,6 +1835,593 @@ static void rvn_mm_pie_statement(rvn_mm_reader_t* r, const char* p, const char* 
 }
 
 /* ---------------------------------------------------------------------------
+ *  Class diagrams
+ * ------------------------------------------------------------------------- */
+
+/* Appends a line to a heap-allocated newline-separated buffer (*dst), capped at RVN_MM_MAX_LABEL * 4. */
+static void rvn_mm_append_line(char** dst, const char* text, size_t len) {
+	rvn_text_t out = { NULL, 0, 0 };
+	if (!text || len == 0) return;
+	if (*dst && (*dst)[0]) {
+		size_t cur = strlen(*dst);
+		if (cur >= RVN_MM_MAX_LABEL * 4u) return;
+		rvn_text_append(&out, *dst, cur);
+		rvn_text_append(&out, "\n", 1);
+	}
+	if (len > RVN_MM_MAX_LABEL) len = RVN_MM_MAX_LABEL;
+	rvn_text_append(&out, text, len);
+	rvn_free(*dst);
+	*dst = out.data;
+}
+
+/* Formats ~T~ generic syntax as <T> for display. */
+static char* rvn_mm_format_generics(const char* s, const char* end) {
+	rvn_text_t out = { NULL, 0, 0 };
+	const char* p;
+	int open = 0;
+	rvn_mm_trim(&s, &end);
+	for (p = s; p < end && out.length < RVN_MM_MAX_LABEL; p++) {
+		if (*p == '~') {
+			rvn_text_append(&out, open ? ">" : "<", 1);
+			open = !open;
+		} else {
+			rvn_text_append(&out, p, 1);
+		}
+	}
+	if (!out.data) rvn_text_append(&out, "", 0);
+	return out.data;
+}
+
+/* Reads a class identifier (with optional ~Generic~ and :::class), returning end pointer or NULL. */
+static const char* rvn_mm_read_class_id(rvn_mm_reader_t* r, const char* p, const char* end, int* index) {
+	const char* start;
+	const char* id_end;
+	const char* q;
+	const char* gen_end = NULL;
+	p = rvn_mm_skip(p, end);
+	if (p >= end) return NULL;
+	if (*p == '`') {
+		const char* close = memchr(p + 1, '`', (size_t)(end - p - 1));
+		if (!close || close == p + 1) return NULL;
+		start = p + 1;
+		id_end = close;
+		q = close + 1;
+	} else {
+		start = p;
+		id_end = rvn_mm_read_id(p, end);
+		while (id_end < end && *id_end == '.' && id_end + 1 < end && rvn_mm_id_char(id_end[1])) {
+			id_end = rvn_mm_read_id(id_end + 1, end);
+		}
+		if (id_end == start) return NULL;
+		q = id_end;
+	}
+	if (q < end && *q == '~') {
+		const char* close = memchr(q + 1, '~', (size_t)(end - q - 1));
+		if (close) {
+			gen_end = close + 1;
+			q = gen_end;
+		}
+	}
+	*index = rvn_mm_node(r, start, (size_t)(id_end - start));
+	if (*index < 0) return NULL;
+	if (gen_end && !r->mm->nodes[*index].declared) {
+		rvn_free(r->mm->nodes[*index].label);
+		r->mm->nodes[*index].label = rvn_mm_format_generics(start, gen_end);
+	}
+	while (rvn_mm_starts(q, end, ":::")) {
+		const char* name = q + 3;
+		const char* name_end = name;
+		while (name_end < end && (rvn_mm_id_char(*name_end) || *name_end == '-')) name_end++;
+		if (name_end > name) rvn_mm_add_apply(r, *index, name, (size_t)(name_end - name), NULL);
+		q = name_end;
+	}
+	return q;
+}
+
+static void rvn_mm_class_add_member(rvn_mm_t* mm, int idx, const char* p, const char* end) {
+	rvn_mm_node_t* node;
+	char* formatted;
+	if (idx < 0 || (uint32_t)idx >= mm->node_count) return;
+	node = &mm->nodes[idx];
+	rvn_mm_trim(&p, &end);
+	if (p >= end) return;
+	if (rvn_mm_starts(p, end, "<<")) {
+		const char* close = rvn_mm_find(p + 2, end, ">>");
+		if (close) {
+			rvn_free(node->stereotype);
+			node->stereotype = rvn_strndup(p, (size_t)(close + 2 - p));
+			return;
+		}
+	}
+	formatted = rvn_mm_format_generics(p, end);
+	if (strchr(formatted, '(') != NULL) rvn_mm_append_line(&node->methods, formatted, strlen(formatted));
+	else rvn_mm_append_line(&node->fields, formatted, strlen(formatted));
+	rvn_free(formatted);
+}
+
+static void rvn_mm_class_statement(rvn_mm_reader_t* r, const char* p, const char* end) {
+	static const struct { const char* op; uint8_t line, hs, he; } rels[] = {
+		{ "<|--", RVN_MM_LINE_SOLID, RVN_MM_HEAD_TRIANGLE, RVN_MM_HEAD_NONE },
+		{ "--|>", RVN_MM_LINE_SOLID, RVN_MM_HEAD_NONE, RVN_MM_HEAD_TRIANGLE },
+		{ "<|..", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_TRIANGLE, RVN_MM_HEAD_NONE },
+		{ "..|>", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_NONE, RVN_MM_HEAD_TRIANGLE },
+		{ "<-->", RVN_MM_LINE_SOLID, RVN_MM_HEAD_OPEN, RVN_MM_HEAD_OPEN },
+		{ "<..>", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_OPEN, RVN_MM_HEAD_OPEN },
+		{ "*--", RVN_MM_LINE_SOLID, RVN_MM_HEAD_DIAMOND, RVN_MM_HEAD_NONE },
+		{ "--*", RVN_MM_LINE_SOLID, RVN_MM_HEAD_NONE, RVN_MM_HEAD_DIAMOND },
+		{ "*..", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_DIAMOND, RVN_MM_HEAD_NONE },
+		{ "..*", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_NONE, RVN_MM_HEAD_DIAMOND },
+		{ "o--", RVN_MM_LINE_SOLID, RVN_MM_HEAD_DIAMOND_OPEN, RVN_MM_HEAD_NONE },
+		{ "--o", RVN_MM_LINE_SOLID, RVN_MM_HEAD_NONE, RVN_MM_HEAD_DIAMOND_OPEN },
+		{ "o..", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_DIAMOND_OPEN, RVN_MM_HEAD_NONE },
+		{ "..o", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_NONE, RVN_MM_HEAD_DIAMOND_OPEN },
+		{ "<--", RVN_MM_LINE_SOLID, RVN_MM_HEAD_OPEN, RVN_MM_HEAD_NONE },
+		{ "-->", RVN_MM_LINE_SOLID, RVN_MM_HEAD_NONE, RVN_MM_HEAD_OPEN },
+		{ "<..", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_OPEN, RVN_MM_HEAD_NONE },
+		{ "..>", RVN_MM_LINE_DOTTED, RVN_MM_HEAD_NONE, RVN_MM_HEAD_OPEN },
+		{ "--",  RVN_MM_LINE_SOLID, RVN_MM_HEAD_NONE, RVN_MM_HEAD_NONE },
+		{ "..",  RVN_MM_LINE_DOTTED, RVN_MM_HEAD_NONE, RVN_MM_HEAD_NONE }
+	};
+	rvn_mm_t* mm = r->mm;
+	char excerpt[32];
+	rvn_mm_trim(&p, &end);
+	if (p >= end) return;
+	if (r->in_class >= 0) {
+		if (*p == '}') {
+			r->in_class = -1;
+			return;
+		}
+		rvn_mm_class_add_member(mm, r->in_class, p, end);
+		return;
+	}
+	if (*p == '}') {
+		if (r->depth <= 0) rvn_mm_error(r, "\"}\" without a namespace or class to close");
+		else r->depth--;
+		return;
+	}
+	if (rvn_mm_common_statement(r, p, end)) return;
+	if (rvn_mm_word(p, end, "title")) {
+		rvn_free(mm->title);
+		mm->title = rvn_mm_label(p + 5, end);
+		return;
+	}
+	if (rvn_mm_word(p, end, "direction")) {
+		char dir = rvn_mm_direction(rvn_mm_skip(p + 9, end), end);
+		if (!dir) rvn_mm_error(r, "unknown direction (TB, TD, BT, LR or RL)");
+		else if (r->depth == 0) mm->direction = dir;
+		return;
+	}
+	if (rvn_mm_word(p, end, "classDef")) { rvn_mm_style_statement(r, p + 8, end, 0); return; }
+	if (rvn_mm_word(p, end, "class")) {
+		/* "class Name { ... }", "class Name["Label"]", or CSS "class a,b styleName" */
+		const char* q = rvn_mm_skip(p + 5, end);
+		const char* brace = memchr(q, '{', (size_t)(end - q));
+		const char* bracket = memchr(q, '[', (size_t)(end - q));
+		int idx = -1;
+		const char* after;
+		/* CSS class assignment: "class A,B cssClass" (no '{', no '[', two space-separated tokens, not a single class decl) */
+		if (!brace && !bracket) {
+			const char* sp = q;
+			while (sp < end && !rvn_mm_space(*sp)) sp++;
+			if (sp < end && rvn_mm_skip(sp, end) < end && memchr(q, ',', (size_t)(sp - q)) != NULL) {
+				rvn_mm_style_statement(r, p + 5, end, 1);
+				return;
+			}
+			if (sp < end) {
+				const char* second = rvn_mm_skip(sp, end);
+				const char* second_end = second;
+				while (second_end < end && !rvn_mm_space(*second_end) && *second_end != ';') second_end++;
+				/* check if second token is an existing classDef name */
+				if (second_end > second && rvn_mm_skip(second_end, end) == end) {
+					uint32_t ci;
+					for (ci = 0; ci < r->class_count; ci++) {
+						if (strlen(r->classes[ci].name) == (size_t)(second_end - second) &&
+							memcmp(r->classes[ci].name, second, (size_t)(second_end - second)) == 0) {
+							rvn_mm_style_statement(r, p + 5, end, 1);
+							return;
+						}
+					}
+				}
+			}
+		}
+		after = rvn_mm_read_class_id(r, q, end, &idx);
+		if (!after) {
+			if (!mm->error) rvn_mm_error(r, "class name is missing");
+			return;
+		}
+		mm->nodes[idx].declared = R_TRUE;
+		after = rvn_mm_skip(after, end);
+		if (after < end && *after == '[') {
+			const char* close = memchr(after + 1, ']', (size_t)(end - after - 1));
+			if (close) {
+				rvn_free(mm->nodes[idx].label);
+				mm->nodes[idx].label = rvn_mm_label(after + 1, close);
+				after = rvn_mm_skip(close + 1, end);
+			}
+		}
+		if (after < end && *after == '{') {
+			const char* close = memchr(after + 1, '}', (size_t)(end - after - 1));
+			if (close) {
+				if (close > after + 1) rvn_mm_class_add_member(mm, idx, after + 1, close);
+			} else {
+				r->in_class = idx;
+			}
+		}
+		return;
+	}
+	if (rvn_mm_word(p, end, "style")) { rvn_mm_style_statement(r, p + 5, end, 2); return; }
+	if (rvn_mm_word(p, end, "linkStyle")) { rvn_mm_link_style_statement(r, p + 9, end); return; }
+	if (rvn_mm_word(p, end, "click") || rvn_mm_word(p, end, "callback") || rvn_mm_word(p, end, "link")) return;
+	if (rvn_mm_word(p, end, "namespace")) {
+		const char* q = rvn_mm_skip(p + 9, end);
+		const char* brace = memchr(q, '{', (size_t)(end - q));
+		const char* name_end = brace ? brace : end;
+		char* name;
+		rvn_mm_trim(&q, &name_end);
+		if (name_end <= q) {
+			rvn_mm_error(r, "namespace name is missing");
+			return;
+		}
+		name = rvn_strndup(q, (size_t)(name_end - q));
+		rvn_mm_add_cluster(r, name, rvn_strdup(name));
+		return;
+	}
+	if (rvn_mm_starts(p, end, "<<")) {
+		/* <<interface>> ClassName */
+		const char* close = rvn_mm_find(p + 2, end, ">>");
+		int idx = -1;
+		if (!close) {
+			rvn_mm_error(r, "\"<<\" is not closed by \">>\"");
+			return;
+		}
+		if (!rvn_mm_read_class_id(r, close + 2, end, &idx)) {
+			if (!mm->error) rvn_mm_error(r, "class name is missing after stereotype");
+			return;
+		}
+		rvn_free(mm->nodes[idx].stereotype);
+		mm->nodes[idx].stereotype = rvn_strndup(p, (size_t)(close + 2 - p));
+		return;
+	}
+	if (rvn_mm_word(p, end, "note")) {
+		const char* q = rvn_mm_skip(p + 4, end);
+		int target = -1;
+		const char* quote;
+		if (rvn_mm_word(q, end, "for")) {
+			q = rvn_mm_read_class_id(r, q + 3, end, &target);
+			if (!q) {
+				if (!mm->error) rvn_mm_error(r, "class name is missing in note");
+				return;
+			}
+			q = rvn_mm_skip(q, end);
+		}
+		quote = q;
+		if (target >= 0) {
+			rvn_mm_add_note(r, target, 0, quote, (size_t)(end - quote));
+		} else {
+			char nname[32];
+			int note;
+			snprintf(nname, sizeof(nname), "note%d", r->counter++);
+			note = rvn_mm_node(r, nname, strlen(nname));
+			if (note >= 0) {
+				rvn_free(mm->nodes[note].label);
+				mm->nodes[note].label = rvn_mm_label(quote, end);
+				mm->nodes[note].shape = RVN_MM_NOTE;
+				mm->nodes[note].declared = R_TRUE;
+			}
+		}
+		return;
+	}
+
+	/* Relationship: ClassA ["1"] <op> ["0..*"] ClassB [: label] */
+	{
+		const char* op_pos = NULL;
+		size_t op_idx = 0;
+		const char* scan;
+		char in_q = 0;
+		const char* colon_outside = NULL;
+		for (scan = p; scan < end; scan++) {
+			if (in_q) {
+				if (*scan == in_q) in_q = 0;
+				continue;
+			}
+			if (*scan == '"' || *scan == '`') { in_q = *scan; continue; }
+			if (*scan == ':' && (scan + 1 >= end || scan[1] != ':') && (scan == p || scan[-1] != ':')) {
+				if (!colon_outside) colon_outside = scan;
+				break;
+			}
+			{
+				size_t k;
+				for (k = 0; k < RVN_COUNT_OF(rels); k++) {
+					size_t n = strlen(rels[k].op);
+					if (rvn_mm_starts(scan, end, rels[k].op)) {
+						/* make sure we didn't match inside an identifier for o-- / *-- */
+						if ((rels[k].op[0] == 'o') && scan > p && rvn_mm_id_char(scan[-1])) continue;
+						if ((rels[k].op[n - 1] == 'o') && scan + n < end && rvn_mm_id_char(scan[n])) continue;
+						op_pos = scan;
+						op_idx = k;
+						break;
+					}
+				}
+				if (op_pos) break;
+			}
+		}
+		if (op_pos) {
+			int from = -1, to = -1, e;
+			const char* left_end = op_pos;
+			const char* right_start = op_pos + strlen(rels[op_idx].op);
+			const char* right_end = end;
+			const char* colon = NULL;
+			char* lcard = NULL;
+			char* rcard = NULL;
+			const char* q;
+			/* find ':' label after right_start (outside quotes) */
+			in_q = 0;
+			for (scan = right_start; scan < end; scan++) {
+				if (in_q) { if (*scan == in_q) in_q = 0; continue; }
+				if (*scan == '"' || *scan == '`') { in_q = *scan; continue; }
+				if (*scan == ':' && (scan + 1 >= end || scan[1] != ':') && (scan == right_start || scan[-1] != ':')) {
+					colon = scan;
+					right_end = scan;
+					break;
+				}
+			}
+			/* left: ClassA ["card"] */
+			q = rvn_mm_read_class_id(r, p, left_end, &from);
+			if (!q) {
+				if (!mm->error) rvn_mm_error(r, "class name before \"%s\" is missing", rels[op_idx].op);
+				return;
+			}
+			q = rvn_mm_skip(q, left_end);
+			if (q < left_end && *q == '"') {
+				const char* close = memchr(q + 1, '"', (size_t)(left_end - q - 1));
+				if (close) lcard = rvn_mm_label(q + 1, close);
+			}
+			/* right: ["card"] ClassB */
+			q = rvn_mm_skip(right_start, right_end);
+			if (q < right_end && *q == '"') {
+				const char* close = memchr(q + 1, '"', (size_t)(right_end - q - 1));
+				if (close) {
+					rcard = rvn_mm_label(q + 1, close);
+					q = rvn_mm_skip(close + 1, right_end);
+				}
+			}
+			if (!rvn_mm_read_class_id(r, q, right_end, &to)) {
+				rvn_free(lcard);
+				rvn_free(rcard);
+				if (!mm->error) rvn_mm_error(r, "class name after \"%s\" is missing", rels[op_idx].op);
+				return;
+			}
+			e = rvn_mm_add_edge(r, from, to);
+			if (e >= 0) {
+				mm->edges[e].line = rels[op_idx].line;
+				mm->edges[e].head_start = rels[op_idx].hs;
+				mm->edges[e].head_end = rels[op_idx].he;
+				mm->edges[e].label_start = lcard;
+				mm->edges[e].label_end = rcard;
+				if (colon) {
+					char* lbl = rvn_mm_label(colon + 1, end);
+					if (lbl[0]) mm->edges[e].label = lbl;
+					else rvn_free(lbl);
+				}
+			} else {
+				rvn_free(lcard);
+				rvn_free(rcard);
+			}
+			return;
+		}
+		/* Inline member: ClassName : +int x */
+		if (colon_outside) {
+			int idx = -1;
+			const char* q = rvn_mm_read_class_id(r, p, colon_outside, &idx);
+			if (q && rvn_mm_skip(q, colon_outside) == colon_outside) {
+				rvn_mm_class_add_member(mm, idx, colon_outside + 1, end);
+				return;
+			}
+		}
+	}
+	rvn_mm_excerpt(p, end, excerpt, sizeof(excerpt));
+	rvn_mm_error(r, "unknown statement \"%s\"", excerpt);
+}
+
+/* ---------------------------------------------------------------------------
+ *  Entity-relationship diagrams
+ * ------------------------------------------------------------------------- */
+
+static const char* rvn_mm_read_er_entity(rvn_mm_reader_t* r, const char* p, const char* end, int* index) {
+	const char* start;
+	const char* id_end;
+	const char* q;
+	p = rvn_mm_skip(p, end);
+	if (p >= end) return NULL;
+	if (*p == '"') {
+		const char* close = memchr(p + 1, '"', (size_t)(end - p - 1));
+		if (!close || close == p + 1) return NULL;
+		start = p + 1;
+		id_end = close;
+		q = close + 1;
+	} else {
+		start = p;
+		id_end = rvn_mm_read_id(p, end);
+		if (id_end == start) return NULL;
+		q = id_end;
+	}
+	*index = rvn_mm_node(r, start, (size_t)(id_end - start));
+	if (*index < 0) return NULL;
+	if (q < end && *q == '[') {
+		const char* close = memchr(q + 1, ']', (size_t)(end - q - 1));
+		if (close) {
+			rvn_free(r->mm->nodes[*index].label);
+			r->mm->nodes[*index].label = rvn_mm_label(q + 1, close);
+			r->mm->nodes[*index].declared = R_TRUE;
+			q = close + 1;
+		}
+	}
+	return q;
+}
+
+static uint8_t rvn_mm_er_card(const char* s, size_t n) {
+	if (n == 2) {
+		if (memcmp(s, "||", 2) == 0) return RVN_MM_HEAD_ER_ONE;
+		if (memcmp(s, "|o", 2) == 0 || memcmp(s, "o|", 2) == 0) return RVN_MM_HEAD_ER_ZERO_ONE;
+		if (memcmp(s, "}|", 2) == 0 || memcmp(s, "|{", 2) == 0) return RVN_MM_HEAD_ER_MANY;
+		if (memcmp(s, "}o", 2) == 0 || memcmp(s, "o{", 2) == 0) return RVN_MM_HEAD_ER_ZERO_MANY;
+	}
+	return RVN_MM_HEAD_NONE;
+}
+
+static void rvn_mm_er_add_attr(rvn_mm_t* mm, int idx, const char* p, const char* end) {
+	rvn_mm_node_t* node;
+	const char* t0;
+	const char* t1;
+	const char* n0;
+	const char* n1;
+	const char* k0 = NULL;
+	const char* k1 = NULL;
+	const char* c0 = NULL;
+	const char* c1 = NULL;
+	rvn_text_t row = { NULL, 0, 0 };
+	if (idx < 0 || (uint32_t)idx >= mm->node_count) return;
+	node = &mm->nodes[idx];
+	rvn_mm_trim(&p, &end);
+	if (p >= end) return;
+	/* type */
+	t0 = p;
+	while (p < end && !rvn_mm_space(*p)) p++;
+	t1 = p;
+	p = rvn_mm_skip(p, end);
+	/* name */
+	n0 = p;
+	while (p < end && !rvn_mm_space(*p)) p++;
+	n1 = p;
+	p = rvn_mm_skip(p, end);
+	/* optional PK/FK/UK keys (before any quoted comment) */
+	if (p < end && *p != '"') {
+		k0 = p;
+		while (p < end && *p != '"') p++;
+		k1 = p;
+		rvn_mm_trim(&k0, &k1);
+	}
+	/* optional "comment" */
+	if (p < end && *p == '"') {
+		const char* close = memchr(p + 1, '"', (size_t)(end - p - 1));
+		c0 = p + 1;
+		c1 = close ? close : end;
+	}
+	rvn_text_append(&row, t0, (size_t)(t1 - t0));
+	rvn_text_append(&row, "\t", 1);
+	if (n1 > n0) rvn_text_append(&row, n0, (size_t)(n1 - n0));
+	rvn_text_append(&row, "\t", 1);
+	if (k0 && k1 > k0) rvn_text_append(&row, k0, (size_t)(k1 - k0));
+	rvn_text_append(&row, "\t", 1);
+	if (c0 && c1 > c0) rvn_text_append(&row, c0, (size_t)(c1 - c0));
+	rvn_mm_append_line(&node->fields, row.data, row.length);
+	rvn_free(row.data);
+}
+
+static void rvn_mm_er_statement(rvn_mm_reader_t* r, const char* p, const char* end) {
+	rvn_mm_t* mm = r->mm;
+	char excerpt[32];
+	rvn_mm_trim(&p, &end);
+	if (p >= end) return;
+	if (r->in_er >= 0) {
+		if (*p == '}') {
+			r->in_er = -1;
+			return;
+		}
+		rvn_mm_er_add_attr(mm, r->in_er, p, end);
+		return;
+	}
+	if (*p == '}') {
+		rvn_mm_error(r, "\"}\" without an entity to close");
+		return;
+	}
+	if (rvn_mm_common_statement(r, p, end)) return;
+	if (rvn_mm_word(p, end, "title")) {
+		rvn_free(mm->title);
+		mm->title = rvn_mm_label(p + 5, end);
+		return;
+	}
+	if (rvn_mm_word(p, end, "direction")) {
+		char dir = rvn_mm_direction(rvn_mm_skip(p + 9, end), end);
+		if (!dir) rvn_mm_error(r, "unknown direction (TB, TD, BT, LR or RL)");
+		else mm->direction = dir;
+		return;
+	}
+	if (rvn_mm_word(p, end, "classDef")) { rvn_mm_style_statement(r, p + 8, end, 0); return; }
+	if (rvn_mm_word(p, end, "class")) { rvn_mm_style_statement(r, p + 5, end, 1); return; }
+	if (rvn_mm_word(p, end, "style")) { rvn_mm_style_statement(r, p + 5, end, 2); return; }
+
+	/* Relationship: ENTITY1 <lcard>(--|..)<rcard> ENTITY2 [: label] */
+	{
+		const char* scan;
+		char in_q = 0;
+		for (scan = p + 2; scan + 3 < end; scan++) {
+			if (in_q) { if (*scan == in_q) in_q = 0; continue; }
+			if (*scan == '"') { in_q = '"'; continue; }
+			if ((scan[0] == '-' && scan[1] == '-') || (scan[0] == '.' && scan[1] == '.')) {
+				uint8_t hs = rvn_mm_er_card(scan - 2, 2);
+				uint8_t he = rvn_mm_er_card(scan + 2, 2);
+				if (hs != RVN_MM_HEAD_NONE && he != RVN_MM_HEAD_NONE) {
+					int from = -1, to = -1, e;
+					const char* left_end = scan - 2;
+					const char* right_start = scan + 4;
+					const char* colon = NULL;
+					const char* right_end = end;
+					const char* q;
+					in_q = 0;
+					for (q = right_start; q < end; q++) {
+						if (in_q) { if (*q == in_q) in_q = 0; continue; }
+						if (*q == '"') { in_q = '"'; continue; }
+						if (*q == ':') { colon = q; right_end = q; break; }
+					}
+					if (!rvn_mm_read_er_entity(r, p, left_end, &from)) {
+						if (!mm->error) rvn_mm_error(r, "left entity is missing");
+						return;
+					}
+					if (!rvn_mm_read_er_entity(r, right_start, right_end, &to)) {
+						if (!mm->error) rvn_mm_error(r, "right entity is missing");
+						return;
+					}
+					e = rvn_mm_add_edge(r, from, to);
+					if (e >= 0) {
+						mm->edges[e].line = (uint8_t)(scan[0] == '.' ? RVN_MM_LINE_DOTTED : RVN_MM_LINE_SOLID);
+						mm->edges[e].head_start = hs;
+						mm->edges[e].head_end = he;
+						if (colon) {
+							char* lbl = rvn_mm_label(colon + 1, end);
+							if (lbl[0]) mm->edges[e].label = lbl;
+							else rvn_free(lbl);
+						}
+					}
+					return;
+				}
+			}
+		}
+	}
+
+	/* Entity block or standalone entity: CUSTOMER { ... } or CUSTOMER["Label"] */
+	{
+		int idx = -1;
+		const char* after = rvn_mm_read_er_entity(r, p, end, &idx);
+		if (after) {
+			after = rvn_mm_skip(after, end);
+			if (after < end && *after == '{') {
+				const char* close = memchr(after + 1, '}', (size_t)(end - after - 1));
+				if (close) {
+					if (close > after + 1) rvn_mm_er_add_attr(mm, idx, after + 1, close);
+				} else {
+					r->in_er = idx;
+				}
+				return;
+			}
+			if (after == end) return;
+		}
+	}
+	rvn_mm_excerpt(p, end, excerpt, sizeof(excerpt));
+	rvn_mm_error(r, "unknown statement \"%s\"", excerpt);
+}
+
+/* ---------------------------------------------------------------------------
  *  The text
  * ------------------------------------------------------------------------- */
 
@@ -1916,7 +2506,7 @@ static void rvn_mm_resolve_cluster_links(rvn_mm_t* mm) {
 /* The kind of diagram from its first line; R_MERMAID_NONE with an error when it is not one that is drawn. */
 static RMermaidKind rvn_mm_header(rvn_mm_reader_t* r, const char* p, const char* end, const char** rest) {
 	static const char* const others[] = {
-		"classDiagram", "classDiagram-v2", "erDiagram", "gantt", "journey", "gitGraph", "mindmap", "timeline", "quadrantChart",
+		"gantt", "journey", "gitGraph", "mindmap", "timeline", "quadrantChart",
 		"requirementDiagram", "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment", "sankey-beta", "xychart-beta",
 		"block-beta", "packet-beta", "architecture-beta", "kanban", "radar-beta"
 	};
@@ -1929,9 +2519,11 @@ static RMermaidKind rvn_mm_header(rvn_mm_reader_t* r, const char* p, const char*
 	if (n == 15 && memcmp(p, "sequenceDiagram", 15) == 0) return R_MERMAID_SEQUENCE;
 	if ((n == 12 && memcmp(p, "stateDiagram", 12) == 0) || (n == 15 && memcmp(p, "stateDiagram-v2", 15) == 0)) return R_MERMAID_STATE;
 	if (n == 3 && memcmp(p, "pie", 3) == 0) return R_MERMAID_PIE;
+	if ((n == 12 && memcmp(p, "classDiagram", 12) == 0) || (n == 15 && memcmp(p, "classDiagram-v2", 15) == 0)) return R_MERMAID_CLASS;
+	if (n == 9 && memcmp(p, "erDiagram", 9) == 0) return R_MERMAID_ER;
 	for (i = 0; i < RVN_COUNT_OF(others); i++) {
 		if (strlen(others[i]) == n && memcmp(p, others[i], n) == 0) {
-			rvn_mm_error(r, "%s diagrams are not supported (flowchart, sequenceDiagram, stateDiagram and pie are)", others[i]);
+			rvn_mm_error(r, "%s diagrams are not supported", others[i]);
 			return R_MERMAID_NONE;
 		}
 	}
@@ -1974,6 +2566,12 @@ static void rvn_mm_statements(rvn_mm_reader_t* r, RMermaidKind kind, const char*
 	} else if (kind == R_MERMAID_PIE) {
 		if (end > p && end[-1] == ';') end--;
 		rvn_mm_pie_statement(r, p, end);
+	} else if (kind == R_MERMAID_CLASS) {
+		if (end > p && end[-1] == ';') end--;
+		rvn_mm_class_statement(r, p, end);
+	} else if (kind == R_MERMAID_ER) {
+		if (end > p && end[-1] == ';') end--;
+		rvn_mm_er_statement(r, p, end);
 	}
 }
 
@@ -2038,6 +2636,8 @@ rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 	memset(&reader, 0, sizeof(reader));
 	reader.mm = mm;
 	reader.note_node = -1;
+	reader.in_class = -1;
+	reader.in_er = -1;
 	p = source;
 	end = source + length;
 
@@ -2144,9 +2744,12 @@ rvn_mm_t* rvn_mm_parse(const char* source, int length) {
 		rvn_mm_error(&reader, "accDescr { is not closed by }");
 	}
 	if (!mm->error && reader.note_node >= 0) rvn_mm_error(&reader, "the note is not closed by \"end note\"");
+	if (!mm->error && reader.in_class >= 0) rvn_mm_error(&reader, "a class block is not closed by \"}\"");
+	if (!mm->error && reader.in_er >= 0) rvn_mm_error(&reader, "an entity block is not closed by \"}\"");
 	if (!mm->error && reader.depth > 0) {
 		reader.line_start = NULL;
 		if (kind == R_MERMAID_STATE) rvn_mm_error(&reader, "a composite state is not closed by \"}\"");
+		else if (kind == R_MERMAID_CLASS) rvn_mm_error(&reader, "a namespace is not closed by \"}\"");
 		else if (kind == R_MERMAID_SEQUENCE) rvn_mm_error(&reader, "a block is not closed by \"end\"");
 		else rvn_mm_error(&reader, "a subgraph is not closed by \"end\"");
 	}
@@ -2180,8 +2783,15 @@ void rvn_mm_free(rvn_mm_t* mm) {
 	for (i = 0; i < mm->node_count; i++) {
 		rvn_free(mm->nodes[i].id);
 		rvn_free(mm->nodes[i].label);
+		rvn_free(mm->nodes[i].stereotype);
+		rvn_free(mm->nodes[i].fields);
+		rvn_free(mm->nodes[i].methods);
 	}
-	for (i = 0; i < mm->edge_count; i++) rvn_free(mm->edges[i].label);
+	for (i = 0; i < mm->edge_count; i++) {
+		rvn_free(mm->edges[i].label);
+		rvn_free(mm->edges[i].label_start);
+		rvn_free(mm->edges[i].label_end);
+	}
 	for (i = 0; i < mm->cluster_count; i++) {
 		rvn_free(mm->clusters[i].id);
 		rvn_free(mm->clusters[i].title);
@@ -2248,7 +2858,7 @@ void rvn_mm_layout(rvn_mm_t* mm, const rvn_mm_measure_t* measure) {
 	mm->font_size = measure->size;
 	mm->line_height = measure->line_height;
 	if (mm->error) rvn_mm_layout_error(mm, measure);
-	else if (mm->kind == R_MERMAID_FLOWCHART || mm->kind == R_MERMAID_STATE) rvn_mm_layout_graph(mm, measure);
+	else if (mm->kind == R_MERMAID_FLOWCHART || mm->kind == R_MERMAID_STATE || mm->kind == R_MERMAID_CLASS || mm->kind == R_MERMAID_ER) rvn_mm_layout_graph(mm, measure);
 	else if (mm->kind == R_MERMAID_SEQUENCE) rvn_mm_layout_sequence(mm, measure);
 	else if (mm->kind == R_MERMAID_PIE) rvn_mm_layout_pie(mm, measure);
 	mm->laid = R_TRUE;
@@ -2302,6 +2912,15 @@ void rvn_mm_summary(const rvn_mm_t* mm, rvn_text_t* out) {
 			}
 			break;
 		}
+		case R_MERMAID_CLASS:
+			for (i = 0; i < mm->node_count; i++) if (mm->nodes[i].shape != RVN_MM_NOTE) nodes++;
+			for (i = 0; i < mm->edge_count; i++) if (mm->edges[i].length > 0) edges++;
+			rvn_text_printf(out, "class diagram with %u class%s and %u relation%s", nodes, nodes == 1 ? "" : "es", edges, edges == 1 ? "" : "s");
+			break;
+		case R_MERMAID_ER:
+			rvn_text_printf(out, "entity-relationship diagram with %u entit%s and %u relationship%s", mm->node_count, mm->node_count == 1 ? "y" : "ies",
+				mm->edge_count, mm->edge_count == 1 ? "" : "s");
+			break;
 		default:
 			rvn_text_add(out, "empty Mermaid diagram");
 			break;
@@ -2561,6 +3180,54 @@ void rvn_mm_svg(const rvn_mm_t* mm, const rvn_color_t* colors, const char* font_
 							rvn_mm_svg_color(out, "fill", colors[RVN_MM_C_BACKGROUND]);
 							rvn_mm_svg_color(out, "stroke", stroke);
 							rvn_text_add(out, "/>\n");
+						} else if (head == RVN_MM_HEAD_TRIANGLE) {
+							float bx = a[0] - dx * s * 1.15f, by = a[1] - dy * s * 1.15f;
+							rvn_text_printf(out, "<polygon points=\"%.2f,%.2f %.2f,%.2f %.2f,%.2f\"", (double)a[0], (double)a[1],
+								(double)(bx - dy * s * 0.55f), (double)(by + dx * s * 0.55f),
+								(double)(bx + dy * s * 0.55f), (double)(by - dx * s * 0.55f));
+							rvn_mm_svg_color(out, "fill", colors[RVN_MM_C_BACKGROUND]);
+							rvn_mm_svg_color(out, "stroke", stroke);
+							rvn_text_printf(out, " stroke-width=\"%.2f\"/>\n", (double)item->stroke_width);
+						} else if (head == RVN_MM_HEAD_DIAMOND || head == RVN_MM_HEAD_DIAMOND_OPEN) {
+							float l = s * 1.35f, hw = s * 0.48f;
+							float mx = a[0] - dx * l * 0.5f, my = a[1] - dy * l * 0.5f;
+							float tx = a[0] - dx * l, ty = a[1] - dy * l;
+							rvn_text_printf(out, "<polygon points=\"%.2f,%.2f %.2f,%.2f %.2f,%.2f %.2f,%.2f\"",
+								(double)a[0], (double)a[1], (double)(mx - dy * hw), (double)(my + dx * hw),
+								(double)tx, (double)ty, (double)(mx + dy * hw), (double)(my - dx * hw));
+							rvn_mm_svg_color(out, "fill", head == RVN_MM_HEAD_DIAMOND ? stroke : colors[RVN_MM_C_BACKGROUND]);
+							rvn_mm_svg_color(out, "stroke", stroke);
+							rvn_text_printf(out, " stroke-width=\"%.2f\"/>\n", (double)item->stroke_width);
+						} else if (head == RVN_MM_HEAD_ER_ONE || head == RVN_MM_HEAD_ER_ZERO_ONE || head == RVN_MM_HEAD_ER_MANY || head == RVN_MM_HEAD_ER_ZERO_MANY) {
+							float bh = s * 0.52f, d1 = s * 0.55f, d2 = s * 1.15f;
+							if (head == RVN_MM_HEAD_ER_ONE || head == RVN_MM_HEAD_ER_ZERO_ONE) {
+								float p1x = a[0] - dx * d1, p1y = a[1] - dy * d1;
+								rvn_text_printf(out, "<line x1=\"%.2f\" y1=\"%.2f\" x2=\"%.2f\" y2=\"%.2f\"",
+									(double)(p1x - dy * bh), (double)(p1y + dx * bh), (double)(p1x + dy * bh), (double)(p1y - dx * bh));
+								rvn_mm_svg_color(out, "stroke", stroke);
+								rvn_text_printf(out, " stroke-width=\"%.2f\"/>\n", (double)item->stroke_width);
+							} else {
+								float fx = a[0] - dx * d2, fy = a[1] - dy * d2;
+								rvn_text_printf(out, "<path fill=\"none\" d=\"M%.2f %.2f L%.2f %.2f M%.2f %.2f L%.2f %.2f\"",
+									(double)fx, (double)fy, (double)(a[0] - dy * bh * 1.15f), (double)(a[1] + dx * bh * 1.15f),
+									(double)fx, (double)fy, (double)(a[0] + dy * bh * 1.15f), (double)(a[1] - dx * bh * 1.15f));
+								rvn_mm_svg_color(out, "stroke", stroke);
+								rvn_text_printf(out, " stroke-width=\"%.2f\"/>\n", (double)item->stroke_width);
+							}
+							if (head == RVN_MM_HEAD_ER_ONE || head == RVN_MM_HEAD_ER_MANY) {
+								float p2x = a[0] - dx * d2, p2y = a[1] - dy * d2;
+								rvn_text_printf(out, "<line x1=\"%.2f\" y1=\"%.2f\" x2=\"%.2f\" y2=\"%.2f\"",
+									(double)(p2x - dy * bh), (double)(p2y + dx * bh), (double)(p2x + dy * bh), (double)(p2y - dx * bh));
+								rvn_mm_svg_color(out, "stroke", stroke);
+								rvn_text_printf(out, " stroke-width=\"%.2f\"/>\n", (double)item->stroke_width);
+							} else {
+								float cr = s * 0.36f;
+								rvn_text_printf(out, "<circle cx=\"%.2f\" cy=\"%.2f\" r=\"%.2f\"",
+									(double)(a[0] - dx * (d2 + cr * 0.6f)), (double)(a[1] - dy * (d2 + cr * 0.6f)), (double)cr);
+								rvn_mm_svg_color(out, "fill", colors[RVN_MM_C_BACKGROUND]);
+								rvn_mm_svg_color(out, "stroke", stroke);
+								rvn_text_printf(out, " stroke-width=\"%.2f\"/>\n", (double)item->stroke_width);
+							}
 						}
 					}
 				}

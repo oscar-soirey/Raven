@@ -1737,12 +1737,16 @@ class RMermaidKind(enum.IntEnum):
     R_MERMAID_SEQUENCE = 0x0CF2
     R_MERMAID_STATE = 0x0CF3
     R_MERMAID_PIE = 0x0CF4
+    R_MERMAID_CLASS = 0x0CF5
+    R_MERMAID_ER = 0x0CF6
 
 R_MERMAID_NONE = RMermaidKind.R_MERMAID_NONE
 R_MERMAID_FLOWCHART = RMermaidKind.R_MERMAID_FLOWCHART
 R_MERMAID_SEQUENCE = RMermaidKind.R_MERMAID_SEQUENCE
 R_MERMAID_STATE = RMermaidKind.R_MERMAID_STATE
 R_MERMAID_PIE = RMermaidKind.R_MERMAID_PIE
+R_MERMAID_CLASS = RMermaidKind.R_MERMAID_CLASS
+R_MERMAID_ER = RMermaidKind.R_MERMAID_ER
 
 class RMermaidFit(enum.IntEnum):
     R_MERMAID_FIT_WIDTH = 0x0CF8
@@ -18172,9 +18176,8 @@ _lib.Rmermaid_view_get_node_count.restype = ctypes.c_int
 
 
 def Rmermaid_view_get_node_count(view):
-    """The nodes of a flowchart or a state diagram (states, the start
-    and end points), the participants of a sequence diagram, the slices of
-    a pie."""
+    """The nodes of a flowchart, state, class or ER diagram, the
+    participants of a sequence diagram, or the slices of a pie."""
     return _lib.Rmermaid_view_get_node_count(view)
 
 
@@ -18202,7 +18205,7 @@ _lib.Rmermaid_view_get_edge_count.restype = ctypes.c_int
 
 
 def Rmermaid_view_get_edge_count(view):
-    """Links of a graph, transitions of a state diagram, messages of a sequence diagram."""
+    """Links of a flowchart, state, class or ER diagram, or messages of a sequence diagram."""
     return _lib.Rmermaid_view_get_edge_count(view)
 
 

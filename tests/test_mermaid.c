@@ -233,7 +233,7 @@ static void test_flowchart(void) {
 	CHECK(error_line("flowchart TD\nsubgraph s\nA --> B\n") > 0);
 	CHECK(error_line("flowchart TD\nA --> B\nC D\n") == 3);
 	CHECK(error_line("flowchart TD\n  A -->|never closed B\n") == 2);
-	CHECK(error_line("classDiagram\nA <|-- B\n") == 1);
+	CHECK(error_line("requirementDiagram\nrequirement r { id: 1 }\n") == 1);
 	CHECK(error_line("nonsense\n") == 1);
 	CHECK(error_line("\n\n%% only a comment\nflowchart\nA-->B\n") == 0);
 	mm = parse("flowchart TD\nA --> B\nC -->\n");
@@ -482,17 +482,142 @@ static void test_parser_resilience(void) {
 	rvn_mm_free(mm);
 }
 
+static void check_graph(const rvn_mm_t* mm);
+
+static void test_class(void) {
+	rvn_mm_t* mm = parse_laid(
+		"classDiagram\n"
+		"    direction LR\n"
+		"    namespace Core {\n"
+		"        class Widget~T~ {\n"
+		"            <<abstract>>\n"
+		"            +int id\n"
+		"            #float opacity\n"
+		"            +draw(ctx) void\n"
+		"            +measure()* Size\n"
+		"        }\n"
+		"        class Panel {\n"
+		"            -List~Widget~ children\n"
+		"            +addChild(w)\n"
+		"        }\n"
+		"    }\n"
+		"    class Renderer {\n"
+		"        <<interface>>\n"
+		"        +submit() bool\n"
+		"    }\n"
+		"    Widget <|-- Panel : extends\n"
+		"    Panel \"1\" *-- \"0..*\" Widget : owns\n"
+		"    Panel ..|> Renderer : implements\n"
+		"    Panel o-- Theme : uses\n"
+		"    Theme : +color accent\n"
+		"    note for Widget \"Base UI node\"\n");
+	const rvn_mm_node_t* w;
+	const rvn_mm_edge_t* e;
+	CHECK(mm->kind == R_MERMAID_CLASS && mm->error == NULL);
+	CHECK(mm->direction == 'L');
+	CHECK(mm->cluster_count == 1);
+	CHECK_STR(mm->clusters[0].title, "Core");
+	w = node(mm, "Widget");
+	CHECK(w != NULL && w->cluster == 0);
+	CHECK_STR(w->label, "Widget<T>");
+	CHECK_STR(w->stereotype, "<<abstract>>");
+	CHECK(w->fields && strstr(w->fields, "+int id") != NULL && strstr(w->fields, "#float opacity") != NULL);
+	CHECK(w->methods && strstr(w->methods, "+draw(ctx) void") != NULL && strstr(w->methods, "+measure()* Size") != NULL);
+	CHECK(node(mm, "Theme") && node(mm, "Theme")->fields && strstr(node(mm, "Theme")->fields, "+color accent") != NULL);
+	CHECK(node(mm, "note0") && node(mm, "note0")->shape == RVN_MM_NOTE);
+	e = edge(mm, "Widget", "Panel");
+	CHECK(e && e->head_start == RVN_MM_HEAD_TRIANGLE && e->head_end == RVN_MM_HEAD_NONE);
+	e = edge(mm, "Panel", "Widget");
+	CHECK(e && e->head_start == RVN_MM_HEAD_DIAMOND && e->label_start && strcmp(e->label_start, "1") == 0 &&
+		e->label_end && strcmp(e->label_end, "0..*") == 0);
+	e = edge(mm, "Panel", "Renderer");
+	CHECK(e && e->line == RVN_MM_LINE_DOTTED && e->head_end == RVN_MM_HEAD_TRIANGLE);
+	e = edge(mm, "Panel", "Theme");
+	CHECK(e && e->head_start == RVN_MM_HEAD_DIAMOND_OPEN);
+	check_graph(mm);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "class diagram with") != NULL);
+		Rmemory_free(out.data);
+	}
+	{
+		rvn_color_t colors[RVN_MM_C_COUNT_];
+		rvn_text_t out = { NULL, 0, 0 };
+		CHECK(rvn_mm_theme_colors("default", colors));
+		rvn_mm_svg(mm, colors, "sans-serif", &out);
+		CHECK(out.data && strstr(out.data, "<polygon") != NULL && strstr(out.data, "Widget&lt;T&gt;") != NULL);
+		Rmemory_free(out.data);
+	}
+	rvn_mm_free(mm);
+
+	CHECK(error_line("classDiagram\nclass A {\n  +int x\n") > 0);
+	CHECK(error_line("classDiagram\nnamespace N {\n  class A\n") > 0);
+	CHECK(error_line("classDiagram\n}\n") == 2);
+}
+
+static void test_er(void) {
+	rvn_mm_t* mm = parse_laid(
+		"erDiagram\n"
+		"    CUSTOMER[\"Customer Account\"] {\n"
+		"        uuid id PK \"Primary key\"\n"
+		"        string email UK\n"
+		"        string name\n"
+		"    }\n"
+		"    ORDER {\n"
+		"        int id PK\n"
+		"        uuid customer_id FK\n"
+		"        decimal total\n"
+		"    }\n"
+		"    LINE_ITEM {\n"
+		"        int id PK,FK\n"
+		"        int qty\n"
+		"    }\n"
+		"    CUSTOMER ||--o{ ORDER : places\n"
+		"    ORDER ||--|{ LINE_ITEM : contains\n"
+		"    CUSTOMER |o..o| PROFILE : \"has optional\"\n");
+	const rvn_mm_node_t* c;
+	const rvn_mm_edge_t* e;
+	CHECK(mm->kind == R_MERMAID_ER && mm->error == NULL);
+	CHECK(mm->node_count == 4);
+	c = node(mm, "CUSTOMER");
+	CHECK(c != NULL && strcmp(c->label, "Customer Account") == 0);
+	CHECK(c->fields && strstr(c->fields, "uuid\tid\tPK\tPrimary key") != NULL);
+	CHECK(node(mm, "LINE_ITEM") && node(mm, "LINE_ITEM")->fields && strstr(node(mm, "LINE_ITEM")->fields, "PK,FK") != NULL);
+	e = edge(mm, "CUSTOMER", "ORDER");
+	CHECK(e && e->line == RVN_MM_LINE_SOLID && e->head_start == RVN_MM_HEAD_ER_ONE && e->head_end == RVN_MM_HEAD_ER_ZERO_MANY);
+	CHECK_STR(e->label, "places");
+	e = edge(mm, "ORDER", "LINE_ITEM");
+	CHECK(e && e->head_start == RVN_MM_HEAD_ER_ONE && e->head_end == RVN_MM_HEAD_ER_MANY);
+	e = edge(mm, "CUSTOMER", "PROFILE");
+	CHECK(e && e->line == RVN_MM_LINE_DOTTED && e->head_start == RVN_MM_HEAD_ER_ZERO_ONE && e->head_end == RVN_MM_HEAD_ER_ZERO_ONE);
+	CHECK_STR(e->label, "has optional");
+	check_graph(mm);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "entity-relationship diagram with 4 entities and 3 relationships") != NULL);
+		Rmemory_free(out.data);
+	}
+	rvn_mm_free(mm);
+
+	CHECK(error_line("erDiagram\nCUSTOMER {\n  int id PK\n") > 0);
+	CHECK(error_line("erDiagram\n}\n") == 2);
+}
+
 /* ---- random texts ---- */
 
 static void test_fuzz(void) {
 	static const char* const pieces[] = {
-		"flowchart TD\n", "graph LR\n", "sequenceDiagram\n", "stateDiagram-v2\n", "pie\n", "A", "B", "C", "-->", "---", "-.->", "==>",
+		"flowchart TD\n", "graph LR\n", "sequenceDiagram\n", "stateDiagram-v2\n", "pie\n", "classDiagram\n", "erDiagram\n",
+		"A", "B", "C", "-->", "---", "-.->", "==>",
 		"--", "|", "[", "]", "(", ")", "{", "}", "{{", "((", "[(", "[/", "\\]", ">", "<", "&", ";", ":", ":::", "\"", "'", "subgraph ",
 		"end\n", "\n", " ", "text", "classDef c fill:#f00\n", "class A c\n", "style A fill:#0f0\n", "%%", "%%{init: {'theme':'dark'}}%%\n",
 		"participant ", "actor ", " as ", "->>", "-->>", "-x", "-)", "+", "-", "Note right of ", "Note over A,B", "loop ", "alt ",
 		"else ", "par ", "and ", "opt ", "rect rgb(1,2,3)\n", "autonumber\n", "activate A\n", "deactivate A\n", "[*]", "state ",
 		"<<choice>>", "<<fork>>", " {\n", "}\n", "note left of ", "end note\n", "title ", "showData", "\"x\" : 3\n", "#quot;", "<br>",
-		"accDescr {", "accTitle: ", "direction LR\n", "\xC3\xA9", "\xFF", "\t", "1", "x", "o", "~~~", "=", "."
+		"accDescr {", "accTitle: ", "direction LR\n", "\xC3\xA9", "\xFF", "\t", "1", "x", "o", "~~~", "=", ".",
+		"<|--", "*--", "o--", "..|>", "class ", "namespace ", "<<interface>>", "||--o{", "}|..||", "PK", "FK", "~T~"
 	};
 	rvn_mm_measure_t m = fake_measure();
 	double start = now_ms(), elapsed;
@@ -504,7 +629,7 @@ static void test_fuzz(void) {
 		rvn_mm_t* mm;
 		if (iteration % 5 == 0) {
 			/* raw bytes after a header */
-			const char* header = pieces[rnd() % 5u];
+			const char* header = pieces[rnd() % 7u];
 			length = strlen(header);
 			memcpy(text, header, length);
 			for (i = 0; i < count * 4 && length + 1 < sizeof(text); i++) text[length++] = (char)(rnd() & 0xFFu);
@@ -512,7 +637,7 @@ static void test_fuzz(void) {
 			for (i = 0; i < count; i++) {
 				const char* piece = pieces[rnd() % RVN_COUNT_OF(pieces)];
 				size_t n = strlen(piece);
-				if (i == 0) piece = pieces[rnd() % 5u], n = strlen(piece);
+				if (i == 0) piece = pieces[rnd() % 7u], n = strlen(piece);
 				if (length + n + 1 >= sizeof(text)) break;
 				memcpy(text + length, piece, n);
 				length += n;
@@ -1022,6 +1147,8 @@ int main(void) {
 	RUN(test_state);
 	RUN(test_pie);
 	RUN(test_parser_resilience);
+	RUN(test_class);
+	RUN(test_er);
 	RUN(test_fuzz);
 	RUN(test_layout);
 	RUN(test_random_graphs);

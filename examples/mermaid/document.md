@@ -95,6 +95,55 @@ sequenceDiagram
     destroy Worker
 ```
 
+## Domain model (Class diagram)
+
+```mermaid
+classDiagram
+    namespace Billing {
+        class Entity {
+            <<abstract>>
+            +UUID id
+            +createdAt() Date
+        }
+        class Invoice {
+            +String number
+            +Money total
+            +markPaid() void
+        }
+    }
+    class LineItem {
+        +String sku
+        +int quantity
+        +subtotal() Money
+    }
+    <<interface>> Payable
+    Payable : +charge(token) Receipt
+    Entity <|-- Invoice
+    Payable <|.. Invoice : implements
+    Invoice "1" *-- "1..*" LineItem : contains
+```
+
+## Schema (Entity-Relationship diagram)
+
+```mermaid
+erDiagram
+    CUSTOMER["Customer Account"] {
+        uuid id PK "unique id"
+        varchar email UK
+    }
+    ORDER {
+        uuid id PK
+        uuid customer_id FK
+        decimal total
+    }
+    LINE_ITEM {
+        uuid order_id PK,FK
+        int quantity
+    }
+    CUSTOMER ||--o{ ORDER : places
+    ORDER ||--|{ LINE_ITEM : contains
+```
+
 ## Where the time goes
 
 ```mermaid

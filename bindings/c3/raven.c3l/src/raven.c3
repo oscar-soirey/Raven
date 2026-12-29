@@ -955,7 +955,7 @@ constset WidgetType : CInt
 	SYSTEM_WEB_VIEW = 0x0237,
 	<* The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h). *>
 	DIFF_VIEW = 0x0238,
-	<* A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h). *>
+	<* A diagram written in Mermaid: flowchart, sequence, state, class, ER, pie (raven_tools.h). *>
 	MERMAID_VIEW = 0x0239,
 	<* A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h). *>
 	TREE_TABLE = 0x023A,
@@ -1647,6 +1647,8 @@ constset MermaidKind : CInt
 	SEQUENCE = 0x0CF2,
 	STATE = 0x0CF3,
 	PIE = 0x0CF4,
+	CLASS = 0x0CF5,
+	ER = 0x0CF6,
 }
 
 constset MermaidFit : CInt
@@ -7428,9 +7430,8 @@ fn ZString MermaidView.get_error(self) @inline => (ZString)c::r_mermaid_view_get
 fn ZString MermaidView.get_summary(self) @inline => (ZString)c::r_mermaid_view_get_summary((c::Rid)self);
 
 <*
- The nodes of a flowchart or a state diagram (states, the start
- and end points), the participants of a sequence diagram, the slices of
- a pie.
+ The nodes of a flowchart, state, class or ER diagram, the
+ participants of a sequence diagram, or the slices of a pie.
 *>
 fn CInt MermaidView.get_node_count(self) @inline => c::r_mermaid_view_get_node_count((c::Rid)self);
 
@@ -7442,7 +7443,7 @@ fn CInt MermaidView.get_node_count(self) @inline => c::r_mermaid_view_get_node_c
 *>
 fn bool MermaidView.get_node(self, CInt index, ZString* id, ZString* label, float* x, float* y, float* width, float* height) @inline => c::r_mermaid_view_get_node((c::Rid)self, index, (char**)id, (char**)label, x, y, width, height) != 0;
 
-<* Links of a graph, transitions of a state diagram, messages of a sequence diagram. *>
+<* Links of a flowchart, state, class or ER diagram, or messages of a sequence diagram. *>
 fn CInt MermaidView.get_edge_count(self) @inline => c::r_mermaid_view_get_edge_count((c::Rid)self);
 
 <* The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label. *>

@@ -1150,7 +1150,7 @@ public final class R {
      */
     public static final int R_WIDGET_DIFF_VIEW = 0x0238;
     /**
-     * A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
+     * A diagram written in Mermaid: flowchart, sequence, state, class, ER, pie (raven_tools.h).
      */
     public static final int R_WIDGET_MERMAID_VIEW = 0x0239;
     /**
@@ -1939,6 +1939,8 @@ public final class R {
     public static final int R_MERMAID_SEQUENCE = 0x0CF2;
     public static final int R_MERMAID_STATE = 0x0CF3;
     public static final int R_MERMAID_PIE = 0x0CF4;
+    public static final int R_MERMAID_CLASS = 0x0CF5;
+    public static final int R_MERMAID_ER = 0x0CF6;
 
     // RMermaidFit
     /**
@@ -32419,9 +32421,8 @@ public final class R {
     private static MethodHandle Rmermaid_view_get_node_count$;
 
     /**
-     * The nodes of a flowchart or a state diagram (states, the start
-     * and end points), the participants of a sequence diagram, the slices of
-     * a pie.
+     * The nodes of a flowchart, state, class or ER diagram, the
+     * participants of a sequence diagram, or the slices of a pie.
      */
     public static int Rmermaid_view_get_node_count(int view) {
         MethodHandle $h = Rmermaid_view_get_node_count$;
@@ -32468,7 +32469,7 @@ public final class R {
     private static MethodHandle Rmermaid_view_get_edge_count$;
 
     /**
-     * Links of a graph, transitions of a state diagram, messages of a sequence diagram.
+     * Links of a flowchart, state, class or ER diagram, or messages of a sequence diagram.
      */
     public static int Rmermaid_view_get_edge_count(int view) {
         MethodHandle $h = Rmermaid_view_get_edge_count$;

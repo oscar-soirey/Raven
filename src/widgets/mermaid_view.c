@@ -279,6 +279,63 @@ static float rvn_mermaid_head(const rvn_mermaid_paint_t* p, int head, const floa
 			if (!measure_only) rvn_paint_box(p->painter, rvn_rect(cx - r, cy - r, r * 2.0f, r * 2.0f), r, p->colors[RVN_MM_C_BACKGROUND], width, color);
 			return r * 2.0f;
 		}
+		case RVN_MM_HEAD_TRIANGLE: {
+			float bx = ax - dx * size * 1.15f, by = ay - dy * size * 1.15f;
+			float lx = bx - dy * size * 0.55f, ly = by + dx * size * 0.55f;
+			float rx = bx + dy * size * 0.55f, ry = by - dx * size * 0.55f;
+			if (!measure_only) {
+				rvn_paint_triangle(p->painter, ax, ay, lx, ly, rx, ry, p->colors[RVN_MM_C_BACKGROUND]);
+				rvn_paint_line(p->painter, ax, ay, lx, ly, width, color);
+				rvn_paint_line(p->painter, lx, ly, rx, ry, width, color);
+				rvn_paint_line(p->painter, rx, ry, ax, ay, width, color);
+			}
+			return size * 1.15f;
+		}
+		case RVN_MM_HEAD_DIAMOND:
+		case RVN_MM_HEAD_DIAMOND_OPEN: {
+			float len = size * 1.35f, hw = size * 0.48f;
+			float mx = ax - dx * len * 0.5f, my = ay - dy * len * 0.5f;
+			float tx = ax - dx * len, ty = ay - dy * len;
+			float lx = mx - dy * hw, ly = my + dx * hw;
+			float rx = mx + dy * hw, ry = my - dx * hw;
+			if (!measure_only) {
+				rvn_color_t fill = head == RVN_MM_HEAD_DIAMOND ? color : p->colors[RVN_MM_C_BACKGROUND];
+				rvn_paint_triangle(p->painter, ax, ay, lx, ly, rx, ry, fill);
+				rvn_paint_triangle(p->painter, tx, ty, rx, ry, lx, ly, fill);
+				rvn_paint_line(p->painter, ax, ay, lx, ly, width, color);
+				rvn_paint_line(p->painter, lx, ly, tx, ty, width, color);
+				rvn_paint_line(p->painter, tx, ty, rx, ry, width, color);
+				rvn_paint_line(p->painter, rx, ry, ax, ay, width, color);
+			}
+			return len;
+		}
+		case RVN_MM_HEAD_ER_ONE:
+		case RVN_MM_HEAD_ER_ZERO_ONE:
+		case RVN_MM_HEAD_ER_MANY:
+		case RVN_MM_HEAD_ER_ZERO_MANY: {
+			float bar_h = size * 0.52f;
+			float d1 = size * 0.55f, d2 = size * 1.15f;
+			if (!measure_only) {
+				if (head == RVN_MM_HEAD_ER_ONE || head == RVN_MM_HEAD_ER_ZERO_ONE) {
+					float p1x = ax - dx * d1, p1y = ay - dy * d1;
+					rvn_paint_line(p->painter, p1x - dy * bar_h, p1y + dx * bar_h, p1x + dy * bar_h, p1y - dx * bar_h, width, color);
+				} else {
+					/* crow's foot fanning out to the entity edge */
+					float fx = ax - dx * d2, fy = ay - dy * d2;
+					rvn_paint_line(p->painter, fx, fy, ax - dy * bar_h * 1.15f, ay + dx * bar_h * 1.15f, width, color);
+					rvn_paint_line(p->painter, fx, fy, ax + dy * bar_h * 1.15f, ay - dx * bar_h * 1.15f, width, color);
+				}
+				if (head == RVN_MM_HEAD_ER_ONE || head == RVN_MM_HEAD_ER_MANY) {
+					float p2x = ax - dx * d2, p2y = ay - dy * d2;
+					rvn_paint_line(p->painter, p2x - dy * bar_h, p2y + dx * bar_h, p2x + dy * bar_h, p2y - dx * bar_h, width, color);
+				} else {
+					float r = size * 0.36f;
+					float cx = ax - dx * (d2 + r * 0.6f), cy = ay - dy * (d2 + r * 0.6f);
+					rvn_paint_box(p->painter, rvn_rect(cx - r, cy - r, r * 2.0f, r * 2.0f), r, p->colors[RVN_MM_C_BACKGROUND], width, color);
+				}
+			}
+			return 0.0f;
+		}
 		default:
 			return 0.0f;
 	}

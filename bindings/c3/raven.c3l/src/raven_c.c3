@@ -798,7 +798,7 @@ const RWidgetType R_WIDGET_CAROUSEL = 0x0236;
 const RWidgetType R_WIDGET_SYSTEM_WEB_VIEW = 0x0237;
 <* The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h). *>
 const RWidgetType R_WIDGET_DIFF_VIEW = 0x0238;
-<* A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h). *>
+<* A diagram written in Mermaid: flowchart, sequence, state, class, ER, pie (raven_tools.h). *>
 const RWidgetType R_WIDGET_MERMAID_VIEW = 0x0239;
 <* A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h). *>
 const RWidgetType R_WIDGET_TREE_TABLE = 0x023A;
@@ -1363,6 +1363,8 @@ const RMermaidKind R_MERMAID_FLOWCHART = 0x0CF1;
 const RMermaidKind R_MERMAID_SEQUENCE = 0x0CF2;
 const RMermaidKind R_MERMAID_STATE = 0x0CF3;
 const RMermaidKind R_MERMAID_PIE = 0x0CF4;
+const RMermaidKind R_MERMAID_CLASS = 0x0CF5;
+const RMermaidKind R_MERMAID_ER = 0x0CF6;
 
 alias RMermaidFit = CInt;
 <* Scaled down to the width of the widget, never up (the default). *>
@@ -8746,9 +8748,8 @@ extern fn char* r_mermaid_view_get_error(Rid view) @cname("Rmermaid_view_get_err
 extern fn char* r_mermaid_view_get_summary(Rid view) @cname("Rmermaid_view_get_summary");
 
 <*
- The nodes of a flowchart or a state diagram (states, the start
- and end points), the participants of a sequence diagram, the slices of
- a pie.
+ The nodes of a flowchart, state, class or ER diagram, the
+ participants of a sequence diagram, or the slices of a pie.
 *>
 extern fn CInt r_mermaid_view_get_node_count(Rid view) @cname("Rmermaid_view_get_node_count");
 
@@ -8760,7 +8761,7 @@ extern fn CInt r_mermaid_view_get_node_count(Rid view) @cname("Rmermaid_view_get
 *>
 extern fn CInt r_mermaid_view_get_node(Rid view, CInt index, char** id, char** label, float* x, float* y, float* width, float* height) @cname("Rmermaid_view_get_node");
 
-<* Links of a graph, transitions of a state diagram, messages of a sequence diagram. *>
+<* Links of a flowchart, state, class or ER diagram, or messages of a sequence diagram. *>
 extern fn CInt r_mermaid_view_get_edge_count(Rid view) @cname("Rmermaid_view_get_edge_count");
 
 <* The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label. *>

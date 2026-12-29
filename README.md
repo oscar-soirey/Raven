@@ -714,7 +714,7 @@ The build trees are in `build\dist\`.
 | `examples/icons` | every icon shipped with Raven, and some in buttons, tabs and a tree, in the color of the text; a button switches between the dark and the light theme |
 | `examples/notifications` | notifications of the system with a tag, buttons and an icon, replaced and closed; what the user did with them; a toast where the system shows none |
 | `examples/animated_images` | animated GIF and APNG files in `Image` widgets: a spinner with a transparent color, a ball with an alpha channel, a countdown that plays once and fires its action; play, pause, stop, a frame chosen with a slider, reduced motion |
-| `examples/mermaid` | a Markdown document with Mermaid diagrams (a flowchart with subgraphs and decisions, a sequence diagram with a loop, alternatives, lifecycle and notes, a state diagram with concurrent regions, a pie) and a live editor with a preset switcher whose diagram follows the text; SVG and PNG export |
+| `examples/mermaid` | a Markdown document with Mermaid diagrams (flowchart, sequence, state, class, ER and pie) and a live editor with a preset switcher whose diagram follows the text; SVG and PNG export |
 | `examples/rich_text` | a small notes application: a `RichTextEditor` with its toolbar (the looks of the selection lit), the Markdown of the note kept up to date beside it, read-only mode, the HTML copied, links followed |
 | `examples/diff_view` | two versions of a C file compared by a `DiffView`: side by side or in one column, spaces that count or not, the context, previous / next change, a note on a line |
 | `examples/date_range` | a booking form: a `DatePicker` that chooses the nights of a stay in two months side by side, presets (a weekend, a week), at least one night and at most four weeks, the nights counted; a report period with the presets of Raven |
@@ -1477,11 +1477,15 @@ styled where it stands.
 
 A block of code whose language is `mermaid` is drawn as a diagram, by Raven
 itself: no browser, no JavaScript, no dependency. Flowcharts (`flowchart` /
-`graph`: every direction, the shapes, the kinds of links with their texts,
-chains, `&`, subgraphs, `classDef` / `class` / `style`), sequence diagrams
-(participants and actors, the arrows, activations, notes, `loop`, `alt` /
-`else`, `opt`, `par`, `critical`, `break`, `rect`, `autonumber`), state
-diagrams (`[*]`, composite states, choices, forks, notes) and pies.
+`graph`: every direction, the shapes including v11 `@{ shape, label }`, the
+kinds of links with their texts, chains, `&`, subgraphs, `classDef` / `class` /
+`style` / `linkStyle`), sequence diagrams (participants, actors and databases,
+the arrows, activations, `create` / `destroy`, notes, `loop`, `alt` / `else`,
+`opt`, `par`, `critical`, `break`, `rect`, `autonumber`), state diagrams
+(`[*]`, composite states with `--` concurrent regions, choices, forks, notes),
+class diagrams (namespaces, stereotypes, fields & methods, generics, UML
+relationships and cardinalities), entity-relationship diagrams (attribute
+tables, crow's-foot cardinalities) and pies.
 
 ````markdown
 ```mermaid
@@ -1516,8 +1520,8 @@ the error and its line, the nodes and links with their places, the fit
 `Rmermaid_view_save_svg` / `to_svg`, `Rmermaid_view_save_png` (the view as
 shown), and `Rmermaid_check` to check a text without drawing it. For screen
 readers a diagram is an image named by its summary ("flowchart with 12 nodes
-and 11 links"), described by its text. `examples/mermaid`: a document with a
-flowchart, a sequence diagram, a state diagram and a pie, and a live editor.
+and 11 links"), described by its text. `examples/mermaid`: a document with
+all supported diagram types, a live editor with presets, and SVG/PNG export.
 
 ![A Markdown document with a flowchart and a sequence diagram, and a live editor of a state diagram](docs/images/mermaid.png)
 

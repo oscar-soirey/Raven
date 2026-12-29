@@ -7,7 +7,7 @@
  *   R_WIDGET_NODE_GRAPH     nodes linked by wires
  *   R_WIDGET_BLOCK_EDITOR   blocks that snap into each other (Scratch)
  *   R_WIDGET_DIFF_VIEW      the differences between two texts, or a patch
- *   R_WIDGET_MERMAID_VIEW   a diagram written in Mermaid (flowchart, sequence, state, pie)
+ *   R_WIDGET_MERMAID_VIEW   a diagram written in Mermaid (flowchart, sequence, state, class, ER, pie)
  *
  * Each of them holds a small model (a color; tracks, clips and keys; nodes,
  * pins and links) that the application fills and reads through the
@@ -955,7 +955,7 @@ extern "C" {
 	 *
 	 *  A diagram written as text in the language of Mermaid, drawn by Raven
 	 *  itself (no browser, no JavaScript): flowcharts, sequence diagrams,
-	 *  state diagrams and pie charts.
+	 *  state diagrams, class diagrams, entity-relationship diagrams and pie charts.
 	 *
 	 *    <MermaidView><![CDATA[
 	 *      flowchart LR
@@ -989,6 +989,13 @@ extern "C" {
 	 *                        multi-line b : text, composite states { } with
 	 *                        concurrent -- regions, <<choice>>, <<fork>>, <<join>>,
 	 *                        notes, direction
+	 *    classDiagram(-v2)   class blocks, stereotypes (<<interface>>, <<abstract>>),
+	 *                        fields & methods, generics (~T~), namespaces { }, notes,
+	 *                        relations (<|--, *--, o--, -->, --, ..>, ..|>),
+	 *                        endpoint cardinalities, direction
+	 *    erDiagram           entity attribute tables (type, name, PK/FK/UK, comment),
+	 *                        aliases, crow's-foot cardinalities (||, |o, }|, }o),
+	 *                        identifying (--) and non-identifying (..) links
 	 *    pie                 title, showData, "label" : value
 	 *  and everywhere %% comments (whole-line and trailing inline), accTitle,
 	 *  accDescr, front matter (--- title: ..., theme: ... ---) and
@@ -1013,7 +1020,9 @@ extern "C" {
 		R_MERMAID_FLOWCHART,
 		R_MERMAID_SEQUENCE,
 		R_MERMAID_STATE,
-		R_MERMAID_PIE
+		R_MERMAID_PIE,
+		R_MERMAID_CLASS,
+		R_MERMAID_ER
 	} RMermaidKind;
 
 	typedef enum RMermaidFit {
@@ -1041,9 +1050,8 @@ extern "C" {
 	RAVEN_API const char* Rmermaid_view_get_summary(Rid view);
 
 	/**
-	 * @brief The nodes of a flowchart or a state diagram (states, the start
-	 * and end points), the participants of a sequence diagram, the slices of
-	 * a pie.
+	 * @brief The nodes of a flowchart, state, class or ER diagram, the
+	 * participants of a sequence diagram, or the slices of a pie.
 	 */
 	RAVEN_API int Rmermaid_view_get_node_count(Rid view);
 	/**
@@ -1054,7 +1062,7 @@ extern "C" {
 	 */
 	RAVEN_API int Rmermaid_view_get_node(Rid view, int index, const char** id, const char** label,
 		float* x, float* y, float* width, float* height);
-	/** @brief Links of a graph, transitions of a state diagram, messages of a sequence diagram. */
+	/** @brief Links of a flowchart, state, class or ER diagram, or messages of a sequence diagram. */
 	RAVEN_API int Rmermaid_view_get_edge_count(Rid view);
 	/** @brief The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label. */
 	RAVEN_API int Rmermaid_view_get_edge(Rid view, int index, int* from, int* to, const char** label);
