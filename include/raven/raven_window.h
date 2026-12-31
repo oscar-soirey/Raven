@@ -46,7 +46,39 @@ typedef enum RWindowFlags{
 	 * there. The application destroys it once its main window is ready
 	 * (creating the main window first keeps Ris_running true).
 	 */
-	R_WINDOW_SPLASH_SCREEN = (1 << 6)
+	R_WINDOW_SPLASH_SCREEN = (1 << 6),
+	/**
+	 * A tool window: out of the taskbar and of the window switchers where
+	 * the window system can (Windows: WS_EX_TOOLWINDOW, X11: SKIP_TASKBAR
+	 * and SKIP_PAGER, macOS: out of the Window menu and of Cmd+`).
+	 */
+	R_WINDOW_TOOL = (1 << 7),
+	/**
+	 * The pointer goes through the window to what is under it: clicks and
+	 * moves reach the application behind it. Can also be changed with
+	 * Rwindow_set_click_through.
+	 */
+	R_WINDOW_CLICK_THROUGH = (1 << 8),
+	/**
+	 * Showing or clicking the window does not activate it nor take the
+	 * keyboard (an overlay, a floating toolbar). Can also be changed with
+	 * Rwindow_set_no_activate.
+	 */
+	R_WINDOW_NO_ACTIVATE = (1 << 9),
+	/**
+	 * Kept out of the copies of the screen that the system takes (screenshots
+	 * and recordings) where the window system can (Windows 10 2004+:
+	 * WDA_EXCLUDEFROMCAPTURE, macOS: NSWindowSharingNone). Can also be
+	 * changed with Rwindow_set_excluded_from_capture.
+	 */
+	R_WINDOW_EXCLUDE_CAPTURE = (1 << 10),
+	/**
+	 * Sizes, positions and the content use physical pixels: one logical unit
+	 * is one screen pixel, without the scale of the monitor nor the UI scale
+	 * (Rwindow_get_scale is 1). Meant for overlay windows that cover a region
+	 * of the screen pixel for pixel, across monitors of different scale.
+	 */
+	R_WINDOW_PIXEL_EXACT = (1 << 11)
 }RWindowFlags;
 
 /** Where a window in picture in picture goes (Rwindow_set_picture_in_picture_layout). */
@@ -583,6 +615,28 @@ extern "C" {
 	 * @return R_FALSE when the window system cannot do it.
 	 */
 	RAVEN_API int Rwindow_set_topmost(Rid window, int topmost);
+
+	/**
+	 * @brief The pointer goes through the window to what is under it
+	 * (R_WINDOW_CLICK_THROUGH). @return R_FALSE when the window system cannot.
+	 */
+	RAVEN_API int Rwindow_set_click_through(Rid window, int enabled);
+	RAVEN_API int Rwindow_get_click_through(Rid window);
+	/**
+	 * @brief Showing or clicking the window does not activate it nor take the
+	 * keyboard (R_WINDOW_NO_ACTIVATE). The window must have been created with
+	 * R_WINDOW_NO_ACTIVATE where the window system needs a panel (macOS).
+	 * @return R_FALSE when the window system cannot.
+	 */
+	RAVEN_API int Rwindow_set_no_activate(Rid window, int enabled);
+	RAVEN_API int Rwindow_get_no_activate(Rid window);
+	/**
+	 * @brief Keeps the window out of screenshots and recordings taken by the
+	 * system, where the window system can (R_WINDOW_EXCLUDE_CAPTURE).
+	 * @return R_FALSE when the window system cannot.
+	 */
+	RAVEN_API int Rwindow_set_excluded_from_capture(Rid window, int excluded);
+	RAVEN_API int Rwindow_get_excluded_from_capture(Rid window);
 
 	/**
 	 * @brief Gives the window an owner (a tool window or an inspector of the

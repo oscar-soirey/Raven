@@ -443,6 +443,8 @@ struct rvn_pwindow_t {
 	double frame_asked;          /* rvn_clock_seconds */
 	int transparent;
 	int blur;
+	/* R_WINDOW_PIXEL_EXACT: one logical unit is one pixel, whatever the scale of the output */
+	int pixel_exact;
 	/* from the last xdg_toplevel.configure, applied on xdg_surface.configure */
 	int pending_width, pending_height, pending_maximized;
 };
@@ -620,6 +622,7 @@ static int rvn_wl_shared_memory(size_t size) {
 
 static float rvn_wl_wanted_scale(rvn_pwindow_t* window) {
 	int i, best = 0;
+	if (window->pixel_exact) return 1.0f;
 	if (window->scale120 > 0 && g_wl.viewporter) return (float)window->scale120 / 120.0f;
 	if (window->preferred_buffer_scale > 0) return (float)window->preferred_buffer_scale;
 	for (i = 0; i < window->output_count; i++) {
@@ -2874,12 +2877,30 @@ static void rvn_wl_drop_toplevel(rvn_pwindow_t* window) {
 	window->configured = R_FALSE;
 }
 
+static void rvn_wl_apply_input_region(rvn_pwindow_t* window) {
+	struct wl_region* region;
+	if (g_wl.failed || !window->surface) return;
+	if (window->flags & R_WINDOW_CLICK_THROUGH) {
+		/* an empty input region: the pointer goes to the windows under it */
+		region = wl_compositor_create_region(g_wl.compositor);
+		if (region) {
+			wl_surface_set_input_region(window->surface, region);
+			wl_region_destroy(region);
+		}
+	} else {
+		wl_surface_set_input_region(window->surface, NULL);
+	}
+	if (window->shown) wl_surface_commit(window->surface);
+	g_wlc.display_flush(g_wl.display);
+}
+
 static rvn_pwindow_t* rvn_wl_window_create(const rvn_pwindow_desc_t* desc) {
 	rvn_pwindow_t* window;
 	if (g_wl.failed) return NULL;
 	window = (rvn_pwindow_t*)rvn_calloc(sizeof(rvn_pwindow_t));
 	window->user = desc->user;
 	window->flags = desc->flags;
+	window->pixel_exact = (desc->flags & R_WINDOW_PIXEL_EXACT) != 0;
 	window->width = rvn_maxi(1, desc->width);
 	window->height = rvn_maxi(1, desc->height);
 	window->transparent = (desc->flags & R_WINDOW_TRANSPARENT) != 0;
@@ -2903,6 +2924,7 @@ static rvn_pwindow_t* rvn_wl_window_create(const rvn_pwindow_desc_t* desc) {
 	window->pixel_width = rvn_maxi(1, rvn_wl_round((float)window->width * window->scale));
 	window->pixel_height = rvn_maxi(1, rvn_wl_round((float)window->height * window->scale));
 	rvn_wl_update_geometry(window);
+	if (desc->flags & R_WINDOW_CLICK_THROUGH) rvn_wl_apply_input_region(window);
 
 	/*
 	 * A window created hidden gets no role until it is first shown. The
@@ -3097,6 +3119,13 @@ static int rvn_wl_window_set_topmost(rvn_pwindow_t* window, int topmost) {
 	/* not something a Wayland client may ask */
 	RVN_UNUSED(window); RVN_UNUSED(topmost);
 	return R_FALSE;
+}
+
+static int rvn_wl_window_set_click_through(rvn_pwindow_t* window, int enabled) {
+	if (enabled) window->flags |= R_WINDOW_CLICK_THROUGH;
+	else window->flags &= ~(uint32_t)R_WINDOW_CLICK_THROUGH;
+	rvn_wl_apply_input_region(window);
+	return R_TRUE;
 }
 
 static int rvn_wl_window_request_attention(rvn_pwindow_t* window, int critical) {
@@ -3395,6 +3424,7 @@ const rvn_platform_t* rvn_platform_wayland(void) {
 		.window_set_backdrop = rvn_wl_window_set_backdrop,
 		.window_set_opacity = NULL,
 		.window_set_topmost = rvn_wl_window_set_topmost,
+		.window_set_click_through = rvn_wl_window_set_click_through,
 		.window_center = rvn_wl_window_center,
 		.window_set_icon = rvn_wl_window_set_icon,
 		.window_set_cursor = rvn_wl_window_set_cursor,

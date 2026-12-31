@@ -61,6 +61,9 @@
 #ifndef PM_QS_SENDMESSAGE
 #define PM_QS_SENDMESSAGE (QS_SENDMESSAGE << 16)
 #endif
+#ifndef WDA_EXCLUDEFROMCAPTURE
+#define WDA_EXCLUDEFROMCAPTURE 0x00000011
+#endif
 
 /*
  * Fingers and pens (Windows 8 and later): the WM_POINTER messages, declared
@@ -166,6 +169,8 @@ struct rvn_pwindow_t {
 	rvn_pwindow_state_t state;
 	/** Created to be seen through, with a desktop that composes windows. */
 	int transparent;
+	/** Click-through made the window layered to let the pointer go to the windows under it. */
+	int click_through_layered;
 	/** Its precision touchpad (Direct Manipulation), or NULL: the touchpad is then the wheel. */
 	rvn_win32_manipulation_t* manipulation;
 	/** Picture in picture: the proportions it keeps, and what the window had before. */
@@ -998,7 +1003,12 @@ static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM 
 			return 0;
 
 		case WM_NCHITTEST:
+			if (window->flags & R_WINDOW_CLICK_THROUGH) return HTTRANSPARENT;
 			if ((window->flags & R_WINDOW_CUSTOM_HEADER) || window->pip) return rvn_win32_custom_hit_test(window, wparam, lparam);
+			break;
+
+		case WM_MOUSEACTIVATE:
+			if (window->flags & R_WINDOW_NO_ACTIVATE) return MA_NOACTIVATE;
 			break;
 
 		case WM_SIZING:
@@ -1062,6 +1072,8 @@ static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM 
 		case WM_DPICHANGED: {
 			/* moved to a monitor with another scale: Windows suggests the new rectangle */
 			const RECT* suggested = (const RECT*)lparam;
+			/* a pixel-exact window keeps its own pixels and its place over the virtual screen */
+			if (window->flags & R_WINDOW_PIXEL_EXACT) return 0;
 			window->scale = (float)HIWORD(wparam) / (float)USER_DEFAULT_SCREEN_DPI;
 			SetWindowPos(handle, NULL, suggested->left, suggested->top, suggested->right - suggested->left,
 				suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -1536,11 +1548,15 @@ static void rvn_win32_window_set_size(rvn_pwindow_t* window, int width, int heig
 
 /* Does the desktop blend windows with what is behind them? (see "Windows that are seen through" below) */
 static int rvn_win32_composited(void);
+static int rvn_win32_window_set_click_through(rvn_pwindow_t* window, int enabled);
+static int rvn_win32_window_set_no_activate(rvn_pwindow_t* window, int enabled);
+static int rvn_win32_window_set_excluded_from_capture(rvn_pwindow_t* window, int excluded);
 
 static rvn_pwindow_t* rvn_win32_window_create(const rvn_pwindow_desc_t* desc) {
 	rvn_pwindow_t* window = (rvn_pwindow_t*)rvn_calloc(sizeof(rvn_pwindow_t));
 	WCHAR* title = rvn_win32_widen(desc->title);
 	DWORD style;
+	DWORD ex_style;
 
 	/* (a custom header keeps the style of a normal window: that is what makes Windows snap and animate it) */
 	if (desc->flags & R_WINDOW_BORDERLESS) style = WS_POPUP;
@@ -1551,8 +1567,10 @@ static rvn_pwindow_t* rvn_win32_window_create(const rvn_pwindow_desc_t* desc) {
 
 	window->user = desc->user;
 	window->flags = desc->flags;
-	/* (a splash screen is a tool window: out of the taskbar and of Alt+Tab) */
-	window->handle = CreateWindowExW((desc->flags & R_WINDOW_SPLASH_SCREEN) ? WS_EX_TOOLWINDOW : WS_EX_APPWINDOW,
+	/* (a splash screen or a tool window is out of the taskbar and of Alt+Tab) */
+	ex_style = (desc->flags & (R_WINDOW_SPLASH_SCREEN | R_WINDOW_TOOL)) ? WS_EX_TOOLWINDOW : WS_EX_APPWINDOW;
+	if (desc->flags & R_WINDOW_NO_ACTIVATE) ex_style |= WS_EX_NOACTIVATE;
+	window->handle = CreateWindowExW(ex_style,
 		RVN_WIN32_CLASS, title, style, CW_USEDEFAULT, CW_USEDEFAULT,
 		CW_USEDEFAULT, CW_USEDEFAULT, NULL, NULL, g_win32.instance, NULL);
 	rvn_free(title);
@@ -1573,10 +1591,13 @@ static rvn_pwindow_t* rvn_win32_window_create(const rvn_pwindow_desc_t* desc) {
 	window->transparent = (desc->flags & R_WINDOW_TRANSPARENT) && rvn_win32_composited();
 
 	/* the scale is the one of the monitor Windows placed the window on */
-	window->scale = (float)rvn_win32_dpi(window->handle) / (float)USER_DEFAULT_SCREEN_DPI;
-	rvn_win32_window_set_size(window, (int)((float)desc->width * window->scale + 0.5f),
-		(int)((float)desc->height * window->scale + 0.5f));
+	window->scale = (desc->flags & R_WINDOW_PIXEL_EXACT) ? 1.0f
+		: (float)rvn_win32_dpi(window->handle) / (float)USER_DEFAULT_SCREEN_DPI;
+	rvn_win32_window_set_size(window, (desc->flags & R_WINDOW_PIXEL_EXACT) ? desc->width : (int)((float)desc->width * window->scale + 0.5f),
+		(desc->flags & R_WINDOW_PIXEL_EXACT) ? desc->height : (int)((float)desc->height * window->scale + 0.5f));
 	rvn_win32_read_client_size(window);
+	if (desc->flags & R_WINDOW_CLICK_THROUGH) rvn_win32_window_set_click_through(window, R_TRUE);
+	if (desc->flags & R_WINDOW_EXCLUDE_CAPTURE) rvn_win32_window_set_excluded_from_capture(window, R_TRUE);
 
 	/* from now on the window procedure reports events to the core */
 	SetWindowLongPtrW(window->handle, GWLP_USERDATA, (LONG_PTR)window);
@@ -1751,6 +1772,11 @@ static int rvn_win32_window_set_backdrop(rvn_pwindow_t* window, int backdrop, in
 static int rvn_win32_window_set_opacity(rvn_pwindow_t* window, float opacity) {
 	LONG_PTR style = GetWindowLongPtrW(window->handle, GWL_EXSTYLE);
 	if (opacity >= 0.999f) {
+		/* (a click-through window stays layered: that is what lets the pointer through) */
+		if (window->flags & R_WINDOW_CLICK_THROUGH) {
+			if (!(style & WS_EX_LAYERED)) SetWindowLongPtrW(window->handle, GWL_EXSTYLE, style | WS_EX_LAYERED);
+			return SetLayeredWindowAttributes(window->handle, 0, 255, LWA_ALPHA) != 0;
+		}
 		if (style & WS_EX_LAYERED) SetWindowLongPtrW(window->handle, GWL_EXSTYLE, style & ~(LONG_PTR)WS_EX_LAYERED);
 		return R_TRUE;
 	}
@@ -1761,6 +1787,57 @@ static int rvn_win32_window_set_opacity(rvn_pwindow_t* window, float opacity) {
 static int rvn_win32_window_set_topmost(rvn_pwindow_t* window, int topmost) {
 	return SetWindowPos(window->handle, topmost ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
 		SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) != 0;
+}
+
+static int rvn_win32_window_set_click_through(rvn_pwindow_t* window, int enabled) {
+	LONG_PTR style = GetWindowLongPtrW(window->handle, GWL_EXSTYLE);
+	if (enabled) {
+		window->flags |= R_WINDOW_CLICK_THROUGH;
+		if (!(style & WS_EX_LAYERED)) {
+			style |= WS_EX_LAYERED;
+			SetWindowLongPtrW(window->handle, GWL_EXSTYLE, style);
+			SetLayeredWindowAttributes(window->handle, 0, 255, LWA_ALPHA);
+			window->click_through_layered = R_TRUE;
+		}
+		style |= WS_EX_TRANSPARENT;
+		SetWindowLongPtrW(window->handle, GWL_EXSTYLE, style);
+		SetWindowPos(window->handle, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+	} else {
+		window->flags &= ~(uint32_t)R_WINDOW_CLICK_THROUGH;
+		style &= ~(LONG_PTR)WS_EX_TRANSPARENT;
+		if (window->click_through_layered) {
+			style &= ~(LONG_PTR)WS_EX_LAYERED;
+			window->click_through_layered = R_FALSE;
+		}
+		SetWindowLongPtrW(window->handle, GWL_EXSTYLE, style);
+		SetWindowPos(window->handle, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+	}
+	return R_TRUE;
+}
+
+static int rvn_win32_window_set_no_activate(rvn_pwindow_t* window, int enabled) {
+	LONG_PTR style = GetWindowLongPtrW(window->handle, GWL_EXSTYLE);
+	if (enabled) {
+		window->flags |= R_WINDOW_NO_ACTIVATE;
+		style |= WS_EX_NOACTIVATE;
+	} else {
+		window->flags &= ~(uint32_t)R_WINDOW_NO_ACTIVATE;
+		style &= ~(LONG_PTR)WS_EX_NOACTIVATE;
+	}
+	SetWindowLongPtrW(window->handle, GWL_EXSTYLE, style);
+	return R_TRUE;
+}
+
+static int rvn_win32_window_set_excluded_from_capture(rvn_pwindow_t* window, int excluded) {
+	if (excluded) {
+		if (!SetWindowDisplayAffinity(window->handle, WDA_EXCLUDEFROMCAPTURE) &&
+			!SetWindowDisplayAffinity(window->handle, 0x00000001 /* WDA_MONITOR */)) return R_FALSE;
+		window->flags |= R_WINDOW_EXCLUDE_CAPTURE;
+	} else {
+		if (!SetWindowDisplayAffinity(window->handle, WDA_NONE)) return R_FALSE;
+		window->flags &= ~(uint32_t)R_WINDOW_EXCLUDE_CAPTURE;
+	}
+	return R_TRUE;
 }
 
 /*
@@ -1775,7 +1852,7 @@ static int rvn_win32_window_set_owner(rvn_pwindow_t* window, rvn_pwindow_t* owne
 	if (shown) ShowWindow(window->handle, SW_HIDE);
 	SetWindowLongPtrW(window->handle, GWLP_HWNDPARENT, (LONG_PTR)(owner ? owner->handle : NULL));
 	if (owner) style &= ~(LONG_PTR)WS_EX_APPWINDOW;
-	else if (!(window->flags & R_WINDOW_SPLASH_SCREEN)) style |= WS_EX_APPWINDOW;
+	else if (!(window->flags & (R_WINDOW_SPLASH_SCREEN | R_WINDOW_TOOL))) style |= WS_EX_APPWINDOW;
 	SetWindowLongPtrW(window->handle, GWL_EXSTYLE, style);
 	if (shown) ShowWindow(window->handle, SW_SHOWNA);
 	return R_TRUE;
@@ -2020,10 +2097,10 @@ static float rvn_win32_window_get_scale(rvn_pwindow_t* window) {
 static void rvn_win32_window_show(rvn_pwindow_t* window, int visible) {
 	if (!visible) {
 		ShowWindow(window->handle, SW_HIDE);
-	} else if (!window->shown_once && (window->flags & R_WINDOW_MAXIMIZED)) {
+	} else if (!window->shown_once && (window->flags & R_WINDOW_MAXIMIZED) && !(window->flags & R_WINDOW_NO_ACTIVATE)) {
 		ShowWindow(window->handle, SW_SHOWMAXIMIZED);
 	} else {
-		ShowWindow(window->handle, SW_SHOW);
+		ShowWindow(window->handle, (window->flags & R_WINDOW_NO_ACTIVATE) ? SW_SHOWNOACTIVATE : SW_SHOW);
 	}
 	if (visible) window->shown_once = R_TRUE;
 }
@@ -2031,6 +2108,12 @@ static void rvn_win32_window_show(rvn_pwindow_t* window, int visible) {
 /* Rwindow_focus (and a click on a notification, after which Windows lets the application come to the
  * front): out of the taskbar if minimized, in front, with the keyboard. */
 static void rvn_win32_window_focus(rvn_pwindow_t* window) {
+	if (window->flags & R_WINDOW_NO_ACTIVATE) {
+		if (!IsWindowVisible(window->handle)) ShowWindow(window->handle, SW_SHOWNOACTIVATE);
+		window->shown_once = R_TRUE;
+		SetWindowPos(window->handle, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+		return;
+	}
 	if (IsIconic(window->handle)) ShowWindow(window->handle, SW_RESTORE);
 	else if (!IsWindowVisible(window->handle)) ShowWindow(window->handle, SW_SHOW);
 	window->shown_once = R_TRUE;
@@ -2369,6 +2452,9 @@ const rvn_platform_t* rvn_platform_win32(void) {
 		.window_set_backdrop = rvn_win32_window_set_backdrop,
 		.window_set_opacity = rvn_win32_window_set_opacity,
 		.window_set_topmost = rvn_win32_window_set_topmost,
+		.window_set_click_through = rvn_win32_window_set_click_through,
+		.window_set_no_activate = rvn_win32_window_set_no_activate,
+		.window_set_excluded_from_capture = rvn_win32_window_set_excluded_from_capture,
 		.window_set_owner = rvn_win32_window_set_owner,
 		.window_set_picture_in_picture = rvn_win32_window_set_picture_in_picture,
 		.window_set_progress = rvn_win32_window_set_progress,
