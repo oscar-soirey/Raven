@@ -45,9 +45,9 @@ option(RAVEN_FETCH_VULKAN_HEADERS "Download the Vulkan headers when no Vulkan SD
 option(RAVEN_REBUILD_SHADERS "Recompile the GLSL shaders (needs glslangValidator or glslc)" OFF)
 option(RAVEN_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(RAVEN_MSVC_STATIC_RUNTIME "Visual C++: link the C runtime statically (/MT) instead of using its DLL (/MD)" OFF)
-set(RAVEN_PLATFORM "auto" CACHE STRING "Window system: auto, win32, x11, cocoa, uikit, emscripten, android or null")
+set(RAVEN_PLATFORM "auto" CACHE STRING "Window system: auto, win32, x11, wayland, cocoa, uikit, emscripten, android or null")
 option(RAVEN_WAYLAND "Linux and BSD: compile native Wayland beside X11 (nothing of Wayland is needed to build: its libraries are opened at run time)" ON)
-set_property(CACHE RAVEN_PLATFORM PROPERTY STRINGS auto win32 x11 cocoa uikit null emscripten android)
+set_property(CACHE RAVEN_PLATFORM PROPERTY STRINGS auto win32 x11 wayland cocoa uikit null emscripten android)
 
 if(RAVEN_IS_TOP_LEVEL)
 	# one folder for the programs and the DLL, so that a shared build runs in place
@@ -109,7 +109,13 @@ if(RAVEN_PLATFORM STREQUAL "auto")
 	elseif(APPLE)
 		set(RAVEN_PLATFORM_SELECTED "cocoa")
 	elseif(UNIX)
-		set(RAVEN_PLATFORM_SELECTED "x11")
+		# X11, with Wayland beside it; with no libX11, Wayland alone
+		find_package(X11 QUIET)
+		if(NOT X11_FOUND AND RAVEN_WAYLAND)
+			set(RAVEN_PLATFORM_SELECTED "wayland")
+		else()
+			set(RAVEN_PLATFORM_SELECTED "x11")
+		endif()
 	else()
 		set(RAVEN_PLATFORM_SELECTED "null")
 		message(WARNING "Raven: no native window system is implemented for this OS: building the headless (null) platform only.")
@@ -442,6 +448,24 @@ elseif(RAVEN_PLATFORM_SELECTED STREQUAL "x11")
 		)
 		list(APPEND RAVEN_DEFINITIONS RAVEN_PLATFORM_WAYLAND)
 	endif()
+elseif(RAVEN_PLATFORM_SELECTED STREQUAL "wayland")
+	# Wayland with no X11 (a desktop of Wayland only): libX11 is not needed,
+	# only the headers of the key symbols (xorgproto), which xkbcommon shares
+	find_path(RAVEN_X11_KEYSYM_DIR X11/keysym.h PATHS /usr/local/include /usr/X11R6/include /usr/pkg/include)
+	if(NOT RAVEN_X11_KEYSYM_DIR)
+		message(FATAL_ERROR "Raven: RAVEN_PLATFORM=wayland needs the headers X11/X.h and X11/keysym.h (xorgproto)")
+	endif()
+	list(APPEND RAVEN_PLATFORM_SOURCES
+		src/platform/wayland/wayland_platform.c
+		src/platform/wayland/wayland_protocols.h
+		src/platform/x11/x11_keys.c
+		src/platform/x11/x11_keys.h
+		src/platform/atspi.c
+		src/platform/sni.c
+		src/platform/sni.h
+		src/platform/spell_unix.c
+	)
+	list(APPEND RAVEN_DEFINITIONS RAVEN_PLATFORM_WAYLAND)
 elseif(RAVEN_PLATFORM_SELECTED STREQUAL "cocoa")
 	if(NOT APPLE)
 		message(FATAL_ERROR "Raven: the cocoa platform is only available on macOS")
@@ -510,7 +534,13 @@ elseif(RAVEN_PLATFORM_SELECTED STREQUAL "android")
 	list(APPEND RAVEN_LIBRARIES android log)
 	set(RAVEN_ANDROID_GLUE_DIR "${CMAKE_ANDROID_NDK}/sources/android/native_app_glue")
 elseif(NOT RAVEN_PLATFORM_SELECTED STREQUAL "null")
-	message(FATAL_ERROR "Raven: unknown RAVEN_PLATFORM '${RAVEN_PLATFORM_SELECTED}' (expected auto, win32, x11, cocoa, uikit, emscripten, android or null)")
+	message(FATAL_ERROR "Raven: unknown RAVEN_PLATFORM '${RAVEN_PLATFORM_SELECTED}' (expected auto, win32, x11, wayland, cocoa, uikit, emscripten, android or null)")
+endif()
+
+# Wayland compiled in (beside X11 or alone): the examples and the tests that speak it
+set(RAVEN_HAS_WAYLAND OFF)
+if((RAVEN_PLATFORM_SELECTED STREQUAL "x11" AND RAVEN_WAYLAND) OR RAVEN_PLATFORM_SELECTED STREQUAL "wayland")
+	set(RAVEN_HAS_WAYLAND ON)
 endif()
 
 # Video and sound (src/media): the media framework of the system. Each is loaded at run time, the
@@ -716,6 +746,9 @@ endif()
 
 if(RAVEN_PLATFORM_SELECTED STREQUAL "x11")
 	target_include_directories(raven PRIVATE ${X11_INCLUDE_DIR})
+endif()
+if(RAVEN_PLATFORM_SELECTED STREQUAL "wayland")
+	target_include_directories(raven PRIVATE ${RAVEN_X11_KEYSYM_DIR})
 endif()
 if(RAVEN_PLATFORM_SELECTED STREQUAL "android")
 	# SYSTEM: the NDK's header is not held to Raven's warnings (app_dummy() has no prototype, -Wstrict-prototypes)

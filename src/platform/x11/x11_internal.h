@@ -8,13 +8,9 @@
 
 #include "../platform.h"
 
+#include "x11_keys.h"
+
 #include <X11/Xlib.h>
-
-/** Maps an X11 key symbol to a Raven key, or R_KEY_UNKNOWN (x11_keys.c). */
-RKey rvn_x11_translate_keysym(KeySym symbol);
-
-/** Converts the modifier bits of an X11 event state (x11_keys.c). */
-uint32_t rvn_x11_translate_modifiers(unsigned int state);
 
 /* ---- fingers and pens through XInput 2 (x11_xi2.c) ---- */
 

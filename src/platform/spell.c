@@ -36,7 +36,7 @@ static struct {
 	int suggestion_count;
 } g_spell;
 
-#if !defined(RAVEN_PLATFORM_COCOA) && !defined(RAVEN_PLATFORM_WIN32) && !defined(RAVEN_PLATFORM_X11)
+#if !defined(RAVEN_PLATFORM_COCOA) && !defined(RAVEN_PLATFORM_WIN32) && !defined(RAVEN_PLATFORM_X11) && !defined(RAVEN_PLATFORM_WAYLAND)
 /* iOS, Android, the web, the null builds: no checker */
 const rvn_spell_engine_t* rvn_spell_engine_system(void) {
 	return NULL;
