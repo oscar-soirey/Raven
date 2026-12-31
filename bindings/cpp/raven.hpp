@@ -6203,9 +6203,10 @@ inline const char* mermaid_view_get_error(Rid view) { return Rmermaid_view_get_e
 /// "flowchart with 12 nodes and 11 links": the accessible name of the view.
 inline const char* mermaid_view_get_summary(Rid view) { return Rmermaid_view_get_summary(view); }
 
-/// The nodes of a flowchart or a state diagram (states, the start
-/// and end points), the participants of a sequence diagram, the slices of
-/// a pie.
+/// The nodes of a flowchart, state, class, ER or mindmap diagram,
+/// the participants of a sequence diagram, the tasks of a Gantt chart, the
+/// series of an XY chart, the periods of a timeline, the commits of a git
+/// graph, or the slices of a pie.
 inline int mermaid_view_get_node_count(Rid view) { return Rmermaid_view_get_node_count(view); }
 
 /// A node: its name in the text, its label, and its rectangle in the
@@ -6214,7 +6215,7 @@ inline int mermaid_view_get_node_count(Rid view) { return Rmermaid_view_get_node
 /// Returns: R_FALSE when `index` is out of range.
 inline int mermaid_view_get_node(Rid view, int index, const char** id, const char** label, float* x, float* y, float* width, float* height) { return Rmermaid_view_get_node(view, index, id, label, x, y, width, height); }
 
-/// Links of a graph, transitions of a state diagram, messages of a sequence diagram.
+/// Links of a flowchart, state, class, ER or mindmap diagram, Gantt dependencies, git commit links, or sequence messages.
 inline int mermaid_view_get_edge_count(Rid view) { return Rmermaid_view_get_edge_count(view); }
 
 /// The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label.

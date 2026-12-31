@@ -1263,6 +1263,13 @@ const (
 	R_MERMAID_SEQUENCE  RMermaidKind = 0x0CF2
 	R_MERMAID_STATE     RMermaidKind = 0x0CF3
 	R_MERMAID_PIE       RMermaidKind = 0x0CF4
+	R_MERMAID_CLASS     RMermaidKind = 0x0CF5
+	R_MERMAID_ER        RMermaidKind = 0x0CF6
+	R_MERMAID_GANTT     RMermaidKind = 0x0CF7
+	R_MERMAID_XYCHART   RMermaidKind = 0x0E90
+	R_MERMAID_TIMELINE  RMermaidKind = 0x0E91
+	R_MERMAID_GITGRAPH  RMermaidKind = 0x0E92
+	R_MERMAID_MINDMAP   RMermaidKind = 0x0E93
 )
 
 type RMermaidFit int32
@@ -9450,13 +9457,15 @@ func MermaidViewGetSummary(view ID) string {
 	return C.GoString(C.Rmermaid_view_get_summary(C.Rid(view)))
 }
 
-// MermaidViewGetNodeCount: The nodes of a flowchart or a state diagram (states, the start and end points),
-// the participants of a sequence diagram, the slices of a pie.
+// MermaidViewGetNodeCount: The nodes of a flowchart, state, class, ER or mindmap diagram, the participants of
+// a sequence diagram, the tasks of a Gantt chart, the series of an XY chart, the periods of a timeline, the
+// commits of a git graph, or the slices of a pie.
 func MermaidViewGetNodeCount(view ID) int {
 	return int(C.Rmermaid_view_get_node_count(C.Rid(view)))
 }
 
-// MermaidViewGetEdgeCount: Links of a graph, transitions of a state diagram, messages of a sequence diagram.
+// MermaidViewGetEdgeCount: Links of a flowchart, state, class, ER or mindmap diagram, Gantt dependencies, git
+// commit links, or sequence messages.
 func MermaidViewGetEdgeCount(view ID) int {
 	return int(C.Rmermaid_view_get_edge_count(C.Rid(view)))
 }

@@ -1195,7 +1195,7 @@ export enum RWidgetType {
 	R_WIDGET_SYSTEM_WEB_VIEW = 0x0237,
 	/** The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h). */
 	R_WIDGET_DIFF_VIEW = 0x0238,
-	/** A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h). */
+	/** A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, gitGraph, mindmap, pie (raven_tools.h). */
 	R_WIDGET_MERMAID_VIEW = 0x0239,
 	/** A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h). */
 	R_WIDGET_TREE_TABLE = 0x023A,
@@ -2105,12 +2105,26 @@ export enum RMermaidKind {
 	R_MERMAID_SEQUENCE = 0x0CF2,
 	R_MERMAID_STATE = 0x0CF3,
 	R_MERMAID_PIE = 0x0CF4,
+	R_MERMAID_CLASS = 0x0CF5,
+	R_MERMAID_ER = 0x0CF6,
+	R_MERMAID_GANTT = 0x0CF7,
+	R_MERMAID_XYCHART = 0x0E90,
+	R_MERMAID_TIMELINE = 0x0E91,
+	R_MERMAID_GITGRAPH = 0x0E92,
+	R_MERMAID_MINDMAP = 0x0E93,
 }
 export const R_MERMAID_NONE: RMermaidKind.R_MERMAID_NONE;
 export const R_MERMAID_FLOWCHART: RMermaidKind.R_MERMAID_FLOWCHART;
 export const R_MERMAID_SEQUENCE: RMermaidKind.R_MERMAID_SEQUENCE;
 export const R_MERMAID_STATE: RMermaidKind.R_MERMAID_STATE;
 export const R_MERMAID_PIE: RMermaidKind.R_MERMAID_PIE;
+export const R_MERMAID_CLASS: RMermaidKind.R_MERMAID_CLASS;
+export const R_MERMAID_ER: RMermaidKind.R_MERMAID_ER;
+export const R_MERMAID_GANTT: RMermaidKind.R_MERMAID_GANTT;
+export const R_MERMAID_XYCHART: RMermaidKind.R_MERMAID_XYCHART;
+export const R_MERMAID_TIMELINE: RMermaidKind.R_MERMAID_TIMELINE;
+export const R_MERMAID_GITGRAPH: RMermaidKind.R_MERMAID_GITGRAPH;
+export const R_MERMAID_MINDMAP: RMermaidKind.R_MERMAID_MINDMAP;
 
 export enum RMermaidFit {
 	/** Scaled down to the width of the widget, never up (the default). */
@@ -9976,9 +9990,10 @@ export function Rmermaid_view_get_error(view: Rid): string | null;
 export function Rmermaid_view_get_summary(view: Rid): string | null;
 
 /**
- * The nodes of a flowchart or a state diagram (states, the start
- * and end points), the participants of a sequence diagram, the slices of
- * a pie.
+ * The nodes of a flowchart, state, class, ER or mindmap diagram,
+ * the participants of a sequence diagram, the tasks of a Gantt chart, the
+ * series of an XY chart, the periods of a timeline, the commits of a git
+ * graph, or the slices of a pie.
  */
 export function Rmermaid_view_get_node_count(view: Rid): number;
 
@@ -9990,7 +10005,7 @@ export function Rmermaid_view_get_node_count(view: Rid): number;
  */
 export function Rmermaid_view_get_node(view: Rid, index: number): [result: number, id: string | null, label: string | null, x: number, y: number, width: number, height: number];
 
-/** Links of a graph, transitions of a state diagram, messages of a sequence diagram. */
+/** Links of a flowchart, state, class, ER or mindmap diagram, Gantt dependencies, git commit links, or sequence messages. */
 export function Rmermaid_view_get_edge_count(view: Rid): number;
 
 /** The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label. */

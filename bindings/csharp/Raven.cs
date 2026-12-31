@@ -1156,7 +1156,7 @@ namespace Raven
         /// </summary>
         R_WIDGET_DIFF_VIEW = 0x0238,
         /// <summary>
-        /// A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
+        /// A diagram written in Mermaid: flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, gitGraph, mindmap, pie (raven_tools.h).
         /// </summary>
         R_WIDGET_MERMAID_VIEW = 0x0239,
         /// <summary>
@@ -2161,6 +2161,13 @@ namespace Raven
         R_MERMAID_SEQUENCE = 0x0CF2,
         R_MERMAID_STATE = 0x0CF3,
         R_MERMAID_PIE = 0x0CF4,
+        R_MERMAID_CLASS = 0x0CF5,
+        R_MERMAID_ER = 0x0CF6,
+        R_MERMAID_GANTT = 0x0CF7,
+        R_MERMAID_XYCHART = 0x0E90,
+        R_MERMAID_TIMELINE = 0x0E91,
+        R_MERMAID_GITGRAPH = 0x0E92,
+        R_MERMAID_MINDMAP = 0x0E93,
     }
 
     public enum RMermaidFit : int
@@ -13559,9 +13566,10 @@ namespace Raven
         public static string Rmermaid_view_get_summary(uint view) { return Text(Rmermaid_view_get_summary_(view)); }
 
         /// <summary>
-        /// The nodes of a flowchart or a state diagram (states, the start
-        /// and end points), the participants of a sequence diagram, the slices of
-        /// a pie.
+        /// The nodes of a flowchart, state, class, ER or mindmap diagram,
+        /// the participants of a sequence diagram, the tasks of a Gantt chart, the
+        /// series of an XY chart, the periods of a timeline, the commits of a git
+        /// graph, or the slices of a pie.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rmermaid_view_get_node_count(uint view);
@@ -13576,7 +13584,7 @@ namespace Raven
         public static extern int Rmermaid_view_get_node(uint view, int index, out IntPtr id, out IntPtr label, out float x, out float y, out float width, out float height);
 
         /// <summary>
-        /// Links of a graph, transitions of a state diagram, messages of a sequence diagram.
+        /// Links of a flowchart, state, class, ER or mindmap diagram, Gantt dependencies, git commit links, or sequence messages.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rmermaid_view_get_edge_count(uint view);

@@ -233,7 +233,7 @@ static void test_flowchart(void) {
 	CHECK(error_line("flowchart TD\nsubgraph s\nA --> B\n") > 0);
 	CHECK(error_line("flowchart TD\nA --> B\nC D\n") == 3);
 	CHECK(error_line("flowchart TD\n  A -->|never closed B\n") == 2);
-	CHECK(error_line("classDiagram\nA <|-- B\n") == 1);
+	CHECK(error_line("requirementDiagram\nrequirement r { id: 1 }\n") == 1);
 	CHECK(error_line("nonsense\n") == 1);
 	CHECK(error_line("\n\n%% only a comment\nflowchart\nA-->B\n") == 0);
 	mm = parse("flowchart TD\nA --> B\nC -->\n");
@@ -393,17 +393,427 @@ static void test_pie(void) {
 	CHECK(error_line("pie\n\"A : 3\n") == 2);
 }
 
+static void test_parser_resilience(void) {
+	rvn_mm_t* mm;
+	/* 1. Inline trailing %% comments, YAML frontmatter theme, v11 @{ shape, label }, multi-line labels, subgraph style & linkStyle */
+	mm = parse_laid(
+		"---\n"
+		"title: Resilient Flow\n"
+		"config:\n"
+		"  theme: forest\n"
+		"---\n"
+		"flowchart LR\n"
+		"    A@{ shape: cyl, label: \"Primary DB\" } --> B[\"Line 1\n"
+		"Line 2\"] %% inline comment\n"
+		"    subgraph backend [Backend Services] %% subgraph comment\n"
+		"        B --> C@{ shape: diam, label: 'Healthy?' }\n"
+		"        C -->|yes| D@{ shape: doc, label: \"Report\" }\n"
+		"    end\n"
+		"    style backend fill:#eef6ff,stroke:#2266cc,stroke-width:2px\n"
+		"    linkStyle default stroke:#666\n"
+		"    linkStyle 0 stroke:#ff0000,stroke-width:3px,stroke-dasharray: 4 2\n");
+	CHECK(mm->kind == R_MERMAID_FLOWCHART);
+	CHECK(mm->error == NULL);
+	CHECK_STR(mm->title, "Resilient Flow");
+	CHECK_STR(mm->theme, "forest");
+	CHECK(node(mm, "A") && node(mm, "A")->shape == RVN_MM_CYLINDER);
+	CHECK_STR(node(mm, "A")->label, "Primary DB");
+	CHECK(node(mm, "B") && strcmp(node(mm, "B")->label, "Line 1\nLine 2") == 0);
+	CHECK(node(mm, "C") && node(mm, "C")->shape == RVN_MM_RHOMBUS);
+	CHECK_STR(node(mm, "C")->label, "Healthy?");
+	CHECK(node(mm, "D") && node(mm, "D")->shape == RVN_MM_NOTE);
+	/* subgraph style applied to cluster without creating a stray node */
+	CHECK(node(mm, "backend") == NULL);
+	CHECK(mm->cluster_count == 1);
+	CHECK(mm->clusters[0].style.fill == rvn_hex(0xEEF6FF, 255));
+	CHECK(mm->clusters[0].style.stroke == rvn_hex(0x2266CC, 255));
+	/* linkStyle default + index 0 */
+	CHECK(mm->edge_count == 3);
+	CHECK(mm->edges[0].style.stroke == rvn_hex(0xFF0000, 255));
+	CHECK(mm->edges[0].style.stroke_width == 3.0f);
+	CHECK(mm->edges[0].style.dashed);
+	CHECK(mm->edges[1].style.stroke == rvn_hex(0x666666, 255));
+	rvn_mm_free(mm);
+
+	/* 2. State diagram multi-line ":" descriptions and concurrent regions (--) */
+	mm = parse_laid(
+		"stateDiagram-v2\n"
+		"    Idle : waiting for job\n"
+		"    Idle : heartbeat active\n"
+		"    state Running {\n"
+		"        [*] --> Fetch\n"
+		"        Fetch --> Parse\n"
+		"        --\n"
+		"        [*] --> Heartbeat\n"
+		"        Heartbeat --> Metrics\n"
+		"    }\n"
+		"    Idle --> Running\n");
+	CHECK(mm->kind == R_MERMAID_STATE && mm->error == NULL);
+	CHECK(node(mm, "Idle") && strcmp(node(mm, "Idle")->label, "waiting for job\nheartbeat active") == 0);
+	/* composite state + 2 concurrent regions */
+	CHECK(mm->cluster_count == 3);
+	CHECK(!mm->clusters[0].is_region && mm->clusters[1].is_region && mm->clusters[2].is_region);
+	CHECK(mm->clusters[1].parent == 0 && mm->clusters[2].parent == 0);
+	CHECK(node(mm, "Fetch")->cluster == 1 && node(mm, "Heartbeat")->cluster == 2);
+	rvn_mm_free(mm);
+
+	/* 3. Sequence diagram create / destroy / half-arrows / database participant */
+	mm = parse_laid(
+		"sequenceDiagram\n"
+		"    participant API\n"
+		"    participant DB@{ \"type\": \"database\" }\n"
+		"    API->>DB: query %% comment\n"
+		"    create participant Worker\n"
+		"    API-\\Worker: spawn\n"
+		"    Worker--/API: done\n"
+		"    destroy Worker\n");
+	CHECK(mm->kind == R_MERMAID_SEQUENCE && mm->error == NULL);
+	CHECK(mm->node_count == 3);
+	CHECK(node(mm, "DB") && node(mm, "DB")->shape == RVN_MM_CYLINDER);
+	{
+		uint32_t i, creates = 0, destroys = 0, msgs = 0;
+		for (i = 0; i < mm->event_count; i++) {
+			creates += mm->events[i].kind == RVN_MM_EV_CREATE;
+			destroys += mm->events[i].kind == RVN_MM_EV_DESTROY;
+			msgs += mm->events[i].kind == RVN_MM_EV_MESSAGE;
+		}
+		CHECK(creates == 1 && destroys == 1 && msgs == 3);
+	}
+	rvn_mm_free(mm);
+}
+
+static void check_graph(const rvn_mm_t* mm);
+
+static void test_class(void) {
+	rvn_mm_t* mm = parse_laid(
+		"classDiagram\n"
+		"    direction LR\n"
+		"    namespace Core {\n"
+		"        class Widget~T~ {\n"
+		"            <<abstract>>\n"
+		"            +int id\n"
+		"            #float opacity\n"
+		"            +draw(ctx) void\n"
+		"            +measure()* Size\n"
+		"        }\n"
+		"        class Panel {\n"
+		"            -List~Widget~ children\n"
+		"            +addChild(w)\n"
+		"        }\n"
+		"    }\n"
+		"    class Renderer {\n"
+		"        <<interface>>\n"
+		"        +submit() bool\n"
+		"    }\n"
+		"    Widget <|-- Panel : extends\n"
+		"    Panel \"1\" *-- \"0..*\" Widget : owns\n"
+		"    Panel ..|> Renderer : implements\n"
+		"    Panel o-- Theme : uses\n"
+		"    Theme : +color accent\n"
+		"    note for Widget \"Base UI node\"\n");
+	const rvn_mm_node_t* w;
+	const rvn_mm_edge_t* e;
+	CHECK(mm->kind == R_MERMAID_CLASS && mm->error == NULL);
+	CHECK(mm->direction == 'L');
+	CHECK(mm->cluster_count == 1);
+	CHECK_STR(mm->clusters[0].title, "Core");
+	w = node(mm, "Widget");
+	CHECK(w != NULL && w->cluster == 0);
+	CHECK_STR(w->label, "Widget<T>");
+	CHECK_STR(w->stereotype, "<<abstract>>");
+	CHECK(w->fields && strstr(w->fields, "+int id") != NULL && strstr(w->fields, "#float opacity") != NULL);
+	CHECK(w->methods && strstr(w->methods, "+draw(ctx) void") != NULL && strstr(w->methods, "+measure()* Size") != NULL);
+	CHECK(node(mm, "Theme") && node(mm, "Theme")->fields && strstr(node(mm, "Theme")->fields, "+color accent") != NULL);
+	CHECK(node(mm, "note0") && node(mm, "note0")->shape == RVN_MM_NOTE);
+	e = edge(mm, "Widget", "Panel");
+	CHECK(e && e->head_start == RVN_MM_HEAD_TRIANGLE && e->head_end == RVN_MM_HEAD_NONE);
+	e = edge(mm, "Panel", "Widget");
+	CHECK(e && e->head_start == RVN_MM_HEAD_DIAMOND && e->label_start && strcmp(e->label_start, "1") == 0 &&
+		e->label_end && strcmp(e->label_end, "0..*") == 0);
+	e = edge(mm, "Panel", "Renderer");
+	CHECK(e && e->line == RVN_MM_LINE_DOTTED && e->head_end == RVN_MM_HEAD_TRIANGLE);
+	e = edge(mm, "Panel", "Theme");
+	CHECK(e && e->head_start == RVN_MM_HEAD_DIAMOND_OPEN);
+	check_graph(mm);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "class diagram with") != NULL);
+		Rmemory_free(out.data);
+	}
+	{
+		rvn_color_t colors[RVN_MM_C_COUNT_];
+		rvn_text_t out = { NULL, 0, 0 };
+		CHECK(rvn_mm_theme_colors("default", colors));
+		rvn_mm_svg(mm, colors, "sans-serif", &out);
+		CHECK(out.data && strstr(out.data, "<polygon") != NULL && strstr(out.data, "Widget&lt;T&gt;") != NULL);
+		Rmemory_free(out.data);
+	}
+	rvn_mm_free(mm);
+
+	CHECK(error_line("classDiagram\nclass A {\n  +int x\n") > 0);
+	CHECK(error_line("classDiagram\nnamespace N {\n  class A\n") > 0);
+	CHECK(error_line("classDiagram\n}\n") == 2);
+}
+
+static void test_er(void) {
+	rvn_mm_t* mm = parse_laid(
+		"erDiagram\n"
+		"    CUSTOMER[\"Customer Account\"] {\n"
+		"        uuid id PK \"Primary key\"\n"
+		"        string email UK\n"
+		"        string name\n"
+		"    }\n"
+		"    ORDER {\n"
+		"        int id PK\n"
+		"        uuid customer_id FK\n"
+		"        decimal total\n"
+		"    }\n"
+		"    LINE_ITEM {\n"
+		"        int id PK,FK\n"
+		"        int qty\n"
+		"    }\n"
+		"    CUSTOMER ||--o{ ORDER : places\n"
+		"    ORDER ||--|{ LINE_ITEM : contains\n"
+		"    CUSTOMER |o..o| PROFILE : \"has optional\"\n");
+	const rvn_mm_node_t* c;
+	const rvn_mm_edge_t* e;
+	CHECK(mm->kind == R_MERMAID_ER && mm->error == NULL);
+	CHECK(mm->node_count == 4);
+	c = node(mm, "CUSTOMER");
+	CHECK(c != NULL && strcmp(c->label, "Customer Account") == 0);
+	CHECK(c->fields && strstr(c->fields, "uuid\tid\tPK\tPrimary key") != NULL);
+	CHECK(node(mm, "LINE_ITEM") && node(mm, "LINE_ITEM")->fields && strstr(node(mm, "LINE_ITEM")->fields, "PK,FK") != NULL);
+	e = edge(mm, "CUSTOMER", "ORDER");
+	CHECK(e && e->line == RVN_MM_LINE_SOLID && e->head_start == RVN_MM_HEAD_ER_ONE && e->head_end == RVN_MM_HEAD_ER_ZERO_MANY);
+	CHECK_STR(e->label, "places");
+	e = edge(mm, "ORDER", "LINE_ITEM");
+	CHECK(e && e->head_start == RVN_MM_HEAD_ER_ONE && e->head_end == RVN_MM_HEAD_ER_MANY);
+	e = edge(mm, "CUSTOMER", "PROFILE");
+	CHECK(e && e->line == RVN_MM_LINE_DOTTED && e->head_start == RVN_MM_HEAD_ER_ZERO_ONE && e->head_end == RVN_MM_HEAD_ER_ZERO_ONE);
+	CHECK_STR(e->label, "has optional");
+	check_graph(mm);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "entity-relationship diagram with 4 entities and 3 relationships") != NULL);
+		Rmemory_free(out.data);
+	}
+	rvn_mm_free(mm);
+
+	CHECK(error_line("erDiagram\nCUSTOMER {\n  int id PK\n") > 0);
+	CHECK(error_line("erDiagram\n}\n") == 2);
+}
+
+static void test_gantt(void) {
+	rvn_mm_t* mm = parse_laid(
+		"gantt\n"
+		"    title Release 2.0 Roadmap\n"
+		"    dateFormat YYYY-MM-DD\n"
+		"    axisFormat %b %d\n"
+		"    excludes weekends\n"
+		"    section Planning\n"
+		"    Architecture spec     :done, spec, 2025-02-03, 5d\n"
+		"    Design review         :milestone, m1, after spec, 0d\n"
+		"    section Engineering\n"
+		"    Core parser           :active, parse, after m1, 7d\n"
+		"    Layout engine         :crit, layout, after parse, 5d\n"
+		"    QA & Release          :after layout, 2025-02-28\n");
+	CHECK(mm->kind == R_MERMAID_GANTT && mm->error == NULL);
+	CHECK_STR(mm->title, "Release 2.0 Roadmap");
+	CHECK(mm->excludes_weekends);
+	CHECK(mm->cluster_count == 2);
+	CHECK(mm->task_count == 5);
+	CHECK(mm->node_count == 5);
+	CHECK(mm->edge_count == 4);
+	CHECK((mm->tasks[0].flags & RVN_MM_GANTT_DONE) != 0);
+	CHECK((mm->tasks[1].flags & RVN_MM_GANTT_MILESTONE) != 0);
+	CHECK((mm->tasks[2].flags & RVN_MM_GANTT_ACTIVE) != 0);
+	CHECK((mm->tasks[3].flags & RVN_MM_GANTT_CRIT) != 0);
+	CHECK(mm->tasks[1].start_day == mm->tasks[0].end_day);
+	CHECK(mm->tasks[2].start_day >= mm->tasks[1].end_day);
+	CHECK(mm->tasks[3].start_day >= mm->tasks[2].end_day);
+	CHECK(mm->width > 400.0f && mm->height > 150.0f);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "Gantt chart with 5 tasks in 2 sections") != NULL);
+		Rmemory_free(out.data);
+	}
+	{
+		rvn_color_t colors[RVN_MM_C_COUNT_];
+		rvn_text_t svg = { NULL, 0, 0 };
+		CHECK(rvn_mm_theme_colors("default", colors));
+		rvn_mm_svg(mm, colors, "sans-serif", &svg);
+		CHECK(svg.data && strstr(svg.data, "Release 2.0 Roadmap") != NULL && strstr(svg.data, "Architecture spec") != NULL);
+		Rmemory_free(svg.data);
+	}
+	rvn_mm_free(mm);
+
+	CHECK(error_line("gantt\n    : 2025-01-01, 3d\n") == 2);
+	CHECK(error_line("gantt\n    badline\n") == 2);
+}
+
+static void test_xychart(void) {
+	rvn_mm_t* mm = parse_laid(
+		"xychart-beta\n"
+		"    title \"Quarterly Revenue & Margin\"\n"
+		"    x-axis [Q1, Q2, Q3, Q4]\n"
+		"    y-axis \"Revenue ($k)\" 0 --> 120\n"
+		"    bar \"Actual\" [62, 78, 95, 112]\n"
+		"    line \"Forecast\" [60, 75, 90, 108]\n");
+	CHECK(mm->kind == R_MERMAID_XYCHART && mm->error == NULL);
+	CHECK_STR(mm->title, "Quarterly Revenue & Margin");
+	CHECK(mm->xy_x_cat_count == 4 && strcmp(mm->xy_x_cats[3], "Q4") == 0);
+	CHECK(mm->xy_y_has_range && mm->xy_y_min == 0.0 && mm->xy_y_max == 120.0);
+	CHECK_STR(mm->xy_y_title, "Revenue ($k)");
+	CHECK(mm->xy_series_count == 2);
+	CHECK(mm->xy_series[0].kind == RVN_MM_XY_BAR && mm->xy_series[0].count == 4 && mm->xy_series[0].values[3] == 112.0);
+	CHECK(mm->xy_series[1].kind == RVN_MM_XY_LINE && mm->xy_series[1].count == 4 && mm->xy_series[1].values[0] == 60.0);
+	CHECK(mm->width > 400.0f && mm->height > 250.0f);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "XY chart with 2 series and 4 points") != NULL);
+		Rmemory_free(out.data);
+	}
+	rvn_mm_free(mm);
+
+	/* horizontal variant */
+	mm = parse_laid(
+		"xychart-beta horizontal\n"
+		"    x-axis [Alpha, Beta, Gamma]\n"
+		"    bar [15, 42, 28]\n");
+	CHECK(mm->kind == R_MERMAID_XYCHART && mm->error == NULL && mm->xy_horizontal);
+	CHECK(mm->width > 400.0f && mm->height > 150.0f);
+	rvn_mm_free(mm);
+
+	CHECK(error_line("xychart-beta\n    bar [1, oops, 3]\n") == 2);
+	CHECK(error_line("xychart-beta\n    line [1, 2\n") == 2);
+}
+
+static void test_timeline(void) {
+	rvn_mm_t* mm = parse_laid(
+		"timeline\n"
+		"    title Platform Evolution\n"
+		"    section Foundations\n"
+		"        2023 : Core C11 Engine : Vulkan Backend\n"
+		"        2024 : Declarative XML UI\n"
+		"             : Text & Markdown Renderer\n"
+		"    section Diagrams\n"
+		"        2025 : Native Mermaid\n"
+		"             : Charts & Timelines\n");
+	CHECK(mm->kind == R_MERMAID_TIMELINE && mm->error == NULL);
+	CHECK_STR(mm->title, "Platform Evolution");
+	CHECK(mm->cluster_count == 2);
+	CHECK(mm->tl_period_count == 3);
+	CHECK(mm->tl_periods[0].event_count == 2);
+	CHECK_STR(mm->tl_periods[0].events[1], "Vulkan Backend");
+	CHECK(mm->tl_periods[1].event_count == 2);
+	CHECK(mm->tl_periods[2].section == 1 && mm->tl_periods[2].event_count == 2);
+	CHECK(mm->width > 350.0f && mm->height > 150.0f);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "timeline with 3 periods and 6 events in 2 sections") != NULL);
+		Rmemory_free(out.data);
+	}
+	rvn_mm_free(mm);
+
+	CHECK(error_line("timeline\n    : orphan event\n") == 2);
+}
+
+static void test_gitgraph(void) {
+	rvn_mm_t* mm = parse_laid(
+		"gitGraph\n"
+		"    commit id: \"init\" tag: \"v0.1\"\n"
+		"    branch develop\n"
+		"    commit id: \"parser\"\n"
+		"    commit id: \"layout\" type: HIGHLIGHT\n"
+		"    checkout main\n"
+		"    commit id: \"hotfix\" type: REVERSE\n"
+		"    merge develop id: \"rel\" tag: \"v1.0\"\n"
+		"    branch release\n"
+		"    cherry-pick id: \"hotfix\" tag: \"cp\"\n");
+	CHECK(mm->kind == R_MERMAID_GITGRAPH && mm->error == NULL);
+	CHECK(mm->git_branch_count == 3);
+	CHECK(mm->git_commit_count == 6);
+	CHECK_STR(mm->git_commits[0].id, "init");
+	CHECK_STR(mm->git_commits[0].tag, "v0.1");
+	CHECK(mm->git_commits[2].type == RVN_MM_GIT_HIGHLIGHT);
+	CHECK(mm->git_commits[3].type == RVN_MM_GIT_REVERSE);
+	CHECK(mm->git_commits[4].op == RVN_MM_GIT_OP_MERGE && mm->git_commits[4].parent2 == 2);
+	CHECK(mm->git_commits[5].op == RVN_MM_GIT_OP_CHERRY_PICK && mm->git_commits[5].parent2 == 3);
+	CHECK(mm->width > 350.0f && mm->height > 150.0f);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "git graph with 6 commits on 3 branches") != NULL);
+		Rmemory_free(out.data);
+	}
+	rvn_mm_free(mm);
+
+	/* vertical orientation */
+	mm = parse_laid("gitGraph TB:\n    commit id: \"a\"\n    branch feat\n    commit id: \"b\"\n    checkout main\n    merge feat\n");
+	CHECK(mm->kind == R_MERMAID_GITGRAPH && mm->error == NULL && mm->direction == 'T');
+	CHECK(mm->width > 150.0f && mm->height > 150.0f);
+	rvn_mm_free(mm);
+
+	CHECK(error_line("gitGraph\n    checkout missing\n") == 2);
+	CHECK(error_line("gitGraph\n    cherry-pick id: \"nope\"\n") == 2);
+}
+
+static void test_mindmap(void) {
+	rvn_mm_t* mm = parse_laid(
+		"mindmap\n"
+		"  root((Raven UI))\n"
+		"    Rendering\n"
+		"      Vulkan\n"
+		"      Direct3D 12\n"
+		"      Metal\n"
+		"    Widgets\n"
+		"      (Markdown)\n"
+		"      [Mermaid]\n"
+		"      {{Charts}}\n"
+		"    Bindings\n"
+		"      ::icon(fa fa-code)\n"
+		"      Zig\n"
+		"      Rust\n"
+		"      Python\n");
+	CHECK(mm->kind == R_MERMAID_MINDMAP && mm->error == NULL);
+	CHECK(mm->mind_node_count == 13);
+	CHECK_STR(mm->mind_nodes[0].label, "Raven UI");
+	CHECK(mm->mind_nodes[0].shape == RVN_MM_CIRCLE && mm->mind_nodes[0].parent == -1);
+	CHECK(mm->mind_nodes[1].parent == 0 && mm->mind_nodes[2].parent == 1);
+	CHECK(mm->mind_nodes[7].shape == RVN_MM_RECT);
+	CHECK(mm->mind_nodes[8].shape == RVN_MM_HEXAGON);
+	CHECK(mm->width > 350.0f && mm->height > 150.0f);
+	{
+		rvn_text_t out = { NULL, 0, 0 };
+		rvn_mm_summary(mm, &out);
+		CHECK(out.data && strstr(out.data, "mindmap with 13 nodes") != NULL);
+		Rmemory_free(out.data);
+	}
+	rvn_mm_free(mm);
+}
+
 /* ---- random texts ---- */
 
 static void test_fuzz(void) {
 	static const char* const pieces[] = {
-		"flowchart TD\n", "graph LR\n", "sequenceDiagram\n", "stateDiagram-v2\n", "pie\n", "A", "B", "C", "-->", "---", "-.->", "==>",
+		"flowchart TD\n", "graph LR\n", "sequenceDiagram\n", "stateDiagram-v2\n", "pie\n", "classDiagram\n", "erDiagram\n", "gantt\n",
+		"xychart-beta\n", "timeline\n", "gitGraph\n", "mindmap\n",
+		"A", "B", "C", "-->", "---", "-.->", "==>",
 		"--", "|", "[", "]", "(", ")", "{", "}", "{{", "((", "[(", "[/", "\\]", ">", "<", "&", ";", ":", ":::", "\"", "'", "subgraph ",
 		"end\n", "\n", " ", "text", "classDef c fill:#f00\n", "class A c\n", "style A fill:#0f0\n", "%%", "%%{init: {'theme':'dark'}}%%\n",
 		"participant ", "actor ", " as ", "->>", "-->>", "-x", "-)", "+", "-", "Note right of ", "Note over A,B", "loop ", "alt ",
 		"else ", "par ", "and ", "opt ", "rect rgb(1,2,3)\n", "autonumber\n", "activate A\n", "deactivate A\n", "[*]", "state ",
 		"<<choice>>", "<<fork>>", " {\n", "}\n", "note left of ", "end note\n", "title ", "showData", "\"x\" : 3\n", "#quot;", "<br>",
-		"accDescr {", "accTitle: ", "direction LR\n", "\xC3\xA9", "\xFF", "\t", "1", "x", "o", "~~~", "=", "."
+		"accDescr {", "accTitle: ", "direction LR\n", "\xC3\xA9", "\xFF", "\t", "1", "x", "o", "~~~", "=", ".",
+		"<|--", "*--", "o--", "..|>", "class ", "namespace ", "<<interface>>", "||--o{", "}|..||", "PK", "FK", "~T~",
+		"section ", "dateFormat YYYY-MM-DD\n", "done, ", "active, ", "crit, ", "milestone, ", "after ", "2025-01-01", "5d", "2w", ",",
+		"x-axis ", "y-axis ", "bar ", "line ", "horizontal\n", "2024 : Event A : Event B\n", ": Event C\n",
+		"commit ", "branch ", "checkout ", "merge ", "cherry-pick ", "id: \"c1\" ", "tag: \"v1\" ", "type: HIGHLIGHT ", "  ", "    "
 	};
 	rvn_mm_measure_t m = fake_measure();
 	double start = now_ms(), elapsed;
@@ -415,7 +825,7 @@ static void test_fuzz(void) {
 		rvn_mm_t* mm;
 		if (iteration % 5 == 0) {
 			/* raw bytes after a header */
-			const char* header = pieces[rnd() % 5u];
+			const char* header = pieces[rnd() % 12u];
 			length = strlen(header);
 			memcpy(text, header, length);
 			for (i = 0; i < count * 4 && length + 1 < sizeof(text); i++) text[length++] = (char)(rnd() & 0xFFu);
@@ -423,7 +833,7 @@ static void test_fuzz(void) {
 			for (i = 0; i < count; i++) {
 				const char* piece = pieces[rnd() % RVN_COUNT_OF(pieces)];
 				size_t n = strlen(piece);
-				if (i == 0) piece = pieces[rnd() % 5u], n = strlen(piece);
+				if (i == 0) piece = pieces[rnd() % 12u], n = strlen(piece);
 				if (length + n + 1 >= sizeof(text)) break;
 				memcpy(text + length, piece, n);
 				length += n;
@@ -932,6 +1342,14 @@ int main(void) {
 	RUN(test_sequence);
 	RUN(test_state);
 	RUN(test_pie);
+	RUN(test_parser_resilience);
+	RUN(test_class);
+	RUN(test_er);
+	RUN(test_gantt);
+	RUN(test_xychart);
+	RUN(test_timeline);
+	RUN(test_gitgraph);
+	RUN(test_mindmap);
 	RUN(test_fuzz);
 	RUN(test_layout);
 	RUN(test_random_graphs);

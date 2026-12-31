@@ -685,6 +685,86 @@ static float rvn_gl_port(const rvn_gl_node_t* n, int below) {
 	return below ? n->along * 0.5f : -n->along * 0.5f;
 }
 
+/* Measures a UML class box (header + optional stereotype + fields + methods). */
+static void rvn_mm_class_measure(const rvn_mm_node_t* node, const rvn_mm_measure_t* m, float k,
+	float* out_w, float* out_h, float* out_hdr_h, float* out_fld_h, float* out_mth_h) {
+	rvn_text_t tmp = { NULL, 0, 0 };
+	rvn_mm_block_t title = rvn_mm_text_block(m, node->label, 260.0f * k, R_TRUE, 1.0f, &tmp);
+	rvn_mm_block_t stereo = { 0, 0, 0 }, flds = { 0, 0, 0 }, mths = { 0, 0, 0 };
+	float px = 14.0f * k, py = 7.0f * k;
+	float w = title.w;
+	float hdr_h = rvn_maxf(title.h, m->line_height) + py * 2.0f;
+	float fld_h = 0.0f, mth_h = 0.0f;
+	if (node->stereotype && node->stereotype[0]) {
+		stereo = rvn_mm_text_block(m, node->stereotype, 260.0f * k, R_FALSE, 0.85f, &tmp);
+		w = rvn_maxf(w, stereo.w);
+		hdr_h += stereo.h + 2.0f * k;
+	}
+	if (node->fields && node->fields[0]) {
+		flds = rvn_mm_text_block(m, node->fields, 300.0f * k, R_FALSE, 0.90f, &tmp);
+		w = rvn_maxf(w, flds.w);
+		fld_h = flds.h + py * 1.6f;
+	}
+	if (node->methods && node->methods[0]) {
+		mths = rvn_mm_text_block(m, node->methods, 300.0f * k, R_FALSE, 0.90f, &tmp);
+		w = rvn_maxf(w, mths.w);
+		mth_h = mths.h + py * 1.6f;
+	}
+	rvn_free(tmp.data);
+	*out_w = rvn_maxf(w + px * 2.0f, 110.0f * k);
+	*out_h = hdr_h + fld_h + mth_h;
+	if (out_hdr_h) *out_hdr_h = hdr_h;
+	if (out_fld_h) *out_fld_h = fld_h;
+	if (out_mth_h) *out_mth_h = mth_h;
+}
+
+/* Measures an ER entity table (bold header + tab-separated attribute columns). */
+static void rvn_mm_er_measure(const rvn_mm_node_t* node, const rvn_mm_measure_t* m, float k,
+	float* out_w, float* out_h, float* out_hdr_h, float col_w[4], int* out_rows) {
+	rvn_text_t tmp = { NULL, 0, 0 };
+	rvn_mm_block_t title = rvn_mm_text_block(m, node->label, 260.0f * k, R_TRUE, 1.0f, &tmp);
+	float px = 12.0f * k, py = 7.0f * k, col_gap = 12.0f * k;
+	float row_h = m->line_height * 0.92f + 6.0f * k;
+	float hdr_h = rvn_maxf(title.h, m->line_height) + py * 2.0f;
+	float table_w = 0.0f;
+	int rows = 0, c, active_cols = 0;
+	col_w[0] = col_w[1] = col_w[2] = col_w[3] = 0.0f;
+	if (node->fields && node->fields[0]) {
+		const char* p = node->fields;
+		const char* end = p + strlen(p);
+		while (p < end) {
+			const char* nl = memchr(p, '\n', (size_t)(end - p));
+			const char* line_end = nl ? nl : end;
+			const char* seg = p;
+			for (c = 0; c < 4 && seg <= line_end; c++) {
+				const char* tab = c < 3 ? memchr(seg, '\t', (size_t)(line_end - seg)) : NULL;
+				const char* seg_end = tab ? tab : line_end;
+				if (seg_end > seg) {
+					float w = rvn_mm_width(m, seg, (int)(seg_end - seg), c == 2 ? R_TRUE : R_FALSE) * 0.88f;
+					col_w[c] = rvn_maxf(col_w[c], w);
+				}
+				if (!tab) break;
+				seg = tab + 1;
+			}
+			rows++;
+			if (!nl) break;
+			p = nl + 1;
+		}
+		for (c = 0; c < 4; c++) {
+			if (col_w[c] > 0.0f) {
+				if (active_cols > 0) table_w += col_gap;
+				table_w += col_w[c];
+				active_cols++;
+			}
+		}
+	}
+	rvn_free(tmp.data);
+	*out_w = rvn_maxf(rvn_maxf(title.w, table_w) + px * 2.0f, 110.0f * k);
+	*out_h = hdr_h + (rows > 0 ? (float)rows * row_h + 4.0f * k : 0.0f);
+	if (out_hdr_h) *out_hdr_h = hdr_h;
+	if (out_rows) *out_rows = rows;
+}
+
 void rvn_mm_layout_graph(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 	rvn_gl_t g;
 	float k = m->size / 14.0f;
@@ -730,6 +810,17 @@ void rvn_mm_layout_graph(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 		int shape = node->shape;
 		int has_text = shape != RVN_MM_START && shape != RVN_MM_END && shape != RVN_MM_BAR;
 		float max_width = shape == RVN_MM_NOTE ? 220.0f * k : 200.0f * k;
+		if (mm->kind == R_MERMAID_CLASS && shape != RVN_MM_NOTE) {
+			rvn_mm_class_measure(node, m, k, &node->w, &node->h, NULL, NULL, NULL);
+			rvn_text_append(&wrapped[i], "", 0);
+			continue;
+		}
+		if (mm->kind == R_MERMAID_ER && shape != RVN_MM_NOTE) {
+			float cols[4];
+			rvn_mm_er_measure(node, m, k, &node->w, &node->h, NULL, cols, NULL);
+			rvn_text_append(&wrapped[i], "", 0);
+			continue;
+		}
 		if (shape == RVN_MM_RHOMBUS || shape == RVN_MM_CIRCLE || shape == RVN_MM_DOUBLE_CIRCLE) max_width = 150.0f * k;
 		blocks[i] = has_text ? rvn_mm_text_block(m, node->label, max_width, R_FALSE, 1.0f, &wrapped[i]) : blocks[i];
 		if (!has_text) rvn_text_append(&wrapped[i], "", 0);
@@ -1274,8 +1365,9 @@ void rvn_mm_layout_graph(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 				item = rvn_mm_add_shape(mm, RVN_MM_CLUSTER, cl->x, cl->y, cl->w, cl->h, RVN_MM_C_CLUSTER, RVN_MM_C_CLUSTER_BORDER);
 				if (mm->kind == R_MERMAID_STATE) {
 					item->shape = RVN_MM_ROUND;
-					item->fill = RVN_MM_C_BACKGROUND;
-					item->stroke = RVN_MM_C_NODE_BORDER;
+					item->fill = cl->is_region ? RVN_MM_C_NONE : RVN_MM_C_BACKGROUND;
+					item->stroke = cl->is_region ? RVN_MM_C_CLUSTER_BORDER : RVN_MM_C_NODE_BORDER;
+					if (cl->is_region) item->line = RVN_MM_LINE_DOTTED;
 				}
 				rvn_mm_apply_style(item, &cl->style);
 				if (cl->title && cl->title[0]) {
@@ -1394,6 +1486,12 @@ void rvn_mm_layout_graph(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 			item->stroke = RVN_MM_C_LINE;
 			item->head_start = edge->head_start;
 			item->head_end = edge->head_end;
+			if (rvn_color_a(edge->style.stroke)) {
+				item->stroke = RVN_MM_C_EXPLICIT;
+				item->stroke_color = edge->style.stroke;
+			}
+			if (edge->style.stroke_width > 0.0f) item->stroke_width = edge->style.stroke_width * rvn_maxf(k, 0.5f);
+			if (edge->style.dashed) item->line = RVN_MM_LINE_DOTTED;
 		}
 		/* the texts of the links, over the lines */
 		for (e = 0; e < mm->edge_count; e++) {
@@ -1404,27 +1502,165 @@ void rvn_mm_layout_graph(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 			item = rvn_mm_add_shape(mm, RVN_MM_RECT, edge->label_x - block->w * 0.5f - 4.0f * k, edge->label_y - block->h * 0.5f - 2.0f * k,
 				block->w + 8.0f * k, block->h + 4.0f * k, RVN_MM_C_LABEL, RVN_MM_C_NONE);
 			item->stroke_width = 0.0f;
+			if (rvn_color_a(edge->style.color)) {
+				item->text = RVN_MM_C_EXPLICIT;
+				item->text_color = edge->style.color;
+			}
 			rvn_mm_item_set_text(mm, item, wrapped[n_real + e].data, -1);
+		}
+		/* optional endpoint cardinality labels (classDiagram) */
+		for (e = 0; e < mm->edge_count; e++) {
+			rvn_mm_edge_t* edge = &mm->edges[e];
+			int end_i;
+			if (edge->point_count < 2 || edge->line == RVN_MM_LINE_INVISIBLE) continue;
+			for (end_i = 0; end_i < 2; end_i++) {
+				const char* card = end_i == 0 ? edge->label_start : edge->label_end;
+				const float* a;
+				const float* b;
+				float dx, dy, len, lw, lh, px, py;
+				rvn_mm_item_t* t;
+				if (!card || !card[0]) continue;
+				a = &mm->points[(edge->first_point + (end_i == 0 ? 0u : edge->point_count - 1u)) * 2u];
+				b = &mm->points[(edge->first_point + (end_i == 0 ? 1u : edge->point_count - 2u)) * 2u];
+				dx = b[0] - a[0];
+				dy = b[1] - a[1];
+				len = sqrtf(dx * dx + dy * dy);
+				if (len < 0.001f) { dx = 0.0f; dy = 1.0f; } else { dx /= len; dy /= len; }
+				lw = rvn_mm_width(m, card, (int)strlen(card), R_FALSE) * 0.85f + 6.0f * k;
+				lh = m->line_height * 0.85f;
+				px = a[0] + dx * 18.0f * k - dy * 12.0f * k;
+				py = a[1] + dy * 18.0f * k + dx * 12.0f * k;
+				t = rvn_mm_add_text(mm, card, px - lw * 0.5f, py - lh * 0.5f, lw, lh, 0.5f, RVN_MM_C_TEXT);
+				t->text_scale = 0.85f;
+			}
 		}
 
 		/* 11. the nodes, over everything */
 		for (i = 0; i < n_real; i++) {
 			rvn_mm_node_t* node = &mm->nodes[i];
-			rvn_mm_item_t* item = rvn_mm_add_shape(mm, node->shape, node->x - node->w * 0.5f, node->y - node->h * 0.5f, node->w, node->h,
-				RVN_MM_C_NODE, RVN_MM_C_NODE_BORDER);
-			if (node->shape == RVN_MM_NOTE) {
-				item->fill = RVN_MM_C_NOTE;
-				item->stroke = RVN_MM_C_NOTE_BORDER;
-				item->text = RVN_MM_C_NOTE_TEXT;
-			} else if (node->shape == RVN_MM_START || node->shape == RVN_MM_BAR) {
-				item->fill = RVN_MM_C_LINE;
-				item->stroke = RVN_MM_C_NONE;
-			} else if (node->shape == RVN_MM_END) {
-				item->fill = RVN_MM_C_BACKGROUND;
-				item->stroke = RVN_MM_C_LINE;
+			if (mm->kind == R_MERMAID_CLASS && node->shape != RVN_MM_NOTE) {
+				float x0 = node->x - node->w * 0.5f, y0 = node->y - node->h * 0.5f;
+				float bw, bh, hdr_h, fld_h, mth_h, cy;
+				float px = 14.0f * k, py = 7.0f * k;
+				rvn_text_t tmp = { NULL, 0, 0 };
+				rvn_mm_item_t* box = rvn_mm_add_shape(mm, RVN_MM_RECT, x0, y0, node->w, node->h, RVN_MM_C_NODE, RVN_MM_C_NODE_BORDER);
+				rvn_mm_apply_style(box, &node->style);
+				rvn_mm_class_measure(node, m, k, &bw, &bh, &hdr_h, &fld_h, &mth_h);
+				cy = y0 + py;
+				if (node->stereotype && node->stereotype[0]) {
+					rvn_mm_block_t st = rvn_mm_text_block(m, node->stereotype, 260.0f * k, R_FALSE, 0.85f, &tmp);
+					rvn_mm_item_t* t = rvn_mm_add_text(mm, tmp.data, x0 + px, cy, node->w - px * 2.0f, st.h, 0.5f, RVN_MM_C_TEXT);
+					t->text_scale = 0.85f;
+					if (rvn_color_a(node->style.color)) { t->text = RVN_MM_C_EXPLICIT; t->text_color = node->style.color; }
+					cy += st.h + 2.0f * k;
+				}
+				{
+					rvn_mm_block_t tt = rvn_mm_text_block(m, node->label, 260.0f * k, R_TRUE, 1.0f, &tmp);
+					rvn_mm_item_t* t = rvn_mm_add_text(mm, tmp.data, x0 + px, cy, node->w - px * 2.0f, tt.h, 0.5f, RVN_MM_C_TEXT);
+					t->bold = 1;
+					if (rvn_color_a(node->style.color)) { t->text = RVN_MM_C_EXPLICIT; t->text_color = node->style.color; }
+				}
+				cy = y0 + hdr_h;
+				if (fld_h > 0.0f) {
+					rvn_mm_block_t fb = rvn_mm_text_block(m, node->fields, 300.0f * k, R_FALSE, 0.90f, &tmp);
+					rvn_mm_item_t* div = rvn_mm_add_line(mm, x0, cy, x0 + node->w, cy, RVN_MM_LINE_SOLID, box->stroke);
+					rvn_mm_item_t* t = rvn_mm_add_text(mm, tmp.data, x0 + px, cy + py * 0.8f, node->w - px * 2.0f, fb.h, 0.0f, RVN_MM_C_TEXT);
+					div->stroke_color = box->stroke_color;
+					div->stroke_width = 1.0f * k;
+					t->text_scale = 0.90f;
+					if (rvn_color_a(node->style.color)) { t->text = RVN_MM_C_EXPLICIT; t->text_color = node->style.color; }
+					cy += fld_h;
+				}
+				if (mth_h > 0.0f) {
+					rvn_mm_block_t mb = rvn_mm_text_block(m, node->methods, 300.0f * k, R_FALSE, 0.90f, &tmp);
+					rvn_mm_item_t* div = rvn_mm_add_line(mm, x0, cy, x0 + node->w, cy, RVN_MM_LINE_SOLID, box->stroke);
+					rvn_mm_item_t* t = rvn_mm_add_text(mm, tmp.data, x0 + px, cy + py * 0.8f, node->w - px * 2.0f, mb.h, 0.0f, RVN_MM_C_TEXT);
+					div->stroke_color = box->stroke_color;
+					div->stroke_width = 1.0f * k;
+					t->text_scale = 0.90f;
+					if (rvn_color_a(node->style.color)) { t->text = RVN_MM_C_EXPLICIT; t->text_color = node->style.color; }
+				}
+				rvn_free(tmp.data);
+				continue;
 			}
-			rvn_mm_apply_style(item, &node->style);
-			if (wrapped[i].data && wrapped[i].data[0]) rvn_mm_item_set_text(mm, item, wrapped[i].data, -1);
+			if (mm->kind == R_MERMAID_ER && node->shape != RVN_MM_NOTE) {
+				float x0 = node->x - node->w * 0.5f, y0 = node->y - node->h * 0.5f;
+				float bw, bh, hdr_h, cols[4];
+				float px = 12.0f * k, col_gap = 12.0f * k;
+				float row_h = m->line_height * 0.92f + 6.0f * k;
+				int rows = 0;
+				rvn_text_t tmp = { NULL, 0, 0 };
+				rvn_mm_item_t* box;
+				rvn_mm_item_t* hdr_bg;
+				rvn_mm_item_t* t;
+				rvn_mm_block_t tt;
+				rvn_mm_er_measure(node, m, k, &bw, &bh, &hdr_h, cols, &rows);
+				box = rvn_mm_add_shape(mm, RVN_MM_RECT, x0, y0, node->w, node->h, RVN_MM_C_BACKGROUND, RVN_MM_C_NODE_BORDER);
+				rvn_mm_apply_style(box, &node->style);
+				hdr_bg = rvn_mm_add_shape(mm, RVN_MM_RECT, x0, y0, node->w, hdr_h, RVN_MM_C_NODE, RVN_MM_C_NODE_BORDER);
+				rvn_mm_apply_style(hdr_bg, &node->style);
+				tt = rvn_mm_text_block(m, node->label, 260.0f * k, R_TRUE, 1.0f, &tmp);
+				t = rvn_mm_add_text(mm, tmp.data, x0 + px, y0 + (hdr_h - tt.h) * 0.5f, node->w - px * 2.0f, tt.h, 0.5f, RVN_MM_C_TEXT);
+				t->bold = 1;
+				if (rvn_color_a(node->style.color)) { t->text = RVN_MM_C_EXPLICIT; t->text_color = node->style.color; }
+				if (rows > 0 && node->fields) {
+					const char* p = node->fields;
+					const char* end = p + strlen(p);
+					float ry = y0 + hdr_h + 2.0f * k;
+					int r_idx = 0;
+					while (p < end) {
+						const char* nl = memchr(p, '\n', (size_t)(end - p));
+						const char* line_end = nl ? nl : end;
+						const char* seg = p;
+						float cx = x0 + px;
+						int c;
+						if (r_idx > 0) {
+							rvn_mm_item_t* sep = rvn_mm_add_line(mm, x0 + 1.0f, ry, x0 + node->w - 1.0f, ry, RVN_MM_LINE_SOLID, RVN_MM_C_CLUSTER_BORDER);
+							sep->stroke_width = 0.7f * k;
+						}
+						for (c = 0; c < 4 && seg <= line_end; c++) {
+							const char* tab = c < 3 ? memchr(seg, '\t', (size_t)(line_end - seg)) : NULL;
+							const char* seg_end = tab ? tab : line_end;
+							if (cols[c] > 0.0f) {
+								if (seg_end > seg) {
+									char* cell = rvn_strndup(seg, (size_t)(seg_end - seg));
+									rvn_mm_item_t* ct = rvn_mm_add_text(mm, cell, cx, ry + (row_h - m->line_height * 0.88f) * 0.5f,
+										cols[c] + 4.0f * k, m->line_height * 0.88f, 0.0f, c == 2 ? RVN_MM_C_ACCENT : RVN_MM_C_TEXT);
+									ct->text_scale = 0.88f;
+									if (c == 2) ct->bold = 1;
+									rvn_free(cell);
+								}
+								cx += cols[c] + col_gap;
+							}
+							if (!tab) break;
+							seg = tab + 1;
+						}
+						ry += row_h;
+						r_idx++;
+						if (!nl) break;
+						p = nl + 1;
+					}
+				}
+				rvn_free(tmp.data);
+				continue;
+			}
+			{
+				rvn_mm_item_t* item = rvn_mm_add_shape(mm, node->shape, node->x - node->w * 0.5f, node->y - node->h * 0.5f, node->w, node->h,
+					RVN_MM_C_NODE, RVN_MM_C_NODE_BORDER);
+				if (node->shape == RVN_MM_NOTE) {
+					item->fill = RVN_MM_C_NOTE;
+					item->stroke = RVN_MM_C_NOTE_BORDER;
+					item->text = RVN_MM_C_NOTE_TEXT;
+				} else if (node->shape == RVN_MM_START || node->shape == RVN_MM_BAR) {
+					item->fill = RVN_MM_C_LINE;
+					item->stroke = RVN_MM_C_NONE;
+				} else if (node->shape == RVN_MM_END) {
+					item->fill = RVN_MM_C_BACKGROUND;
+					item->stroke = RVN_MM_C_LINE;
+				}
+				rvn_mm_apply_style(item, &node->style);
+				if (wrapped[i].data && wrapped[i].data[0]) rvn_mm_item_set_text(mm, item, wrapped[i].data, -1);
+			}
 		}
 #undef RVN_GL_X
 #undef RVN_GL_Y
@@ -1612,6 +1848,10 @@ static void rvn_sq_participant(rvn_sq_t* s, int p, float top, const char* label)
 		rvn_mm_add_line(mm, c, top + 25.0f * k, c - 9.0f * k, top + 34.0f * k, RVN_MM_LINE_SOLID, RVN_MM_C_NODE_BORDER)->stroke_width = 1.4f * k;
 		rvn_mm_add_line(mm, c, top + 25.0f * k, c + 9.0f * k, top + 34.0f * k, RVN_MM_LINE_SOLID, RVN_MM_C_NODE_BORDER)->stroke_width = 1.4f * k;
 		rvn_mm_add_text(mm, s->text.data, c - w * 0.5f, top + 36.0f * k, w, block.h, 0.5f, RVN_MM_C_TEXT);
+	} else if (node->shape == RVN_MM_CYLINDER) {
+		rvn_mm_item_t* item = rvn_mm_add_shape(mm, RVN_MM_CYLINDER, c - w * 0.5f, top, w, h, RVN_MM_C_NODE, RVN_MM_C_NODE_BORDER);
+		rvn_mm_apply_style(item, &node->style);
+		rvn_mm_item_set_text(mm, item, s->text.data, -1);
 	} else {
 		rvn_mm_item_t* item = rvn_mm_add_shape(mm, RVN_MM_ROUND, c - w * 0.5f, top, w, h, RVN_MM_C_NODE, RVN_MM_C_NODE_BORDER);
 		rvn_mm_apply_style(item, &node->style);
@@ -1634,6 +1874,10 @@ void rvn_mm_layout_sequence(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 	float* gaps;
 	float* need_left;
 	float* need_right;
+	uint8_t* deferred;
+	uint8_t* destroyed;
+	float* life_start;
+	float* life_end;
 	float top = 0.0f, y, header_h = 0.0f;
 	uint32_t lifeline_first, box_first;
 	int numbering = 0, number = 1, step = 1;
@@ -1657,7 +1901,16 @@ void rvn_mm_layout_sequence(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 	gaps = (float*)rvn_calloc(sizeof(float) * (n + 1));
 	need_left = (float*)rvn_calloc(sizeof(float) * (n + 1));
 	need_right = (float*)rvn_calloc(sizeof(float) * (n + 1));
+	deferred = (uint8_t*)rvn_calloc(n);
+	destroyed = (uint8_t*)rvn_calloc(n);
+	life_start = (float*)rvn_calloc(sizeof(float) * n);
+	life_end = (float*)rvn_calloc(sizeof(float) * n);
 	reqs = (req_t*)rvn_alloc(sizeof(req_t) * (mm->event_count + 1));
+	for (e = 0; e < mm->event_count; e++) {
+		if (mm->events[e].kind == RVN_MM_EV_CREATE && mm->events[e].from >= 0 && (uint32_t)mm->events[e].from < n) {
+			deferred[mm->events[e].from] = 1;
+		}
+	}
 
 	/* the boxes of the participants */
 	for (i = 0; i < n; i++) {
@@ -1666,6 +1919,9 @@ void rvn_mm_layout_sequence(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 		if (node->shape == RVN_MM_ACTOR) {
 			s.box_w[i] = rvn_maxf(block.w + 10.0f * k, 50.0f * k);
 			s.box_h[i] = 36.0f * k + block.h;
+		} else if (node->shape == RVN_MM_CYLINDER) {
+			s.box_w[i] = rvn_maxf(block.w + 28.0f * k, 72.0f * k);
+			s.box_h[i] = rvn_maxf(block.h + 26.0f * k, 44.0f * k);
 		} else {
 			s.box_w[i] = rvn_maxf(block.w + 28.0f * k, 72.0f * k);
 			s.box_h[i] = rvn_maxf(block.h + 20.0f * k, 36.0f * k);
@@ -1775,18 +2031,44 @@ void rvn_mm_layout_sequence(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 	}
 	if (mm->cluster_count) top += m->line_height + 10.0f * k;
 
-	/* the lifelines (their end is set at the end) */
+	/* the lifelines (their start/end are finalized after events) */
 	lifeline_first = mm->item_count;
 	for (i = 0; i < n; i++) {
 		rvn_mm_item_t* item = rvn_mm_add_line(mm, s.center[i], top + header_h, s.center[i], top + header_h, RVN_MM_LINE_DOTTED, RVN_MM_C_NODE_BORDER);
 		item->stroke_width = 1.0f * k;
+		life_start[i] = top + header_h;
+		life_end[i] = -1.0f;
 	}
-	for (i = 0; i < n; i++) rvn_sq_participant(&s, (int)i, top + header_h - s.box_h[i], mm->nodes[i].label);
+	for (i = 0; i < n; i++) {
+		if (!deferred[i]) rvn_sq_participant(&s, (int)i, top + header_h - s.box_h[i], mm->nodes[i].label);
+	}
 	y = top + header_h + 18.0f * k;
 
 	for (e = 0; e < mm->event_count; e++) {
 		const rvn_mm_event_t* ev = &mm->events[e];
 		switch (ev->kind) {
+			case RVN_MM_EV_CREATE:
+				if (ev->from >= 0 && (uint32_t)ev->from < n && deferred[ev->from]) {
+					float box_top = y;
+					rvn_sq_participant(&s, ev->from, box_top, mm->nodes[ev->from].label);
+					life_start[ev->from] = box_top + s.box_h[ev->from];
+					deferred[ev->from] = 0;
+					rvn_sq_extend(&s, s.center[ev->from] - s.box_w[ev->from] * 0.5f, s.center[ev->from] + s.box_w[ev->from] * 0.5f);
+					y = box_top + s.box_h[ev->from] + 12.0f * k;
+				}
+				break;
+			case RVN_MM_EV_DESTROY:
+				if (ev->from >= 0 && (uint32_t)ev->from < n && !destroyed[ev->from]) {
+					float cx = s.center[ev->from], r = 8.0f * k;
+					while (s.depth[ev->from] > 0) rvn_sq_close_activation(&s, ev->from, y);
+					rvn_mm_add_line(mm, cx - r, y - r, cx + r, y + r, RVN_MM_LINE_SOLID, RVN_MM_C_LINE)->stroke_width = 2.0f * k;
+					rvn_mm_add_line(mm, cx - r, y + r, cx + r, y - r, RVN_MM_LINE_SOLID, RVN_MM_C_LINE)->stroke_width = 2.0f * k;
+					destroyed[ev->from] = 1;
+					life_end[ev->from] = y;
+					rvn_sq_extend(&s, cx - r, cx + r);
+					y += 16.0f * k;
+				}
+				break;
 			case RVN_MM_EV_AUTONUMBER:
 				numbering = ev->from > 0;
 				if (numbering) {
@@ -2003,13 +2285,19 @@ void rvn_mm_layout_sequence(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 	for (i = 0; i < n; i++) {
 		while (s.depth[i] > 0) rvn_sq_close_activation(&s, (int)i, y);
 	}
-	/* the participants again at the bottom, the lifelines down to them */
+	/* the participants again at the bottom (unless destroyed), the lifelines down to them */
 	for (i = 0; i < n; i++) {
 		rvn_mm_item_t* line = &mm->items[lifeline_first + i];
-		mm->points[(line->first_point + 1u) * 2u + 1u] = y;
-		rvn_sq_participant(&s, (int)i, y, mm->nodes[i].label);
+		float end_y = destroyed[i] && life_end[i] >= life_start[i] ? life_end[i] : y;
+		if (deferred[i]) {
+			rvn_sq_participant(&s, (int)i, top + header_h - s.box_h[i], mm->nodes[i].label);
+			life_start[i] = top + header_h;
+		}
+		mm->points[line->first_point * 2u + 1u] = life_start[i];
+		mm->points[(line->first_point + 1u) * 2u + 1u] = rvn_maxf(end_y, life_start[i]);
+		if (!destroyed[i]) rvn_sq_participant(&s, (int)i, y, mm->nodes[i].label);
 		mm->nodes[i].x = s.center[i];
-		mm->nodes[i].y = top + header_h - s.box_h[i] * 0.5f;
+		mm->nodes[i].y = life_start[i] - s.box_h[i] * 0.5f;
 		mm->nodes[i].w = s.box_w[i];
 		mm->nodes[i].h = s.box_h[i];
 	}
@@ -2027,6 +2315,10 @@ void rvn_mm_layout_sequence(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 	rvn_free(gaps);
 	rvn_free(need_left);
 	rvn_free(need_right);
+	rvn_free(deferred);
+	rvn_free(destroyed);
+	rvn_free(life_start);
+	rvn_free(life_end);
 	rvn_free(reqs);
 }
 
@@ -2104,6 +2396,1325 @@ void rvn_mm_layout_pie(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
 		rvn_free(label.data);
 	}
 	rvn_free(text.data);
+	rvn_mm_fit(mm, margin);
+}
+
+/* ---------------------------------------------------------------------------
+ *  Gantt charts
+ * ------------------------------------------------------------------------- */
+
+static void rvn_mm_jdn_to_ymd(int jdn, int* y, int* m, int* d) {
+	int a = jdn + 32044;
+	int b = (4 * a + 3) / 146097;
+	int c = a - (146097 * b) / 4;
+	int dd = (4 * c + 3) / 1461;
+	int e = c - (1461 * dd) / 4;
+	int mm = (5 * e + 2) / 153;
+	*d = e - (153 * mm + 2) / 5 + 1;
+	*m = mm + 3 - 12 * (mm / 10);
+	*y = 100 * b + dd - 4800 + (mm / 10);
+}
+
+static void rvn_mm_gantt_format_date(int jdn, const char* axis_fmt, double span_days, char* out, size_t cap) {
+	static const char* const months_short[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+	static const char* const months_full[12] = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
+	int y = 2025, m = 1, d = 1;
+	const char* fmt = (axis_fmt && axis_fmt[0]) ? axis_fmt : (span_days > 180.0 ? "%Y-%m" : "%b %d");
+	size_t pos = 0;
+	rvn_mm_jdn_to_ymd(jdn, &y, &m, &d);
+	if (m < 1 || m > 12) m = 1;
+	while (*fmt && pos + 1 < cap) {
+		if (*fmt == '%' && fmt[1]) {
+			char piece[32];
+			size_t n;
+			fmt++;
+			switch (*fmt) {
+				case 'Y': snprintf(piece, sizeof(piece), "%04d", y); break;
+				case 'y': snprintf(piece, sizeof(piece), "%02d", y % 100); break;
+				case 'm': snprintf(piece, sizeof(piece), "%02d", m); break;
+				case 'd': snprintf(piece, sizeof(piece), "%02d", d); break;
+				case 'b': snprintf(piece, sizeof(piece), "%s", months_short[m - 1]); break;
+				case 'B': snprintf(piece, sizeof(piece), "%s", months_full[m - 1]); break;
+				case '%': piece[0] = '%'; piece[1] = '\0'; break;
+				default: piece[0] = *fmt; piece[1] = '\0'; break;
+			}
+			n = strlen(piece);
+			if (pos + n >= cap) n = cap - 1 - pos;
+			memcpy(out + pos, piece, n);
+			pos += n;
+			fmt++;
+		} else {
+			out[pos++] = *fmt++;
+		}
+	}
+	out[pos] = '\0';
+}
+
+void rvn_mm_layout_gantt(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
+	float k = m->size / 14.0f, margin = 12.0f * k;
+	float top = 0.0f, left_w = 0.0f, chart_w, axis_h = m->line_height + 12.0f * k;
+	float row_h = rvn_maxf(m->line_height + 14.0f * k, 28.0f * k);
+	float bar_h = row_h - 8.0f * k;
+	float body_top, body_h;
+	double min_day = 1e18, max_day = -1e18, span, tick_step, tick;
+	uint32_t i, s;
+	float* bar_x0 = NULL;
+	float* bar_x1 = NULL;
+	float* bar_cy = NULL;
+	int* task_row = NULL;
+	rvn_text_t text = { NULL, 0, 0 };
+
+	/* Left gutter width for section labels */
+	if (mm->cluster_count > 0) {
+		left_w = 96.0f * k;
+		for (s = 0; s < mm->cluster_count; s++) {
+			rvn_mm_block_t b = rvn_mm_text_block(m, mm->clusters[s].title, 150.0f * k, R_TRUE, 0.92f, &text);
+			left_w = rvn_maxf(left_w, b.w + 24.0f * k);
+		}
+		left_w = rvn_minf(left_w, 180.0f * k);
+	}
+
+	if (mm->task_count == 0) {
+		chart_w = 420.0f * k;
+		if (mm->title && mm->title[0]) {
+			rvn_mm_block_t b = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+			rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, 0.0f, 0.0f, rvn_maxf(chart_w, b.w), b.h, 0.5f, RVN_MM_C_TEXT);
+			ti->bold = 1;
+			ti->text_scale = 1.15f;
+			top = b.h + 12.0f * k;
+		}
+		rvn_mm_add_shape(mm, RVN_MM_RECT, 0.0f, top, chart_w, 60.0f * k, RVN_MM_C_CLUSTER, RVN_MM_C_CLUSTER_BORDER);
+		rvn_free(text.data);
+		rvn_mm_fit(mm, margin);
+		return;
+	}
+
+	/* Compute time domain across all tasks */
+	for (i = 0; i < mm->task_count; i++) {
+		if (mm->tasks[i].start_day < min_day) min_day = mm->tasks[i].start_day;
+		if (mm->tasks[i].end_day > max_day) max_day = mm->tasks[i].end_day;
+	}
+	if (!(min_day < 1e17) || !(max_day > -1e17)) {
+		min_day = 2460677.0;
+		max_day = min_day + 7.0;
+	}
+	span = max_day - min_day;
+	if (span < 1.0) {
+		max_day = min_day + 1.0;
+		span = 1.0;
+	}
+	/* Add subtle right breathing room so end milestones don't collide with chart border */
+	max_day += rvn_maxf((float)(span * 0.04), 0.5f);
+	span = max_day - min_day;
+	chart_w = rvn_clampf((float)(span * 24.0 * k), 520.0f * k, 860.0f * k);
+
+	if (mm->title && mm->title[0]) {
+		rvn_mm_block_t b = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+		rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, left_w, 0.0f, rvn_maxf(chart_w, b.w), b.h, 0.5f, RVN_MM_C_TEXT);
+		ti->bold = 1;
+		ti->text_scale = 1.15f;
+		top = b.h + 14.0f * k;
+	}
+	body_top = top + axis_h;
+	body_h = (float)mm->task_count * row_h + 8.0f * k;
+
+	/* 1. Section background bands and left section titles */
+	if (mm->cluster_count > 0) {
+		uint32_t row_cursor = 0;
+		int band_index = 0;
+		while (row_cursor < mm->task_count) {
+			int sec = mm->tasks[row_cursor].section;
+			uint32_t run = row_cursor;
+			float y0, y1;
+			while (run < mm->task_count && mm->tasks[run].section == sec) run++;
+			y0 = body_top + (float)row_cursor * row_h;
+			y1 = body_top + (float)run * row_h;
+			if (band_index % 2 == 0) {
+				rvn_mm_item_t* band = rvn_mm_add_shape(mm, RVN_MM_RECT, 0.0f, y0, left_w + chart_w, y1 - y0, RVN_MM_C_CLUSTER, RVN_MM_C_NONE);
+				band->stroke_width = 0.0f;
+			}
+			if (row_cursor > 0) {
+				rvn_mm_item_t* sep = rvn_mm_add_line(mm, 0.0f, y0, left_w + chart_w, y0, RVN_MM_LINE_SOLID, RVN_MM_C_CLUSTER_BORDER);
+				sep->stroke_width = 0.8f * k;
+			}
+			if (sec >= 0 && (uint32_t)sec < mm->cluster_count) {
+				rvn_mm_cluster_t* cl = &mm->clusters[sec];
+				rvn_mm_block_t sb = rvn_mm_text_block(m, cl->title, left_w - 16.0f * k, R_TRUE, 0.92f, &text);
+				rvn_mm_item_t* st = rvn_mm_add_text(mm, text.data, 8.0f * k, y0 + (y1 - y0 - sb.h) * 0.5f, left_w - 16.0f * k, sb.h, 0.0f, RVN_MM_C_TEXT);
+				st->bold = 1;
+				st->text_scale = 0.92f;
+				cl->x = 0.0f;
+				cl->y = y0;
+				cl->w = left_w + chart_w;
+				cl->h = y1 - y0;
+			}
+			row_cursor = run;
+			band_index++;
+		}
+	}
+
+	/* 2. Time axis & vertical gridlines */
+	{
+		rvn_mm_item_t* axis_top = rvn_mm_add_line(mm, left_w, body_top, left_w + chart_w, body_top, RVN_MM_LINE_SOLID, RVN_MM_C_CLUSTER_BORDER);
+		rvn_mm_item_t* axis_bot = rvn_mm_add_line(mm, left_w, body_top + body_h, left_w + chart_w, body_top + body_h, RVN_MM_LINE_SOLID, RVN_MM_C_CLUSTER_BORDER);
+		rvn_mm_item_t* axis_left = rvn_mm_add_line(mm, left_w, body_top, left_w, body_top + body_h, RVN_MM_LINE_SOLID, RVN_MM_C_CLUSTER_BORDER);
+		int ticks_drawn = 0;
+		float last_label_right = -1e9f;
+		axis_top->stroke_width = 1.0f * k;
+		axis_bot->stroke_width = 1.0f * k;
+		axis_left->stroke_width = 1.0f * k;
+
+		if (span <= 10.0) tick_step = 1.0;
+		else if (span <= 21.0) tick_step = 2.0;
+		else if (span <= 60.0) tick_step = 7.0;
+		else if (span <= 140.0) tick_step = 14.0;
+		else if (span <= 380.0) tick_step = 30.0;
+		else tick_step = ceil(span / 8.0);
+		if (tick_step < 1.0) tick_step = 1.0;
+
+		tick = floor(min_day);
+		while (tick <= max_day + 0.001 && ticks_drawn < 80) {
+			float tx = left_w + (float)((tick - min_day) / span) * chart_w;
+			if (tx >= left_w - 0.5f && tx <= left_w + chart_w + 0.5f) {
+				char buf[48];
+				float lw;
+				rvn_mm_item_t* gl = rvn_mm_add_line(mm, tx, body_top, tx, body_top + body_h, RVN_MM_LINE_DOTTED, RVN_MM_C_CLUSTER_BORDER);
+				gl->stroke_width = 0.7f * k;
+				rvn_mm_gantt_format_date((int)floor(tick + 0.0001), mm->axis_format, span, buf, sizeof(buf));
+				lw = rvn_mm_width(m, buf, (int)strlen(buf), R_FALSE) * 0.82f + 4.0f * k;
+				if (tx - lw * 0.5f >= last_label_right + 6.0f * k) {
+					rvn_mm_item_t* tl = rvn_mm_add_text(mm, buf, tx - lw * 0.5f, top + 2.0f * k, lw, m->line_height * 0.85f, 0.5f, RVN_MM_C_TEXT);
+					tl->text_scale = 0.82f;
+					last_label_right = tx + lw * 0.5f;
+				}
+			}
+			tick += tick_step;
+			ticks_drawn++;
+		}
+	}
+
+	/* 3. Compute bar geometry for each task */
+	bar_x0 = (float*)rvn_alloc(sizeof(float) * mm->task_count);
+	bar_x1 = (float*)rvn_alloc(sizeof(float) * mm->task_count);
+	bar_cy = (float*)rvn_alloc(sizeof(float) * mm->task_count);
+	task_row = (int*)rvn_alloc(sizeof(int) * mm->task_count);
+	for (i = 0; i < mm->task_count; i++) {
+		const rvn_mm_gantt_task_t* t = &mm->tasks[i];
+		float x0 = left_w + (float)((t->start_day - min_day) / span) * chart_w;
+		float x1 = left_w + (float)((t->end_day - min_day) / span) * chart_w;
+		float cy = body_top + 4.0f * k + ((float)i + 0.5f) * row_h;
+		if ((t->flags & RVN_MM_GANTT_MILESTONE) == 0 && x1 - x0 < 6.0f * k) x1 = x0 + 6.0f * k;
+		bar_x0[i] = x0;
+		bar_x1[i] = x1;
+		bar_cy[i] = cy;
+		task_row[i] = (int)i;
+	}
+
+	/* 4. Dependency connectors (drawn behind task bars) */
+	for (i = 0; i < mm->edge_count; i++) {
+		const rvn_mm_edge_t* e = &mm->edges[i];
+		if (e->from < 0 || e->to < 0 || (uint32_t)e->from >= mm->task_count || (uint32_t)e->to >= mm->task_count) continue;
+		{
+			float sx = bar_x1[e->from];
+			float sy = bar_cy[e->from];
+			float tx = bar_x0[e->to];
+			float ty = bar_cy[e->to];
+			float jog = 8.0f * k;
+			uint32_t start = mm->point_count;
+			rvn_mm_item_t* path;
+			if (mm->tasks[e->from].flags & RVN_MM_GANTT_MILESTONE) sx += bar_h * 0.42f;
+			if (mm->tasks[e->to].flags & RVN_MM_GANTT_MILESTONE) tx -= bar_h * 0.42f;
+			rvn_mm_add_point(mm, sx, sy);
+			if (tx >= sx + jog) {
+				float midx = sx + (tx - sx) * 0.5f;
+				rvn_mm_add_point(mm, midx, sy);
+				rvn_mm_add_point(mm, midx, ty);
+			} else {
+				float midy = sy + (ty >= sy ? row_h * 0.5f : -row_h * 0.5f);
+				rvn_mm_add_point(mm, sx + jog, sy);
+				rvn_mm_add_point(mm, sx + jog, midy);
+				rvn_mm_add_point(mm, tx - jog, midy);
+				rvn_mm_add_point(mm, tx - jog, ty);
+			}
+			rvn_mm_add_point(mm, tx, ty);
+			path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+			path->first_point = start;
+			path->point_count = mm->point_count - start;
+			path->line = RVN_MM_LINE_SOLID;
+			path->stroke = RVN_MM_C_LINE;
+			path->stroke_width = 1.0f * k;
+			path->head_end = RVN_MM_HEAD_ARROW;
+			mm->edges[i].first_point = start;
+			mm->edges[i].point_count = path->point_count;
+		}
+	}
+
+	/* 5. Task bars, milestones, and labels */
+	{
+		int has_done = 0, has_active = 0, has_crit = 0, has_mile = 0;
+		for (i = 0; i < mm->task_count; i++) {
+			const rvn_mm_gantt_task_t* t = &mm->tasks[i];
+			float x0 = bar_x0[i], x1 = bar_x1[i], cy = bar_cy[i];
+			float bw = x1 - x0;
+			float lw = rvn_mm_width(m, t->label, (int)strlen(t->label), R_FALSE) * 0.88f;
+			uint8_t fill = RVN_MM_C_NODE, stroke = RVN_MM_C_NODE_BORDER, text_c = RVN_MM_C_TEXT;
+			float sw = 1.1f * k;
+			if (t->flags & RVN_MM_GANTT_DONE) {
+				has_done = 1;
+				fill = RVN_MM_C_CLUSTER;
+				stroke = RVN_MM_C_CLUSTER_BORDER;
+			}
+			if (t->flags & RVN_MM_GANTT_ACTIVE) {
+				has_active = 1;
+				fill = RVN_MM_C_ACCENT;
+				stroke = RVN_MM_C_ACCENT;
+				text_c = RVN_MM_C_ACCENT_TEXT;
+			}
+			if (t->flags & RVN_MM_GANTT_CRIT) {
+				has_crit = 1;
+				fill = RVN_MM_C_ERROR;
+				stroke = RVN_MM_C_ERROR_BORDER;
+				text_c = RVN_MM_C_ERROR_TEXT;
+				sw = 1.8f * k;
+			}
+			if (t->flags & RVN_MM_GANTT_MILESTONE) {
+				float ms = bar_h * 0.86f;
+				rvn_mm_item_t* dia;
+				rvn_mm_item_t* lbl;
+				has_mile = 1;
+				dia = rvn_mm_add_shape(mm, RVN_MM_RHOMBUS, x0 - ms * 0.5f, cy - ms * 0.5f, ms, ms,
+					(t->flags & RVN_MM_GANTT_CRIT) ? RVN_MM_C_ERROR_BORDER : RVN_MM_C_ACCENT,
+					(t->flags & RVN_MM_GANTT_CRIT) ? RVN_MM_C_ERROR_BORDER : RVN_MM_C_NODE_BORDER);
+				dia->stroke_width = 1.4f * k;
+				lbl = rvn_mm_add_text(mm, t->label, x0 + ms * 0.5f + 8.0f * k, cy - m->line_height * 0.44f, lw + 6.0f * k, m->line_height * 0.88f, 0.0f, RVN_MM_C_TEXT);
+				lbl->text_scale = 0.88f;
+				lbl->bold = 1;
+				if (i < mm->node_count) {
+					mm->nodes[i].x = x0;
+					mm->nodes[i].y = cy;
+					mm->nodes[i].w = ms;
+					mm->nodes[i].h = ms;
+				}
+			} else {
+				rvn_mm_item_t* bar = rvn_mm_add_shape(mm, RVN_MM_ROUND, x0, cy - bar_h * 0.5f, bw, bar_h, fill, stroke);
+				bar->stroke_width = sw;
+				if (bw >= lw + 16.0f * k) {
+					rvn_mm_item_t* lbl = rvn_mm_add_text(mm, t->label, x0 + 6.0f * k, cy - m->line_height * 0.44f, bw - 12.0f * k, m->line_height * 0.88f, 0.5f, text_c);
+					lbl->text_scale = 0.88f;
+				} else {
+					rvn_mm_item_t* lbl = rvn_mm_add_text(mm, t->label, x1 + 8.0f * k, cy - m->line_height * 0.44f, lw + 6.0f * k, m->line_height * 0.88f, 0.0f, RVN_MM_C_TEXT);
+					lbl->text_scale = 0.88f;
+				}
+				if (i < mm->node_count) {
+					mm->nodes[i].x = (x0 + x1) * 0.5f;
+					mm->nodes[i].y = cy;
+					mm->nodes[i].w = bw;
+					mm->nodes[i].h = bar_h;
+				}
+			}
+		}
+
+		/* 6. Compact legend below chart when status tags are present */
+		if (has_done || has_active || has_crit || has_mile) {
+			float ly = body_top + body_h + 12.0f * k;
+			float lx = left_w;
+			float sw_sz = 11.0f * k;
+			struct { int show; const char* name; uint8_t shape; uint8_t fill; uint8_t stroke; } keys[4] = {
+				{ has_done, "Done", RVN_MM_ROUND, RVN_MM_C_CLUSTER, RVN_MM_C_CLUSTER_BORDER },
+				{ has_active, "Active", RVN_MM_ROUND, RVN_MM_C_ACCENT, RVN_MM_C_ACCENT },
+				{ has_crit, "Critical", RVN_MM_ROUND, RVN_MM_C_ERROR, RVN_MM_C_ERROR_BORDER },
+				{ has_mile, "Milestone", RVN_MM_RHOMBUS, RVN_MM_C_ACCENT, RVN_MM_C_NODE_BORDER }
+			};
+			int ki;
+			for (ki = 0; ki < 4; ki++) {
+				float kw;
+				rvn_mm_item_t* sym;
+				rvn_mm_item_t* kt;
+				if (!keys[ki].show) continue;
+				sym = rvn_mm_add_shape(mm, keys[ki].shape, lx, ly + (m->line_height * 0.82f - sw_sz) * 0.5f, sw_sz, sw_sz, keys[ki].fill, keys[ki].stroke);
+				sym->stroke_width = 1.2f * k;
+				kw = rvn_mm_width(m, keys[ki].name, (int)strlen(keys[ki].name), R_FALSE) * 0.82f + 4.0f * k;
+				kt = rvn_mm_add_text(mm, keys[ki].name, lx + sw_sz + 5.0f * k, ly, kw, m->line_height * 0.82f, 0.0f, RVN_MM_C_TEXT);
+				kt->text_scale = 0.82f;
+				lx += sw_sz + kw + 18.0f * k;
+			}
+		}
+	}
+
+	rvn_free(bar_x0);
+	rvn_free(bar_x1);
+	rvn_free(bar_cy);
+	rvn_free(task_row);
+	rvn_free(text.data);
+	rvn_mm_fit(mm, margin);
+}
+
+/* ---------------------------------------------------------------------------
+ *  XY charts (xychart-beta / xychart)
+ * ------------------------------------------------------------------------- */
+
+static double rvn_mm_nice_step(double range, int target_ticks) {
+	double raw, mag, norm, nice;
+	if (!(range > 0.0) || target_ticks <= 0) return 1.0;
+	raw = range / (double)target_ticks;
+	mag = pow(10.0, floor(log10(raw)));
+	if (!(mag > 0.0)) mag = 1.0;
+	norm = raw / mag;
+	if (norm <= 1.0) nice = 1.0;
+	else if (norm <= 2.0) nice = 2.0;
+	else if (norm <= 2.5) nice = 2.5;
+	else if (norm <= 5.0) nice = 5.0;
+	else nice = 10.0;
+	return nice * mag;
+}
+
+static void rvn_mm_xy_format_num(double v, char* out, size_t cap) {
+	double a = fabs(v);
+	if (a < 1e-9) { snprintf(out, cap, "0"); return; }
+	if (a >= 1e6) snprintf(out, cap, "%.3gM", v / 1e6);
+	else if (a >= 1e4 && fabs(v - floor(v + 0.5)) < 1e-6) snprintf(out, cap, "%.4gk", v / 1e3);
+	else snprintf(out, cap, "%.5g", v);
+}
+
+void rvn_mm_layout_xychart(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
+	float k = m->size / 14.0f, margin = 12.0f * k;
+	float top = 0.0f, left_w = 56.0f * k, plot_w, plot_h;
+	uint32_t i, s, num_pts = mm->xy_x_cat_count, bar_series = 0;
+	double vmin = 1e30, vmax = -1e30, step, v;
+	int has_bar = 0, ticks = 0;
+	rvn_text_t text = { NULL, 0, 0 };
+
+	for (s = 0; s < mm->xy_series_count; s++) {
+		if (mm->xy_series[s].count > num_pts) num_pts = mm->xy_series[s].count;
+		if (mm->xy_series[s].kind == RVN_MM_XY_BAR) { has_bar = 1; bar_series++; }
+		for (i = 0; i < mm->xy_series[s].count; i++) {
+			double val = mm->xy_series[s].values[i];
+			if (val < vmin) vmin = val;
+			if (val > vmax) vmax = val;
+		}
+	}
+	if (mm->xy_y_has_range) {
+		vmin = mm->xy_y_min;
+		vmax = mm->xy_y_max;
+		if (vmin > vmax) { double tmp = vmin; vmin = vmax; vmax = tmp; }
+	} else {
+		if (!(vmin < 1e29) || !(vmax > -1e29)) { vmin = 0.0; vmax = 100.0; }
+		if (has_bar && vmin > 0.0) vmin = 0.0;
+		if (has_bar && vmax < 0.0) vmax = 0.0;
+		if (vmax - vmin < 1e-9) { vmax = vmin + 1.0; }
+		step = rvn_mm_nice_step(vmax - vmin, 5);
+		vmin = floor(vmin / step) * step;
+		vmax = ceil(vmax / step) * step;
+	}
+	if (vmax - vmin < 1e-9) vmax = vmin + 1.0;
+	step = rvn_mm_nice_step(vmax - vmin, 5);
+	if (step <= 0.0) step = (vmax - vmin) / 5.0;
+
+	if (!mm->xy_horizontal) {
+		/* Vertical orientation (standard): categories on X, values on Y */
+		float plot_x, plot_y, y_zero, slot_w;
+		uint32_t bar_idx = 0;
+		/* Measure widest Y tick label for left gutter */
+		for (v = vmin; v <= vmax + step * 0.01 && ticks < 20; v += step, ticks++) {
+			char buf[32];
+			float lw;
+			rvn_mm_xy_format_num(v, buf, sizeof(buf));
+			lw = rvn_mm_width(m, buf, (int)strlen(buf), R_FALSE) * 0.85f + 16.0f * k;
+			left_w = rvn_maxf(left_w, lw);
+		}
+		if (mm->xy_y_title && mm->xy_y_title[0]) left_w += m->line_height * 0.95f + 8.0f * k;
+		plot_w = rvn_clampf((float)(num_pts > 0 ? num_pts : 5u) * 56.0f * k, 460.0f * k, 760.0f * k);
+		plot_h = 260.0f * k;
+		plot_x = left_w;
+
+		if (mm->title && mm->title[0]) {
+			rvn_mm_block_t tb = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+			rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, plot_x, 0.0f, rvn_maxf(plot_w, tb.w), tb.h, 0.5f, RVN_MM_C_TEXT);
+			ti->bold = 1;
+			ti->text_scale = 1.15f;
+			top = tb.h + 14.0f * k;
+		}
+		/* Optional Y-axis subtitle placed neatly above the Y axis */
+		if (mm->xy_y_title && mm->xy_y_title[0]) {
+			rvn_mm_block_t yb = rvn_mm_text_block(m, mm->xy_y_title, 220.0f * k, R_FALSE, 0.85f, &text);
+			rvn_mm_item_t* yi = rvn_mm_add_text(mm, text.data, 0.0f, top, left_w + 80.0f * k, yb.h, 0.0f, RVN_MM_C_TEXT);
+			yi->text_scale = 0.85f;
+			top += yb.h + 6.0f * k;
+		}
+		plot_y = top;
+
+		/* Plot frame background */
+		{
+			rvn_mm_item_t* bg = rvn_mm_add_shape(mm, RVN_MM_RECT, plot_x, plot_y, plot_w, plot_h, RVN_MM_C_CLUSTER, RVN_MM_C_NONE);
+			bg->stroke_width = 0.0f;
+		}
+
+		/* Horizontal gridlines + Y tick labels */
+		ticks = 0;
+		for (v = ceil(vmin / step - 1e-9) * step; v <= vmax + step * 0.01 && ticks < 20; v += step, ticks++) {
+			float frac = (float)((v - vmin) / (vmax - vmin));
+			float py = plot_y + plot_h * (1.0f - frac);
+			char buf[32];
+			rvn_mm_item_t* gl;
+			rvn_mm_item_t* tl;
+			if (py < plot_y - 1.0f || py > plot_y + plot_h + 1.0f) continue;
+			gl = rvn_mm_add_line(mm, plot_x, py, plot_x + plot_w, py, RVN_MM_LINE_DOTTED, RVN_MM_C_CLUSTER_BORDER);
+			gl->stroke_width = 0.8f * k;
+			rvn_mm_xy_format_num(v, buf, sizeof(buf));
+			tl = rvn_mm_add_text(mm, buf, 0.0f, py - m->line_height * 0.42f, plot_x - 8.0f * k, m->line_height * 0.85f, 1.0f, RVN_MM_C_TEXT);
+			tl->text_scale = 0.84f;
+		}
+
+		/* Solid axes */
+		rvn_mm_add_line(mm, plot_x, plot_y, plot_x, plot_y + plot_h, RVN_MM_LINE_SOLID, RVN_MM_C_LINE)->stroke_width = 1.2f * k;
+		rvn_mm_add_line(mm, plot_x, plot_y + plot_h, plot_x + plot_w, plot_y + plot_h, RVN_MM_LINE_SOLID, RVN_MM_C_LINE)->stroke_width = 1.2f * k;
+
+		y_zero = plot_y + plot_h * (1.0f - rvn_clampf((float)((0.0 - vmin) / (vmax - vmin)), 0.0f, 1.0f));
+		slot_w = num_pts > 0 ? plot_w / (float)num_pts : plot_w;
+
+		/* Bar series first (behind lines) */
+		for (s = 0; s < mm->xy_series_count; s++) {
+			const rvn_mm_xy_series_t* ser = &mm->xy_series[s];
+			uint8_t col = (uint8_t)(RVN_MM_C_SLICE + (s % 12u));
+			float group_w, bw;
+			if (ser->kind != RVN_MM_XY_BAR) continue;
+			group_w = slot_w * 0.68f;
+			bw = bar_series > 0 ? rvn_maxf(group_w / (float)bar_series - 2.0f * k, 4.0f * k) : group_w;
+			for (i = 0; i < ser->count; i++) {
+				float cx = plot_x + ((float)i + 0.5f) * slot_w;
+				float bx = cx - group_w * 0.5f + (float)bar_idx * (group_w / (float)bar_series) + 1.0f * k;
+				float frac = rvn_clampf((float)((ser->values[i] - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+				float py = plot_y + plot_h * (1.0f - frac);
+				float ry = rvn_minf(py, y_zero);
+				float rh = rvn_maxf(fabsf(y_zero - py), 2.0f * k);
+				rvn_mm_item_t* bar = rvn_mm_add_shape(mm, RVN_MM_ROUND, bx, ry, bw, rh, col, RVN_MM_C_BACKGROUND);
+				bar->stroke_width = 0.8f * k;
+			}
+			bar_idx++;
+		}
+
+		/* Line series on top of bars */
+		for (s = 0; s < mm->xy_series_count; s++) {
+			const rvn_mm_xy_series_t* ser = &mm->xy_series[s];
+			uint8_t col = (uint8_t)(RVN_MM_C_SLICE + (s % 12u));
+			uint32_t start;
+			rvn_mm_item_t* path;
+			if (ser->kind != RVN_MM_XY_LINE || ser->count == 0) continue;
+			start = mm->point_count;
+			for (i = 0; i < ser->count; i++) {
+				float cx = plot_x + ((float)i + 0.5f) * slot_w;
+				float frac = rvn_clampf((float)((ser->values[i] - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+				float py = plot_y + plot_h * (1.0f - frac);
+				rvn_mm_add_point(mm, cx, py);
+			}
+			if (ser->count >= 2) {
+				path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+				path->first_point = start;
+				path->point_count = ser->count;
+				path->line = RVN_MM_LINE_SOLID;
+				path->stroke = col;
+				path->stroke_width = 2.4f * k;
+			}
+			for (i = 0; i < ser->count; i++) {
+				float cx = plot_x + ((float)i + 0.5f) * slot_w;
+				float frac = rvn_clampf((float)((ser->values[i] - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+				float py = plot_y + plot_h * (1.0f - frac);
+				float d = 8.0f * k;
+				rvn_mm_item_t* dot = rvn_mm_add_shape(mm, RVN_MM_CIRCLE, cx - d * 0.5f, py - d * 0.5f, d, d, col, RVN_MM_C_BACKGROUND);
+				dot->stroke_width = 1.5f * k;
+			}
+		}
+
+		/* X-axis ticks & labels */
+		{
+			float last_right = -1e9f;
+			float label_y = plot_y + plot_h + 7.0f * k;
+			for (i = 0; i < num_pts; i++) {
+				float cx = plot_x + ((float)i + 0.5f) * slot_w;
+				char num_buf[32];
+				const char* lbl = NULL;
+				float lw;
+				rvn_mm_add_line(mm, cx, plot_y + plot_h, cx, plot_y + plot_h + 4.0f * k, RVN_MM_LINE_SOLID, RVN_MM_C_LINE)->stroke_width = 1.0f * k;
+				if (i < mm->xy_x_cat_count && mm->xy_x_cats[i]) {
+					lbl = mm->xy_x_cats[i];
+				} else if (mm->xy_x_has_range && num_pts > 1) {
+					double xv = mm->xy_x_min + (mm->xy_x_max - mm->xy_x_min) * (double)i / (double)(num_pts - 1);
+					rvn_mm_xy_format_num(xv, num_buf, sizeof(num_buf));
+					lbl = num_buf;
+				} else {
+					snprintf(num_buf, sizeof(num_buf), "%u", i + 1u);
+					lbl = num_buf;
+				}
+				lw = rvn_mm_width(m, lbl, (int)strlen(lbl), R_FALSE) * 0.84f + 4.0f * k;
+				if (cx - lw * 0.5f >= last_right + 4.0f * k) {
+					rvn_mm_item_t* xl = rvn_mm_add_text(mm, lbl, cx - lw * 0.5f, label_y, lw, m->line_height * 0.84f, 0.5f, RVN_MM_C_TEXT);
+					xl->text_scale = 0.84f;
+					last_right = cx + lw * 0.5f;
+				}
+			}
+			label_y += m->line_height * 0.9f + 6.0f * k;
+			if (mm->xy_x_title && mm->xy_x_title[0]) {
+				rvn_mm_block_t xb = rvn_mm_text_block(m, mm->xy_x_title, 0.0f, R_TRUE, 0.90f, &text);
+				rvn_mm_item_t* xt = rvn_mm_add_text(mm, text.data, plot_x, label_y, plot_w, xb.h, 0.5f, RVN_MM_C_TEXT);
+				xt->bold = 1;
+				xt->text_scale = 0.90f;
+				label_y += xb.h + 8.0f * k;
+			}
+			/* Legend when >1 series or custom labels exist */
+			if (mm->xy_series_count > 1 || (mm->xy_series_count == 1 && mm->xy_series[0].label)) {
+				float lx = plot_x;
+				for (s = 0; s < mm->xy_series_count; s++) {
+					char def[32];
+					const char* sname = (mm->xy_series[s].label && mm->xy_series[s].label[0]) ? mm->xy_series[s].label :
+						(snprintf(def, sizeof(def), "%s %u", mm->xy_series[s].kind == RVN_MM_XY_LINE ? "Line" : "Bar", s + 1u), def);
+					uint8_t col = (uint8_t)(RVN_MM_C_SLICE + (s % 12u));
+					float lw = rvn_mm_width(m, sname, (int)strlen(sname), R_FALSE) * 0.82f + 4.0f * k;
+					if (mm->xy_series[s].kind == RVN_MM_XY_LINE) {
+						float cy = label_y + m->line_height * 0.41f;
+						rvn_mm_add_line(mm, lx, cy, lx + 14.0f * k, cy, RVN_MM_LINE_SOLID, col)->stroke_width = 2.2f * k;
+						rvn_mm_add_shape(mm, RVN_MM_CIRCLE, lx + 4.0f * k, cy - 3.0f * k, 6.0f * k, 6.0f * k, col, RVN_MM_C_BACKGROUND)->stroke_width = 1.0f * k;
+					} else {
+						rvn_mm_add_shape(mm, RVN_MM_ROUND, lx, label_y + 2.0f * k, 12.0f * k, 11.0f * k, col, RVN_MM_C_NONE)->stroke_width = 0.0f;
+					}
+					rvn_mm_add_text(mm, sname, lx + 18.0f * k, label_y, lw, m->line_height * 0.82f, 0.0f, RVN_MM_C_TEXT)->text_scale = 0.82f;
+					lx += 18.0f * k + lw + 16.0f * k;
+				}
+			}
+		}
+		for (s = 0; s < mm->xy_series_count && s < mm->node_count; s++) {
+			mm->nodes[s].x = plot_x + plot_w * 0.5f;
+			mm->nodes[s].y = plot_y + plot_h * 0.5f;
+			mm->nodes[s].w = plot_w;
+			mm->nodes[s].h = plot_h;
+		}
+	} else {
+		/* Horizontal orientation: categories top-to-bottom on Y, values left-to-right on X */
+		float plot_x, plot_y, x_zero, slot_h;
+		uint32_t bar_idx = 0;
+		left_w = 72.0f * k;
+		for (i = 0; i < mm->xy_x_cat_count; i++) {
+			float lw = rvn_mm_width(m, mm->xy_x_cats[i], (int)strlen(mm->xy_x_cats[i]), R_FALSE) * 0.86f + 16.0f * k;
+			left_w = rvn_maxf(left_w, lw);
+		}
+		left_w = rvn_minf(left_w, 160.0f * k);
+		plot_w = 500.0f * k;
+		plot_h = rvn_clampf((float)(num_pts > 0 ? num_pts : 5u) * 38.0f * k, 200.0f * k, 520.0f * k);
+		plot_x = left_w;
+
+		if (mm->title && mm->title[0]) {
+			rvn_mm_block_t tb = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+			rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, plot_x, 0.0f, rvn_maxf(plot_w, tb.w), tb.h, 0.5f, RVN_MM_C_TEXT);
+			ti->bold = 1;
+			ti->text_scale = 1.15f;
+			top = tb.h + 14.0f * k;
+		}
+		plot_y = top;
+		rvn_mm_add_shape(mm, RVN_MM_RECT, plot_x, plot_y, plot_w, plot_h, RVN_MM_C_CLUSTER, RVN_MM_C_NONE)->stroke_width = 0.0f;
+
+		ticks = 0;
+		for (v = ceil(vmin / step - 1e-9) * step; v <= vmax + step * 0.01 && ticks < 20; v += step, ticks++) {
+			float frac = (float)((v - vmin) / (vmax - vmin));
+			float px = plot_x + plot_w * frac;
+			char buf[32];
+			float lw;
+			if (px < plot_x - 1.0f || px > plot_x + plot_w + 1.0f) continue;
+			rvn_mm_add_line(mm, px, plot_y, px, plot_y + plot_h, RVN_MM_LINE_DOTTED, RVN_MM_C_CLUSTER_BORDER)->stroke_width = 0.8f * k;
+			rvn_mm_xy_format_num(v, buf, sizeof(buf));
+			lw = rvn_mm_width(m, buf, (int)strlen(buf), R_FALSE) * 0.84f + 4.0f * k;
+			rvn_mm_add_text(mm, buf, px - lw * 0.5f, plot_y + plot_h + 6.0f * k, lw, m->line_height * 0.84f, 0.5f, RVN_MM_C_TEXT)->text_scale = 0.84f;
+		}
+		rvn_mm_add_line(mm, plot_x, plot_y, plot_x, plot_y + plot_h, RVN_MM_LINE_SOLID, RVN_MM_C_LINE)->stroke_width = 1.2f * k;
+		rvn_mm_add_line(mm, plot_x, plot_y + plot_h, plot_x + plot_w, plot_y + plot_h, RVN_MM_LINE_SOLID, RVN_MM_C_LINE)->stroke_width = 1.2f * k;
+
+		x_zero = plot_x + plot_w * rvn_clampf((float)((0.0 - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+		slot_h = num_pts > 0 ? plot_h / (float)num_pts : plot_h;
+		for (i = 0; i < num_pts; i++) {
+			float cy = plot_y + ((float)i + 0.5f) * slot_h;
+			char num_buf[32];
+			const char* lbl = (i < mm->xy_x_cat_count && mm->xy_x_cats[i]) ? mm->xy_x_cats[i] : (snprintf(num_buf, sizeof(num_buf), "%u", i + 1u), num_buf);
+			rvn_mm_add_text(mm, lbl, 0.0f, cy - m->line_height * 0.42f, plot_x - 8.0f * k, m->line_height * 0.85f, 1.0f, RVN_MM_C_TEXT)->text_scale = 0.85f;
+		}
+		for (s = 0; s < mm->xy_series_count; s++) {
+			const rvn_mm_xy_series_t* ser = &mm->xy_series[s];
+			uint8_t col = (uint8_t)(RVN_MM_C_SLICE + (s % 12u));
+			if (ser->kind == RVN_MM_XY_BAR) {
+				float group_h = slot_h * 0.68f;
+				float bh = bar_series > 0 ? rvn_maxf(group_h / (float)bar_series - 2.0f * k, 4.0f * k) : group_h;
+				for (i = 0; i < ser->count; i++) {
+					float cy = plot_y + ((float)i + 0.5f) * slot_h;
+					float by = cy - group_h * 0.5f + (float)bar_idx * (group_h / (float)bar_series) + 1.0f * k;
+					float frac = rvn_clampf((float)((ser->values[i] - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+					float px = plot_x + plot_w * frac;
+					float rx = rvn_minf(px, x_zero);
+					float rw = rvn_maxf(fabsf(px - x_zero), 2.0f * k);
+					rvn_mm_add_shape(mm, RVN_MM_ROUND, rx, by, rw, bh, col, RVN_MM_C_BACKGROUND)->stroke_width = 0.8f * k;
+				}
+				bar_idx++;
+			} else if (ser->count > 0) {
+				uint32_t start = mm->point_count;
+				for (i = 0; i < ser->count; i++) {
+					float cy = plot_y + ((float)i + 0.5f) * slot_h;
+					float frac = rvn_clampf((float)((ser->values[i] - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+					rvn_mm_add_point(mm, plot_x + plot_w * frac, cy);
+				}
+				if (ser->count >= 2) {
+					rvn_mm_item_t* path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+					path->first_point = start;
+					path->point_count = ser->count;
+					path->line = RVN_MM_LINE_SOLID;
+					path->stroke = col;
+					path->stroke_width = 2.4f * k;
+				}
+				for (i = 0; i < ser->count; i++) {
+					float cy = plot_y + ((float)i + 0.5f) * slot_h;
+					float frac = rvn_clampf((float)((ser->values[i] - vmin) / (vmax - vmin)), 0.0f, 1.0f);
+					float d = 8.0f * k;
+					rvn_mm_add_shape(mm, RVN_MM_CIRCLE, plot_x + plot_w * frac - d * 0.5f, cy - d * 0.5f, d, d, col, RVN_MM_C_BACKGROUND)->stroke_width = 1.5f * k;
+				}
+			}
+		}
+		if (mm->xy_y_title && mm->xy_y_title[0]) {
+			rvn_mm_block_t yb = rvn_mm_text_block(m, mm->xy_y_title, 0.0f, R_TRUE, 0.90f, &text);
+			rvn_mm_item_t* yt = rvn_mm_add_text(mm, text.data, plot_x, plot_y + plot_h + m->line_height + 12.0f * k, plot_w, yb.h, 0.5f, RVN_MM_C_TEXT);
+			yt->bold = 1;
+			yt->text_scale = 0.90f;
+		}
+	}
+
+	rvn_free(text.data);
+	rvn_mm_fit(mm, margin);
+}
+
+/* ---------------------------------------------------------------------------
+ *  Timelines
+ * ------------------------------------------------------------------------- */
+
+void rvn_mm_layout_timeline(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
+	float k = m->size / 14.0f, margin = 12.0f * k;
+	float top = 0.0f, gap = 18.0f * k, col_x = 0.0f;
+	float spine_y, period_y, events_top;
+	float* col_w = NULL;
+	float* col_left = NULL;
+	float* period_h = NULL;
+	float max_period_h = m->line_height + 18.0f * k;
+	int has_sections = mm->cluster_count > 0;
+	uint32_t i, j;
+	rvn_text_t text = { NULL, 0, 0 };
+
+	if (mm->tl_period_count == 0) {
+		if (mm->title && mm->title[0]) {
+			rvn_mm_block_t b = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+			rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, 0.0f, 0.0f, rvn_maxf(320.0f * k, b.w), b.h, 0.5f, RVN_MM_C_TEXT);
+			ti->bold = 1;
+			ti->text_scale = 1.15f;
+		}
+		rvn_free(text.data);
+		rvn_mm_fit(mm, margin);
+		return;
+	}
+
+	col_w = (float*)rvn_alloc(sizeof(float) * mm->tl_period_count);
+	col_left = (float*)rvn_alloc(sizeof(float) * mm->tl_period_count);
+	period_h = (float*)rvn_alloc(sizeof(float) * mm->tl_period_count);
+
+	/* Measure each column width & period box height */
+	for (i = 0; i < mm->tl_period_count; i++) {
+		const rvn_mm_tl_period_t* p = &mm->tl_periods[i];
+		rvn_mm_block_t pb = rvn_mm_text_block(m, p->label, 180.0f * k, R_TRUE, 0.96f, &text);
+		float w = rvn_maxf(pb.w + 28.0f * k, 130.0f * k);
+		for (j = 0; j < p->event_count; j++) {
+			rvn_mm_block_t eb = rvn_mm_text_block(m, p->events[j], 180.0f * k, R_FALSE, 0.88f, &text);
+			w = rvn_maxf(w, eb.w + 24.0f * k);
+		}
+		col_w[i] = rvn_minf(w, 210.0f * k);
+		col_left[i] = col_x;
+		col_x += col_w[i] + gap;
+		period_h[i] = pb.h + 16.0f * k;
+		max_period_h = rvn_maxf(max_period_h, period_h[i]);
+	}
+	col_x -= gap;
+
+	/* Title */
+	if (mm->title && mm->title[0]) {
+		rvn_mm_block_t tb = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+		rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, 0.0f, 0.0f, rvn_maxf(col_x, tb.w), tb.h, 0.5f, RVN_MM_C_TEXT);
+		ti->bold = 1;
+		ti->text_scale = 1.15f;
+		top = tb.h + 16.0f * k;
+	}
+
+	/* Section header banners spanning consecutive periods in the same section */
+	if (has_sections) {
+		float sec_h = m->line_height + 14.0f * k;
+		uint32_t cur = 0;
+		while (cur < mm->tl_period_count) {
+			int sec = mm->tl_periods[cur].section;
+			uint32_t run = cur;
+			while (run < mm->tl_period_count && mm->tl_periods[run].section == sec) run++;
+			if (sec >= 0 && (uint32_t)sec < mm->cluster_count) {
+				float sx = col_left[cur];
+				float sw = (col_left[run - 1] + col_w[run - 1]) - sx;
+				uint8_t accent = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)sec % 12u));
+				rvn_mm_item_t* banner = rvn_mm_add_shape(mm, RVN_MM_ROUND, sx, top, sw, sec_h, RVN_MM_C_CLUSTER, accent);
+				rvn_mm_item_t* st;
+				rvn_mm_block_t sb;
+				banner->stroke_width = 1.8f * k;
+				sb = rvn_mm_text_block(m, mm->clusters[sec].title, sw - 16.0f * k, R_TRUE, 0.94f, &text);
+				st = rvn_mm_add_text(mm, text.data, sx + 8.0f * k, top + (sec_h - sb.h) * 0.5f, sw - 16.0f * k, sb.h, 0.5f, RVN_MM_C_TEXT);
+				st->bold = 1;
+				st->text_scale = 0.94f;
+				mm->clusters[sec].x = sx;
+				mm->clusters[sec].y = top;
+				mm->clusters[sec].w = sw;
+				mm->clusters[sec].h = sec_h;
+			}
+			cur = run;
+		}
+		top += sec_h + 18.0f * k;
+	}
+
+	spine_y = top + 8.0f * k;
+	period_y = spine_y + 16.0f * k;
+	events_top = period_y + max_period_h + 16.0f * k;
+
+	/* Horizontal timeline spine with arrow */
+	{
+		float sx0 = col_left[0] + col_w[0] * 0.5f - 16.0f * k;
+		float sx1 = col_left[mm->tl_period_count - 1] + col_w[mm->tl_period_count - 1] * 0.5f + 28.0f * k;
+		rvn_mm_item_t* spine = rvn_mm_add_line(mm, sx0, spine_y, sx1, spine_y, RVN_MM_LINE_SOLID, RVN_MM_C_LINE);
+		spine->stroke_width = 2.4f * k;
+		spine->head_end = RVN_MM_HEAD_ARROW;
+	}
+
+	/* Period cards, spine dots, and stacked event cards */
+	for (i = 0; i < mm->tl_period_count; i++) {
+		const rvn_mm_tl_period_t* p = &mm->tl_periods[i];
+		float x0 = col_left[i];
+		float w = col_w[i];
+		float cx = x0 + w * 0.5f;
+		uint8_t accent = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)(p->section >= 0 ? p->section : (int)i) % 12u));
+		float dot_d = 12.0f * k;
+		rvn_mm_item_t* card;
+		rvn_mm_item_t* ptext;
+		rvn_mm_block_t pb;
+		float ey = events_top;
+
+		/* Vertical connector from spine to period card */
+		rvn_mm_add_line(mm, cx, spine_y + dot_d * 0.5f, cx, period_y, RVN_MM_LINE_SOLID, accent)->stroke_width = 1.6f * k;
+		/* Dot on the spine */
+		rvn_mm_add_shape(mm, RVN_MM_CIRCLE, cx - dot_d * 0.5f, spine_y - dot_d * 0.5f, dot_d, dot_d, accent, RVN_MM_C_BACKGROUND)->stroke_width = 2.0f * k;
+
+		/* Period card */
+		card = rvn_mm_add_shape(mm, RVN_MM_ROUND, x0, period_y, w, max_period_h, RVN_MM_C_NODE, accent);
+		card->stroke_width = 1.8f * k;
+		pb = rvn_mm_text_block(m, p->label, w - 16.0f * k, R_TRUE, 0.96f, &text);
+		ptext = rvn_mm_add_text(mm, text.data, x0 + 8.0f * k, period_y + (max_period_h - pb.h) * 0.5f, w - 16.0f * k, pb.h, 0.5f, RVN_MM_C_TEXT);
+		ptext->bold = 1;
+		ptext->text_scale = 0.96f;
+
+		if (i < mm->node_count) {
+			mm->nodes[i].x = cx;
+			mm->nodes[i].y = period_y + max_period_h * 0.5f;
+			mm->nodes[i].w = w;
+			mm->nodes[i].h = max_period_h;
+		}
+
+		/* Vertical stem & stacked event cards */
+		if (p->event_count > 0) {
+			float last_y = period_y + max_period_h;
+			for (j = 0; j < p->event_count; j++) {
+				rvn_mm_block_t eb = rvn_mm_text_block(m, p->events[j], w - 20.0f * k, R_FALSE, 0.88f, &text);
+				float eh = eb.h + 14.0f * k;
+				rvn_mm_item_t* stem = rvn_mm_add_line(mm, cx, last_y, cx, ey, RVN_MM_LINE_DOTTED, RVN_MM_C_LINE);
+				rvn_mm_item_t* ev = rvn_mm_add_shape(mm, RVN_MM_ROUND, x0, ey, w, eh, RVN_MM_C_CLUSTER, accent);
+				rvn_mm_item_t* et = rvn_mm_add_text(mm, text.data, x0 + 10.0f * k, ey + 7.0f * k, w - 20.0f * k, eb.h, 0.5f, RVN_MM_C_TEXT);
+				stem->stroke_width = 1.2f * k;
+				ev->stroke_width = 1.1f * k;
+				et->text_scale = 0.88f;
+				last_y = ey + eh;
+				ey = last_y + 10.0f * k;
+			}
+		}
+	}
+
+	rvn_free(col_w);
+	rvn_free(col_left);
+	rvn_free(period_h);
+	rvn_free(text.data);
+	rvn_mm_fit(mm, margin);
+}
+
+/* ---------------------------------------------------------------------------
+ *  Git graphs
+ * ------------------------------------------------------------------------- */
+
+void rvn_mm_layout_gitgraph(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
+	float k = m->size / 14.0f, margin = 14.0f * k;
+	float top = 0.0f;
+	uint32_t bcount = mm->git_branch_count, ccount = mm->git_commit_count;
+	uint32_t i, j;
+	int vertical = mm->direction == 'T' || mm->direction == 'B';
+	int reverse_axis = mm->direction == 'B';
+	int* sorted = NULL;
+	int* lane_of = NULL;
+	float* cx = NULL;
+	float* cy = NULL;
+	float* lane_pos = NULL;
+	float pill_max_w = 72.0f * k;
+	float commit_d = 16.0f * k;
+	float lane_step = 66.0f * k;
+	float commit_step = 68.0f * k;
+	rvn_text_t text = { NULL, 0, 0 };
+
+	if (bcount == 0) {
+		rvn_mm_fit(mm, margin);
+		return;
+	}
+
+	sorted = (int*)rvn_alloc(sizeof(int) * bcount);
+	lane_of = (int*)rvn_alloc(sizeof(int) * bcount);
+	lane_pos = (float*)rvn_alloc(sizeof(float) * bcount);
+	for (i = 0; i < bcount; i++) sorted[i] = (int)i;
+	/* Stable insertion sort by branch order */
+	for (i = 1; i < bcount; i++) {
+		int cur = sorted[i];
+		int pos = (int)i - 1;
+		while (pos >= 0 && mm->git_branches[sorted[pos]].order > mm->git_branches[cur].order) {
+			sorted[pos + 1] = sorted[pos];
+			pos--;
+		}
+		sorted[pos + 1] = cur;
+	}
+	for (i = 0; i < bcount; i++) {
+		lane_of[sorted[i]] = (int)i;
+		{
+			float lw = rvn_mm_width(m, mm->git_branches[i].name, (int)strlen(mm->git_branches[i].name), R_TRUE) * 0.90f + 26.0f * k;
+			pill_max_w = rvn_maxf(pill_max_w, lw);
+		}
+	}
+	pill_max_w = rvn_minf(pill_max_w, 160.0f * k);
+
+	if (mm->title && mm->title[0]) {
+		rvn_mm_block_t tb = rvn_mm_text_block(m, mm->title, 0.0f, R_TRUE, 1.15f, &text);
+		float span_w = vertical ? (float)bcount * rvn_maxf(pill_max_w + 18.0f * k, 110.0f * k) : pill_max_w + (float)(ccount > 0 ? ccount : 2u) * commit_step;
+		rvn_mm_item_t* ti = rvn_mm_add_text(mm, text.data, 0.0f, 0.0f, rvn_maxf(span_w, tb.w), tb.h, 0.5f, RVN_MM_C_TEXT);
+		ti->bold = 1;
+		ti->text_scale = 1.15f;
+		top = tb.h + 18.0f * k;
+	}
+
+	if (ccount > 0) {
+		cx = (float*)rvn_alloc(sizeof(float) * ccount);
+		cy = (float*)rvn_alloc(sizeof(float) * ccount);
+	}
+
+	if (!vertical) {
+		/* Horizontal left-to-right git graph */
+		float start_x = pill_max_w + 38.0f * k;
+		float rail_end_x = start_x + (float)(ccount > 0 ? ccount - 1u : 0u) * commit_step + 24.0f * k;
+		float pill_h = m->line_height + 10.0f * k;
+
+		for (i = 0; i < bcount; i++) lane_pos[i] = top + 24.0f * k + (float)i * lane_step;
+		for (i = 0; i < ccount; i++) {
+			int lane = lane_of[mm->git_commits[i].branch];
+			cx[i] = start_x + (float)i * commit_step;
+			cy[i] = lane_pos[lane];
+		}
+
+		/* Branch pills & subtle lane guide rails */
+		for (i = 0; i < bcount; i++) {
+			int bidx = sorted[i];
+			uint8_t col = (uint8_t)(RVN_MM_C_SLICE + (i % 12u));
+			float ly = lane_pos[i];
+			rvn_mm_item_t* guide = rvn_mm_add_line(mm, pill_max_w + 6.0f * k, ly, rail_end_x, ly, RVN_MM_LINE_DOTTED, RVN_MM_C_CLUSTER_BORDER);
+			rvn_mm_item_t* pill = rvn_mm_add_shape(mm, RVN_MM_ROUND, 0.0f, ly - pill_h * 0.5f, pill_max_w, pill_h, RVN_MM_C_NODE, col);
+			rvn_mm_item_t* bt;
+			guide->stroke_width = 0.8f * k;
+			pill->stroke_width = 2.0f * k;
+			rvn_mm_add_shape(mm, RVN_MM_CIRCLE, 8.0f * k, ly - 4.0f * k, 8.0f * k, 8.0f * k, col, RVN_MM_C_NONE)->stroke_width = 0.0f;
+			bt = rvn_mm_add_text(mm, mm->git_branches[bidx].name, 20.0f * k, ly - m->line_height * 0.45f, pill_max_w - 24.0f * k, m->line_height * 0.90f, 0.0f, RVN_MM_C_TEXT);
+			bt->bold = 1;
+			bt->text_scale = 0.90f;
+		}
+
+		/* Commit parent & merge/cherry-pick connections */
+		for (i = 0; i < ccount; i++) {
+			const rvn_mm_git_commit_t* c = &mm->git_commits[i];
+			uint8_t bcol = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)lane_of[c->branch] % 12u));
+			if (c->parent1 >= 0 && (uint32_t)c->parent1 < ccount) {
+				float x0 = cx[c->parent1], y0 = cy[c->parent1], x1 = cx[i], y1 = cy[i];
+				uint32_t pstart = mm->point_count;
+				rvn_mm_item_t* path;
+				rvn_mm_add_point(mm, x0, y0);
+				if (fabsf(y1 - y0) < 0.5f) {
+					rvn_mm_add_point(mm, x1, y1);
+				} else {
+					float midx = x0 + (x1 - x0) * 0.5f;
+					rvn_mm_add_cubic(mm, x0, y0, midx, y0, midx, y1, x1, y1);
+				}
+				path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+				path->first_point = pstart;
+				path->point_count = mm->point_count - pstart;
+				path->line = RVN_MM_LINE_SOLID;
+				path->stroke = bcol;
+				path->stroke_width = 2.8f * k;
+			}
+			if (c->parent2 >= 0 && (uint32_t)c->parent2 < ccount) {
+				float x0 = cx[c->parent2], y0 = cy[c->parent2], x1 = cx[i], y1 = cy[i];
+				uint8_t mcol = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)lane_of[mm->git_commits[c->parent2].branch] % 12u));
+				uint32_t pstart = mm->point_count;
+				rvn_mm_item_t* path;
+				rvn_mm_add_point(mm, x0, y0);
+				if (fabsf(y1 - y0) < 0.5f) {
+					float arc_y = y0 - 20.0f * k;
+					rvn_mm_add_cubic(mm, x0, y0, x0 + (x1 - x0) * 0.3f, arc_y, x0 + (x1 - x0) * 0.7f, arc_y, x1, y1);
+				} else {
+					float midx = x0 + (x1 - x0) * 0.5f;
+					rvn_mm_add_cubic(mm, x0, y0, midx, y0, midx, y1, x1, y1);
+				}
+				path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+				path->first_point = pstart;
+				path->point_count = mm->point_count - pstart;
+				path->line = c->op == RVN_MM_GIT_OP_CHERRY_PICK ? RVN_MM_LINE_DOTTED : RVN_MM_LINE_SOLID;
+				path->stroke = mcol;
+				path->stroke_width = c->op == RVN_MM_GIT_OP_CHERRY_PICK ? 2.0f * k : 2.6f * k;
+				if (c->op == RVN_MM_GIT_OP_CHERRY_PICK) path->head_end = RVN_MM_HEAD_ARROW;
+			}
+		}
+	} else {
+		/* Vertical top-to-bottom / bottom-to-top git graph */
+		float col_step = rvn_maxf(pill_max_w + 18.0f * k, 110.0f * k);
+		float pill_h = m->line_height + 10.0f * k;
+		float start_y = top + pill_h + 34.0f * k;
+		float rail_end_y = start_y + (float)(ccount > 0 ? ccount - 1u : 0u) * commit_step + 24.0f * k;
+
+		for (i = 0; i < bcount; i++) lane_pos[i] = pill_max_w * 0.5f + (float)i * col_step;
+		for (i = 0; i < ccount; i++) {
+			int lane = lane_of[mm->git_commits[i].branch];
+			uint32_t row = reverse_axis ? (ccount - 1u - i) : i;
+			cx[i] = lane_pos[lane];
+			cy[i] = start_y + (float)row * commit_step;
+		}
+		for (i = 0; i < bcount; i++) {
+			int bidx = sorted[i];
+			uint8_t col = (uint8_t)(RVN_MM_C_SLICE + (i % 12u));
+			float lx = lane_pos[i];
+			rvn_mm_item_t* guide = rvn_mm_add_line(mm, lx, top + pill_h + 4.0f * k, lx, rail_end_y, RVN_MM_LINE_DOTTED, RVN_MM_C_CLUSTER_BORDER);
+			rvn_mm_item_t* pill = rvn_mm_add_shape(mm, RVN_MM_ROUND, lx - pill_max_w * 0.5f, top, pill_max_w, pill_h, RVN_MM_C_NODE, col);
+			rvn_mm_item_t* bt;
+			guide->stroke_width = 0.8f * k;
+			pill->stroke_width = 2.0f * k;
+			bt = rvn_mm_add_text(mm, mm->git_branches[bidx].name, lx - pill_max_w * 0.5f + 8.0f * k, top + (pill_h - m->line_height * 0.90f) * 0.5f,
+				pill_max_w - 16.0f * k, m->line_height * 0.90f, 0.5f, RVN_MM_C_TEXT);
+			bt->bold = 1;
+			bt->text_scale = 0.90f;
+		}
+		for (i = 0; i < ccount; i++) {
+			const rvn_mm_git_commit_t* c = &mm->git_commits[i];
+			uint8_t bcol = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)lane_of[c->branch] % 12u));
+			if (c->parent1 >= 0 && (uint32_t)c->parent1 < ccount) {
+				float x0 = cx[c->parent1], y0 = cy[c->parent1], x1 = cx[i], y1 = cy[i];
+				uint32_t pstart = mm->point_count;
+				rvn_mm_item_t* path;
+				rvn_mm_add_point(mm, x0, y0);
+				if (fabsf(x1 - x0) < 0.5f) rvn_mm_add_point(mm, x1, y1);
+				else {
+					float midy = y0 + (y1 - y0) * 0.5f;
+					rvn_mm_add_cubic(mm, x0, y0, x0, midy, x1, midy, x1, y1);
+				}
+				path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+				path->first_point = pstart;
+				path->point_count = mm->point_count - pstart;
+				path->line = RVN_MM_LINE_SOLID;
+				path->stroke = bcol;
+				path->stroke_width = 2.8f * k;
+			}
+			if (c->parent2 >= 0 && (uint32_t)c->parent2 < ccount) {
+				float x0 = cx[c->parent2], y0 = cy[c->parent2], x1 = cx[i], y1 = cy[i];
+				uint8_t mcol = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)lane_of[mm->git_commits[c->parent2].branch] % 12u));
+				uint32_t pstart = mm->point_count;
+				rvn_mm_item_t* path;
+				float midy = y0 + (y1 - y0) * 0.5f;
+				rvn_mm_add_point(mm, x0, y0);
+				rvn_mm_add_cubic(mm, x0, y0, x0, midy, x1, midy, x1, y1);
+				path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+				path->first_point = pstart;
+				path->point_count = mm->point_count - pstart;
+				path->line = c->op == RVN_MM_GIT_OP_CHERRY_PICK ? RVN_MM_LINE_DOTTED : RVN_MM_LINE_SOLID;
+				path->stroke = mcol;
+				path->stroke_width = c->op == RVN_MM_GIT_OP_CHERRY_PICK ? 2.0f * k : 2.6f * k;
+				if (c->op == RVN_MM_GIT_OP_CHERRY_PICK) path->head_end = RVN_MM_HEAD_ARROW;
+			}
+		}
+	}
+
+	/* Commit dots, special commit markers, ID labels, and tag badges */
+	for (i = 0; i < ccount; i++) {
+		const rvn_mm_git_commit_t* c = &mm->git_commits[i];
+		uint8_t bcol = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)lane_of[c->branch] % 12u));
+		float x = cx[i], y = cy[i];
+		float r = commit_d * 0.5f;
+		if (c->type == RVN_MM_GIT_HIGHLIGHT) {
+			rvn_mm_add_shape(mm, RVN_MM_RECT, x - r - 2.0f * k, y - r - 2.0f * k, commit_d + 4.0f * k, commit_d + 4.0f * k, RVN_MM_C_BACKGROUND, bcol)->stroke_width = 2.4f * k;
+			rvn_mm_add_shape(mm, RVN_MM_RECT, x - r * 0.58f, y - r * 0.58f, r * 1.16f, r * 1.16f, bcol, RVN_MM_C_NONE)->stroke_width = 0.0f;
+		} else if (c->op == RVN_MM_GIT_OP_MERGE) {
+			rvn_mm_add_shape(mm, RVN_MM_CIRCLE, x - r - 1.5f * k, y - r - 1.5f * k, commit_d + 3.0f * k, commit_d + 3.0f * k, RVN_MM_C_BACKGROUND, bcol)->stroke_width = 2.4f * k;
+			rvn_mm_add_shape(mm, RVN_MM_CIRCLE, x - r * 0.45f, y - r * 0.45f, r * 0.9f, r * 0.9f, bcol, RVN_MM_C_NONE)->stroke_width = 0.0f;
+		} else {
+			rvn_mm_add_shape(mm, RVN_MM_CIRCLE, x - r, y - r, commit_d, commit_d, bcol, RVN_MM_C_BACKGROUND)->stroke_width = 2.0f * k;
+			if (c->type == RVN_MM_GIT_REVERSE) {
+				float cr = r * 0.48f;
+				rvn_mm_add_line(mm, x - cr, y - cr, x + cr, y + cr, RVN_MM_LINE_SOLID, RVN_MM_C_BACKGROUND)->stroke_width = 2.0f * k;
+				rvn_mm_add_line(mm, x - cr, y + cr, x + cr, y - cr, RVN_MM_LINE_SOLID, RVN_MM_C_BACKGROUND)->stroke_width = 2.0f * k;
+			}
+		}
+
+		/* Commit ID label */
+		if (c->id && c->id[0]) {
+			float lw = rvn_mm_width(m, c->id, (int)strlen(c->id), R_FALSE) * 0.78f + 6.0f * k;
+			float lh = m->line_height * 0.78f;
+			float lx = vertical ? x + r + 8.0f * k : x - lw * 0.5f;
+			float ly = vertical ? y - lh * 0.5f : y + r + 6.0f * k;
+			rvn_mm_item_t* id_lbl = rvn_mm_add_text(mm, c->id, lx, ly, lw, lh, vertical ? 0.0f : 0.5f, RVN_MM_C_TEXT);
+			id_lbl->text_scale = 0.78f;
+		}
+
+		/* Tag pill badge */
+		if (c->tag && c->tag[0]) {
+			float tw = rvn_mm_width(m, c->tag, (int)strlen(c->tag), R_TRUE) * 0.76f + 12.0f * k;
+			float th = m->line_height * 0.78f + 4.0f * k;
+			float tx = vertical ? x - r - tw - 8.0f * k : x - tw * 0.5f;
+			float ty = vertical ? y - th * 0.5f : y - r - th - 7.0f * k;
+			rvn_mm_item_t* tag_box = rvn_mm_add_shape(mm, RVN_MM_ROUND, tx, ty, tw, th, RVN_MM_C_NOTE, RVN_MM_C_NOTE_BORDER);
+			rvn_mm_item_t* tag_txt = rvn_mm_add_text(mm, c->tag, tx + 4.0f * k, ty + 2.0f * k, tw - 8.0f * k, th - 4.0f * k, 0.5f, RVN_MM_C_NOTE_TEXT);
+			tag_box->stroke_width = 1.2f * k;
+			tag_txt->bold = 1;
+			tag_txt->text_scale = 0.76f;
+		}
+
+		if (i < mm->node_count) {
+			mm->nodes[i].x = x;
+			mm->nodes[i].y = y;
+			mm->nodes[i].w = commit_d;
+			mm->nodes[i].h = commit_d;
+		}
+	}
+
+	rvn_free(sorted);
+	rvn_free(lane_of);
+	rvn_free(lane_pos);
+	rvn_free(cx);
+	rvn_free(cy);
+	rvn_free(text.data);
+	(void)j;
+	rvn_mm_fit(mm, margin);
+}
+
+/* ---------------------------------------------------------------------------
+ *  Mindmaps (iterative balanced two-sided radial-horizontal tree)
+ * ------------------------------------------------------------------------- */
+
+void rvn_mm_layout_mindmap(rvn_mm_t* mm, const rvn_mm_measure_t* m) {
+	float k = m->size / 14.0f, margin = 16.0f * k;
+	float gap_x = 38.0f * k, gap_y = 12.0f * k;
+	uint32_t n = mm->mind_node_count, i;
+	uint32_t* first_child = NULL;
+	uint32_t* child_count = NULL;
+	uint32_t* cursor = NULL;
+	uint32_t* children = NULL;
+	int* depth = NULL;
+	int* side = NULL;
+	float* nw = NULL;
+	float* nh = NULL;
+	float* sub_h = NULL;
+	float* nx = NULL;
+	float* ny = NULL;
+	rvn_text_t* wrapped = NULL;
+
+	if (n == 0) {
+		rvn_mm_fit(mm, margin);
+		return;
+	}
+
+	first_child = (uint32_t*)rvn_calloc(sizeof(uint32_t) * n);
+	child_count = (uint32_t*)rvn_calloc(sizeof(uint32_t) * n);
+	cursor = (uint32_t*)rvn_calloc(sizeof(uint32_t) * n);
+	children = (uint32_t*)rvn_calloc(sizeof(uint32_t) * n);
+	depth = (int*)rvn_calloc(sizeof(int) * n);
+	side = (int*)rvn_calloc(sizeof(int) * n);
+	nw = (float*)rvn_calloc(sizeof(float) * n);
+	nh = (float*)rvn_calloc(sizeof(float) * n);
+	sub_h = (float*)rvn_calloc(sizeof(float) * n);
+	nx = (float*)rvn_calloc(sizeof(float) * n);
+	ny = (float*)rvn_calloc(sizeof(float) * n);
+	wrapped = (rvn_text_t*)rvn_calloc(sizeof(rvn_text_t) * n);
+
+	/* 1. Build CSR child lists and depths (parent < i is invariant) */
+	for (i = 1; i < n; i++) {
+		int p = mm->mind_nodes[i].parent;
+		if (p >= 0 && (uint32_t)p < i) {
+			child_count[p]++;
+			depth[i] = depth[p] + 1;
+		}
+	}
+	{
+		uint32_t total = 0;
+		for (i = 0; i < n; i++) {
+			first_child[i] = total;
+			cursor[i] = total;
+			total += child_count[i];
+		}
+		for (i = 1; i < n; i++) {
+			int p = mm->mind_nodes[i].parent;
+			if (p >= 0 && (uint32_t)p < i) children[cursor[p]++] = i;
+		}
+	}
+
+	/* 2. Assign left (-1) and right (+1) sides evenly at depth 1 */
+	{
+		uint32_t root_kids = child_count[0];
+		uint32_t right_half = root_kids <= 1 ? root_kids : (root_kids + 1u) / 2u;
+		uint32_t c;
+		for (c = 0; c < root_kids; c++) {
+			uint32_t ch = children[first_child[0] + c];
+			side[ch] = c < right_half ? 1 : -1;
+		}
+		for (i = 1; i < n; i++) {
+			int p = mm->mind_nodes[i].parent;
+			if (p > 0 && (uint32_t)p < i) side[i] = side[p];
+		}
+	}
+
+	/* 3. Measure every node box */
+	for (i = 0; i < n; i++) {
+		float scale = depth[i] == 0 ? 1.12f : (depth[i] == 1 ? 0.98f : 0.90f);
+		int bold = depth[i] <= 1 ? R_TRUE : R_FALSE;
+		rvn_mm_block_t b = rvn_mm_text_block(m, mm->mind_nodes[i].label, 190.0f * k, bold, scale, &wrapped[i]);
+		rvn_mm_shape_size(mm->mind_nodes[i].shape, rvn_maxf(b.w, 28.0f * k), rvn_maxf(b.h, m->line_height * scale), k, &nw[i], &nh[i]);
+	}
+
+	/* 4. Bottom-up subtree heights (iterative reverse pass: zero recursion!) */
+	for (i = n; i-- > 0;) {
+		float sum = 0.0f;
+		uint32_t c;
+		for (c = 0; c < child_count[i]; c++) {
+			uint32_t ch = children[first_child[i] + c];
+			if (c > 0) sum += gap_y;
+			sum += sub_h[ch];
+		}
+		sub_h[i] = rvn_maxf(nh[i], sum);
+	}
+
+	/* 5. Top-down placement */
+	nx[0] = 0.0f;
+	ny[0] = 0.0f;
+	/* Place root's right side and left side independently, each centered vertically around y = 0 */
+	{
+		int pass_side;
+		for (pass_side = 1; pass_side >= -1; pass_side -= 2) {
+			float total_h = 0.0f, cur_y;
+			int count = 0;
+			uint32_t c;
+			for (c = 0; c < child_count[0]; c++) {
+				uint32_t ch = children[first_child[0] + c];
+				if (side[ch] != pass_side) continue;
+				if (count > 0) total_h += gap_y * 1.4f;
+				total_h += sub_h[ch];
+				count++;
+			}
+			cur_y = -total_h * 0.5f;
+			for (c = 0; c < child_count[0]; c++) {
+				uint32_t ch = children[first_child[0] + c];
+				if (side[ch] != pass_side) continue;
+				nx[ch] = (float)pass_side * (nw[0] * 0.5f + gap_x * 1.25f + nw[ch] * 0.5f);
+				ny[ch] = cur_y + sub_h[ch] * 0.5f;
+				cur_y += sub_h[ch] + gap_y * 1.4f;
+			}
+		}
+	}
+	/* Place all descendants depth >= 2 */
+	for (i = 1; i < n; i++) {
+		float total_h = 0.0f, cur_y;
+		uint32_t c;
+		if (child_count[i] == 0) continue;
+		for (c = 0; c < child_count[i]; c++) {
+			uint32_t ch = children[first_child[i] + c];
+			if (c > 0) total_h += gap_y;
+			total_h += sub_h[ch];
+		}
+		cur_y = ny[i] - total_h * 0.5f;
+		for (c = 0; c < child_count[i]; c++) {
+			uint32_t ch = children[first_child[i] + c];
+			nx[ch] = nx[i] + (float)side[i] * (nw[i] * 0.5f + gap_x + nw[ch] * 0.5f);
+			ny[ch] = cur_y + sub_h[ch] * 0.5f;
+			cur_y += sub_h[ch] + gap_y;
+		}
+	}
+
+	/* 6. Draw smooth branch connectors first */
+	for (i = 1; i < n; i++) {
+		int p = mm->mind_nodes[i].parent;
+		if (p < 0 || (uint32_t)p >= n) continue;
+		{
+			float s = (float)(side[i] != 0 ? side[i] : 1);
+			float x0 = nx[p] + s * nw[p] * 0.5f;
+			float y0 = ny[p];
+			float x1 = nx[i] - s * nw[i] * 0.5f;
+			float y1 = ny[i];
+			float midx = (x0 + x1) * 0.5f;
+			uint8_t col = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)(mm->mind_nodes[i].color_idx >= 0 ? mm->mind_nodes[i].color_idx : 0) % 12u));
+			uint32_t pstart = mm->point_count;
+			rvn_mm_item_t* path;
+			rvn_mm_add_point(mm, x0, y0);
+			rvn_mm_add_cubic(mm, x0, y0, midx, y0, midx, y1, x1, y1);
+			path = rvn_mm_add_item(mm, RVN_MM_ITEM_PATH);
+			path->first_point = pstart;
+			path->point_count = mm->point_count - pstart;
+			path->line = RVN_MM_LINE_SOLID;
+			path->stroke = col;
+			path->stroke_width = (depth[i] == 1 ? 2.6f : 1.8f) * k;
+			if (i - 1u < mm->edge_count) {
+				mm->edges[i - 1u].first_point = pstart;
+				mm->edges[i - 1u].point_count = path->point_count;
+			}
+		}
+	}
+
+	/* 7. Draw nodes on top of connectors */
+	for (i = 0; i < n; i++) {
+		const rvn_mm_mind_node_t* mn = &mm->mind_nodes[i];
+		float scale = depth[i] == 0 ? 1.12f : (depth[i] == 1 ? 0.98f : 0.90f);
+		uint8_t branch_col = (uint8_t)(RVN_MM_C_SLICE + ((uint32_t)(mn->color_idx >= 0 ? mn->color_idx : 0) % 12u));
+		uint8_t fill = depth[i] == 0 ? RVN_MM_C_ACCENT : (depth[i] == 1 ? RVN_MM_C_NODE : RVN_MM_C_CLUSTER);
+		uint8_t stroke = depth[i] == 0 ? RVN_MM_C_ACCENT : branch_col;
+		uint8_t text_c = depth[i] == 0 ? RVN_MM_C_ACCENT_TEXT : RVN_MM_C_TEXT;
+		rvn_mm_item_t* item = rvn_mm_add_shape(mm, mn->shape, nx[i] - nw[i] * 0.5f, ny[i] - nh[i] * 0.5f, nw[i], nh[i], fill, stroke);
+		item->text = text_c;
+		item->bold = depth[i] <= 1 ? 1 : 0;
+		item->text_scale = scale;
+		item->stroke_width = (depth[i] <= 1 ? 2.2f : 1.4f) * k;
+		rvn_mm_item_set_text(mm, item, wrapped[i].data, -1);
+		if (i < mm->node_count) {
+			mm->nodes[i].x = nx[i];
+			mm->nodes[i].y = ny[i];
+			mm->nodes[i].w = nw[i];
+			mm->nodes[i].h = nh[i];
+		}
+	}
+
+	for (i = 0; i < n; i++) rvn_free(wrapped[i].data);
+	rvn_free(wrapped);
+	rvn_free(first_child);
+	rvn_free(child_count);
+	rvn_free(cursor);
+	rvn_free(children);
+	rvn_free(depth);
+	rvn_free(side);
+	rvn_free(nw);
+	rvn_free(nh);
+	rvn_free(sub_h);
+	rvn_free(nx);
+	rvn_free(ny);
 	rvn_mm_fit(mm, margin);
 }
 

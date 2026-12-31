@@ -9,9 +9,11 @@
  * (widgets/mermaid_view.c) paints the scene, the Markdown of the labels
  * shows one for each ```mermaid block, and the scene is written as SVG.
  *
- * Understood: flowchart / graph, sequenceDiagram, stateDiagram(-v2) and
- * pie. A text that cannot be read gives a scene that tells the error and
- * its line. Reading and laying out never fail otherwise: any text, however
+ * Understood: flowchart / graph, sequenceDiagram, stateDiagram(-v2),
+ * classDiagram(-v2), erDiagram, gantt, xychart(-beta), timeline, gitGraph,
+ * mindmap and pie. A text that cannot be read gives a
+ * scene that tells the error and its line. Reading and laying out never fail
+ * otherwise: any text, however
  * broken, gives a model and a scene, in a time bounded by its size (the
  * graphs are capped at RVN_MM_MAX_NODES nodes and RVN_MM_MAX_EDGES edges).
  */
@@ -65,7 +67,22 @@ typedef enum rvn_mm_shape_t {
 /** How a line is drawn. */
 enum { RVN_MM_LINE_SOLID, RVN_MM_LINE_DOTTED, RVN_MM_LINE_THICK, RVN_MM_LINE_INVISIBLE };
 /** What ends a line. */
-enum { RVN_MM_HEAD_NONE, RVN_MM_HEAD_ARROW, RVN_MM_HEAD_OPEN, RVN_MM_HEAD_CROSS, RVN_MM_HEAD_CIRCLE };
+enum {
+	RVN_MM_HEAD_NONE,
+	RVN_MM_HEAD_ARROW,
+	RVN_MM_HEAD_OPEN,
+	RVN_MM_HEAD_CROSS,
+	RVN_MM_HEAD_CIRCLE,
+	/* UML class diagram heads */
+	RVN_MM_HEAD_TRIANGLE,
+	RVN_MM_HEAD_DIAMOND,
+	RVN_MM_HEAD_DIAMOND_OPEN,
+	/* ER diagram crow's-foot endpoints */
+	RVN_MM_HEAD_ER_ONE,
+	RVN_MM_HEAD_ER_ZERO_ONE,
+	RVN_MM_HEAD_ER_MANY,
+	RVN_MM_HEAD_ER_ZERO_MANY
+};
 
 /** Colors given by `style`, `classDef` (0 alpha: not given). */
 typedef struct rvn_mm_style_t {
@@ -78,9 +95,17 @@ typedef struct rvn_mm_style_t {
 typedef struct rvn_mm_node_t {
 	char* id;
 	char* label;
+	/** Class diagram stereotype (e.g. "<<interface>>"), or NULL. */
+	char* stereotype;
+	/** Class fields (newline-separated) or ER attributes (tab-separated columns per line). */
+	char* fields;
+	/** Class methods (newline-separated), or NULL. */
+	char* methods;
 	uint8_t shape;
 	/** Its shape was written (A[...]), not only its name. */
 	uint8_t declared;
+	/** State diagram: a ":" description line has been set (more ":" lines append). */
+	uint8_t has_desc;
 	/** The cluster it is directly in, or -1. */
 	int cluster;
 	rvn_mm_style_t style;
@@ -92,10 +117,15 @@ typedef struct rvn_mm_node_t {
 typedef struct rvn_mm_edge_t {
 	int from, to;
 	char* label;
+	/** Optional endpoint cardinality labels (e.g. "1", "0..*" in classDiagram). */
+	char* label_start;
+	char* label_end;
 	uint8_t line;
 	uint8_t head_start, head_end;
 	/** 1 + the extra dashes of a longer link (--->). */
 	uint8_t length;
+	/** Link style given by `linkStyle`. */
+	rvn_mm_style_t style;
 	/* layout: the points of its path in rvn_mm_t::points, the center of its label */
 	uint32_t first_point, point_count;
 	float label_x, label_y;
@@ -106,6 +136,8 @@ typedef struct rvn_mm_cluster_t {
 	char* id;
 	char* title;
 	int parent;
+	/** Concurrent region inside a composite state (drawn with a dashed border). */
+	uint8_t is_region;
 	rvn_mm_style_t style;
 	/* layout */
 	float x, y, w, h;
@@ -122,7 +154,9 @@ typedef enum rvn_mm_event_kind_t {
 	/** else, and, option */
 	RVN_MM_EV_SECTION,
 	RVN_MM_EV_END,
-	RVN_MM_EV_AUTONUMBER
+	RVN_MM_EV_AUTONUMBER,
+	RVN_MM_EV_CREATE,
+	RVN_MM_EV_DESTROY
 } rvn_mm_event_kind_t;
 
 /** Where a note of a sequence diagram is. */
@@ -147,6 +181,81 @@ typedef struct rvn_mm_slice_t {
 	char* label;
 	double value;
 } rvn_mm_slice_t;
+
+/** Gantt task status flags. */
+enum {
+	RVN_MM_GANTT_DONE      = 1 << 0,
+	RVN_MM_GANTT_ACTIVE    = 1 << 1,
+	RVN_MM_GANTT_CRIT      = 1 << 2,
+	RVN_MM_GANTT_MILESTONE = 1 << 3
+};
+
+typedef struct rvn_mm_gantt_task_t {
+	char* id;
+	char* label;
+	/** Space-separated predecessor task IDs from `after ...`, or NULL. */
+	char* after_ids;
+	/** Section index into mm->clusters, or -1 before any section. */
+	int section;
+	uint8_t flags;
+	uint8_t has_start;
+	uint8_t has_end;
+	/** Start and end in continuous Julian Day Numbers (fractional for hours/minutes). */
+	double start_day;
+	double end_day;
+	double duration_days;
+} rvn_mm_gantt_task_t;
+
+/** XYChart series kind. */
+enum { RVN_MM_XY_BAR, RVN_MM_XY_LINE };
+
+typedef struct rvn_mm_xy_series_t {
+	uint8_t kind;
+	char* label;
+	double* values;
+	uint32_t count, cap;
+} rvn_mm_xy_series_t;
+
+typedef struct rvn_mm_tl_period_t {
+	char* label;
+	/** Section index into mm->clusters, or -1 before any section. */
+	int section;
+	char** events;
+	uint32_t event_count, event_cap;
+} rvn_mm_tl_period_t;
+
+/** GitGraph commit type and operation kind. */
+enum { RVN_MM_GIT_NORMAL, RVN_MM_GIT_REVERSE, RVN_MM_GIT_HIGHLIGHT };
+enum { RVN_MM_GIT_OP_COMMIT, RVN_MM_GIT_OP_MERGE, RVN_MM_GIT_OP_CHERRY_PICK };
+
+typedef struct rvn_mm_git_branch_t {
+	char* name;
+	int order;
+	/** Index of the latest commit on this branch, or -1. */
+	int head;
+	/** Commit index where this branch forked from, or -1. */
+	int fork_commit;
+} rvn_mm_git_branch_t;
+
+typedef struct rvn_mm_git_commit_t {
+	char* id;
+	char* tag;
+	int branch;
+	int parent1;
+	int parent2;
+	uint8_t type;
+	uint8_t op;
+} rvn_mm_git_commit_t;
+
+typedef struct rvn_mm_mind_node_t {
+	char* label;
+	/** Parent index (< self), or -1 for the root. */
+	int parent;
+	int indent;
+	uint8_t shape;
+	/** Top-level branch index for cohesive branch coloring, or -1 for root. */
+	int color_idx;
+} rvn_mm_mind_node_t;
 
 /* ---------------------------------------------------------------------------
  *  The scene
@@ -251,6 +360,38 @@ typedef struct rvn_mm_t {
 	uint32_t event_count, event_cap;
 	rvn_mm_slice_t* slices;
 	uint32_t slice_count, slice_cap;
+	rvn_mm_gantt_task_t* tasks;
+	uint32_t task_count, task_cap;
+	char* date_format;
+	char* axis_format;
+	int excludes_weekends;
+	int today_marker_off;
+	rvn_color_t today_marker_color;
+
+	/* XYChart */
+	int xy_horizontal;
+	char* xy_x_title;
+	char* xy_y_title;
+	char** xy_x_cats;
+	uint32_t xy_x_cat_count, xy_x_cat_cap;
+	int xy_x_has_range, xy_y_has_range;
+	double xy_x_min, xy_x_max, xy_y_min, xy_y_max;
+	rvn_mm_xy_series_t* xy_series;
+	uint32_t xy_series_count, xy_series_cap;
+
+	/* Timeline */
+	rvn_mm_tl_period_t* tl_periods;
+	uint32_t tl_period_count, tl_period_cap;
+
+	/* GitGraph */
+	rvn_mm_git_branch_t* git_branches;
+	uint32_t git_branch_count, git_branch_cap;
+	rvn_mm_git_commit_t* git_commits;
+	uint32_t git_commit_count, git_commit_cap;
+
+	/* Mindmap */
+	rvn_mm_mind_node_t* mind_nodes;
+	uint32_t mind_node_count, mind_node_cap;
 
 	/* the scene */
 	rvn_mm_item_t* items;
@@ -295,6 +436,11 @@ RVN_INLINE const char* rvn_mm_item_text(const rvn_mm_t* mm, const rvn_mm_item_t*
 void rvn_mm_layout_graph(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_sequence(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_pie(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
+void rvn_mm_layout_gantt(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
+void rvn_mm_layout_xychart(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
+void rvn_mm_layout_timeline(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
+void rvn_mm_layout_gitgraph(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
+void rvn_mm_layout_mindmap(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 void rvn_mm_layout_error(rvn_mm_t* mm, const rvn_mm_measure_t* measure);
 
 /* the scene, filled by the layouts (core/mermaid.c) */

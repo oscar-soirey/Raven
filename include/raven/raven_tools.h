@@ -7,7 +7,7 @@
  *   R_WIDGET_NODE_GRAPH     nodes linked by wires
  *   R_WIDGET_BLOCK_EDITOR   blocks that snap into each other (Scratch)
  *   R_WIDGET_DIFF_VIEW      the differences between two texts, or a patch
- *   R_WIDGET_MERMAID_VIEW   a diagram written in Mermaid (flowchart, sequence, state, pie)
+ *   R_WIDGET_MERMAID_VIEW   a diagram written in Mermaid (flowchart, sequence, state, class, ER, Gantt, XYChart, timeline, gitGraph, mindmap, pie)
  *
  * Each of them holds a small model (a color; tracks, clips and keys; nodes,
  * pins and links) that the application fills and reads through the
@@ -955,7 +955,8 @@ extern "C" {
 	 *
 	 *  A diagram written as text in the language of Mermaid, drawn by Raven
 	 *  itself (no browser, no JavaScript): flowcharts, sequence diagrams,
-	 *  state diagrams and pie charts.
+	 *  state diagrams, class diagrams, entity-relationship diagrams, Gantt
+	 *  charts, XY charts, timelines, git graphs, mindmaps and pie charts.
 	 *
 	 *    <MermaidView><![CDATA[
 	 *      flowchart LR
@@ -972,26 +973,47 @@ extern "C" {
 	 *    flowchart / graph   TD TB BT LR RL; the shapes [rect] (round) ([stadium])
 	 *                        [[subroutine]] [(cylinder)] ((circle)) (((double)))
 	 *                        {rhombus} {{hexagon}} [/parallelogram/] [\alt\]
-	 *                        [/trapezoid\] [\alt/] >flag]; the links --> --- -.->
-	 *                        ==> ~~~ <--> --x --o, longer ones (--->), with a text
+	 *                        [/trapezoid\] [\alt/] >flag] and v11 @{ shape, label };
+	 *                        multi-line quoted labels; the links --> --- -.-> ==>
+	 *                        ~~~ <--> --x --o, longer ones (--->), with a text
 	 *                        (-->|text| or -- text -->), chains (A --> B --> C),
 	 *                        A & B --> C & D, subgraph ... end, classDef, class,
-	 *                        A:::name, style (fill, stroke, stroke-width, color,
-	 *                        stroke-dasharray)
-	 *    sequenceDiagram     participant / actor (as), the messages ->> -->> ->
-	 *                        --> -x --x -) --) with +/- activations, activate,
-	 *                        deactivate, notes left of / right of / over,
+	 *                        A:::name, style on nodes and subgraphs, linkStyle
+	 *                        (default or by index)
+	 *    sequenceDiagram     participant / actor (as, @{ "type": "database" }),
+	 *                        create / destroy lifelines, messages ->> -->> -> -->
+	 *                        -x --x -) --) -\ -/ --\ --/ with +/- activations,
+	 *                        activate, deactivate, notes left of / right of / over,
 	 *                        loop, alt / else, opt, par / and, critical / option,
 	 *                        break, rect, autonumber
 	 *    stateDiagram(-v2)   [*], transitions with a text, state "a" as b,
-	 *                        b : text, composite states { }, <<choice>>,
-	 *                        <<fork>>, <<join>>, notes, direction
+	 *                        multi-line b : text, composite states { } with
+	 *                        concurrent -- regions, <<choice>>, <<fork>>, <<join>>,
+	 *                        notes, direction
+	 *    classDiagram(-v2)   class blocks, stereotypes (<<interface>>, <<abstract>>),
+	 *                        fields & methods, generics (~T~), namespaces { }, notes,
+	 *                        relations (<|--, *--, o--, -->, --, ..>, ..|>),
+	 *                        endpoint cardinalities, direction
+	 *    erDiagram           entity attribute tables (type, name, PK/FK/UK, comment),
+	 *                        aliases, crow's-foot cardinalities (||, |o, }|, }o),
+	 *                        identifying (--) and non-identifying (..) links
+	 *    gantt               title, dateFormat, axisFormat, excludes weekends,
+	 *                        todayMarker, sections, tasks (done, active, crit,
+	 *                        milestone), dates, durations (d/w/h/m/s), after deps
+	 *    xychart(-beta)      title, horizontal/vertical, x-axis categories or range,
+	 *                        y-axis range, bar & line series, legend
+	 *    timeline            title, sections, period : event lines and : continuations
+	 *    gitGraph            LR/TB/BT, commit (id, tag, type: NORMAL/REVERSE/HIGHLIGHT),
+	 *                        branch (order), checkout/switch, merge, cherry-pick
+	 *    mindmap             indentation hierarchy, shapes ((circle)) (((double)))
+	 *                        (round) [rect] {{hexagon}} ))bang(( )cloud(
 	 *    pie                 title, showData, "label" : value
-	 *  and everywhere %% comments, accTitle, accDescr, a title in front matter
-	 *  (--- title: ... ---) and %%{init: {"theme": "forest"}}%% (default,
-	 *  dark, forest, neutral; without it the colors are those of the theme of
-	 *  Raven: panel, border, accent, text). A text that cannot be read is
-	 *  drawn as a box that tells the error and its line.
+	 *  and everywhere %% comments (whole-line and trailing inline), accTitle,
+	 *  accDescr, front matter (--- title: ..., theme: ... ---) and
+	 *  %%{init: {"theme": "forest"}}%% (default, dark, forest, neutral; without
+	 *  it the colors are those of the theme of Raven: panel, border, accent,
+	 *  text). A text that cannot be read is drawn as a box that tells the error
+	 *  and its line.
 	 *
 	 *  Graphs are laid out in layers (cycles broken, layers by longest path,
 	 *  crossings reduced by barycenters, positions balanced, the subgraphs
@@ -1009,7 +1031,14 @@ extern "C" {
 		R_MERMAID_FLOWCHART,
 		R_MERMAID_SEQUENCE,
 		R_MERMAID_STATE,
-		R_MERMAID_PIE
+		R_MERMAID_PIE,
+		R_MERMAID_CLASS,
+		R_MERMAID_ER,
+		R_MERMAID_GANTT,
+		R_MERMAID_XYCHART = 0x0E90,
+		R_MERMAID_TIMELINE,
+		R_MERMAID_GITGRAPH,
+		R_MERMAID_MINDMAP
 	} RMermaidKind;
 
 	typedef enum RMermaidFit {
@@ -1037,9 +1066,10 @@ extern "C" {
 	RAVEN_API const char* Rmermaid_view_get_summary(Rid view);
 
 	/**
-	 * @brief The nodes of a flowchart or a state diagram (states, the start
-	 * and end points), the participants of a sequence diagram, the slices of
-	 * a pie.
+	 * @brief The nodes of a flowchart, state, class, ER or mindmap diagram,
+	 * the participants of a sequence diagram, the tasks of a Gantt chart, the
+	 * series of an XY chart, the periods of a timeline, the commits of a git
+	 * graph, or the slices of a pie.
 	 */
 	RAVEN_API int Rmermaid_view_get_node_count(Rid view);
 	/**
@@ -1050,7 +1080,7 @@ extern "C" {
 	 */
 	RAVEN_API int Rmermaid_view_get_node(Rid view, int index, const char** id, const char** label,
 		float* x, float* y, float* width, float* height);
-	/** @brief Links of a graph, transitions of a state diagram, messages of a sequence diagram. */
+	/** @brief Links of a flowchart, state, class, ER or mindmap diagram, Gantt dependencies, git commit links, or sequence messages. */
 	RAVEN_API int Rmermaid_view_get_edge_count(Rid view);
 	/** @brief The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label. */
 	RAVEN_API int Rmermaid_view_get_edge(Rid view, int index, int* from, int* to, const char** label);
