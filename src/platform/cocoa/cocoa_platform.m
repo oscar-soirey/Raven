@@ -1714,6 +1714,12 @@ static void rvn_cocoa_web_view_set_parent(rvn_pweb_view_t* view, rvn_pwindow_t* 
     rvn_webkit_set_parent_view(view, parent ? (void*)parent->view : NULL);
 }
 static void rvn_cocoa_pump(double timeout_seconds) {
+    /* A dialog that waits for its answer pumps inside the pump. AppKit runs the
+       commands of the menu bar inside nextEventMatchingMask, with pools of its
+       own open above g_cocoa.pool: only the outermost pump may drain that one. */
+    static int depth = 0;
+    NSAutoreleasePool* pool = [[NSAutoreleasePool alloc] init];
+    depth++;
     NSDate* limit = timeout_seconds < 0.0 ? [NSDate distantFuture] :
         (timeout_seconds == 0.0 ? [NSDate distantPast] : [NSDate dateWithTimeIntervalSinceNow:timeout_seconds]);
     for (;;) {
@@ -1731,7 +1737,8 @@ static void rvn_cocoa_pump(double timeout_seconds) {
            queued and return, so Raven can update and draw. */
         limit = [NSDate distantPast];
     }
-    [g_cocoa.pool drain]; g_cocoa.pool = [[NSAutoreleasePool alloc] init];
+    [pool drain];
+    if (--depth == 0) { [g_cocoa.pool drain]; g_cocoa.pool = [[NSAutoreleasePool alloc] init]; }
 }
 static void rvn_cocoa_wake(void) {
     /* Called from any thread: the render thread after every frame, worker
