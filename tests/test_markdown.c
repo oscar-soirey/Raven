@@ -429,14 +429,20 @@ static void test_code_selection_and_copy(void) {
 	CHECK(!Rlabel_get_code_copy(label));
 	Rdraw_frame();
 	Rclipboard_set_text("before");
-	Rwindow_inject_mouse_move(g_window, x + w - 16.0f, y + 16.0f);
-	CHECK(Rwindow_get_hovered_widget(g_window) != label);
+	/* overflowing code block stays hit-testable for its horizontal scrollbar, but the copy button is gone */
 	test_click_at(g_window, x + w - 16.0f, y + 16.0f);
 	CHECK_STR(Rclipboard_get_text(), "before");
 	CHECK(Rwidget_set_attribute(label, "CodeCopy", "true"));
 	CHECK(Rlabel_get_code_copy(label));
 	CHECK(Rwidget_set_attribute(label, "CodeCopy", "false"));
 	CHECK(!Rlabel_get_code_copy(label));
+	/* a non-overflowing code block with CodeCopy and Selectable off lets the mouse through */
+	label = markdown_label("```c\nint a = 1;\n```");
+	Rlabel_set_code_copy(label, R_FALSE);
+	Rdraw_frame();
+	Rwidget_get_rect(label, &x, &y, &w, &h);
+	Rwindow_inject_mouse_move(g_window, x + w - 16.0f, y + 16.0f);
+	CHECK(Rwindow_get_hovered_widget(g_window) != label);
 
 	/* 5. Rendered Mermaid diagrams do not show a copy button; turning Mermaid off shows code + copy button */
 	label = markdown_label("```mermaid\ngraph LR\n  A --> B\n```");
@@ -449,6 +455,156 @@ static void test_code_selection_and_copy(void) {
 	Rclipboard_set_text("before");
 	test_click_at(g_window, x + w - 16.0f, y + 16.0f);
 	CHECK_STR(Rclipboard_get_text(), "graph LR\n  A --> B");
+}
+
+static void drag_select_line(Rid window, float x0, float x1, float y) {
+	/* break any multi-click chain from earlier fast test injections */
+	Rwindow_inject_mouse_move(window, 1.0f, 295.0f);
+	Rwindow_inject_mouse_button(window, R_MOUSE_RIGHT, R_TRUE);
+	Rwindow_inject_mouse_button(window, R_MOUSE_RIGHT, R_FALSE);
+	Rwindow_inject_mouse_move(window, x0, y);
+	Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_TRUE);
+	Rwindow_inject_mouse_move(window, x1, y);
+	Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_FALSE);
+}
+
+static void test_code_horizontal_scroll(void) {
+	const char* long_code =
+		"HEAD_START 0123456789 abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 TAIL_END";
+	const char* long_md =
+		"```c\n"
+		"HEAD_START 0123456789 abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 TAIL_END\n"
+		"```";
+	const char* two_blocks_md =
+		"```c\n"
+		"FIRST_HEAD 0123456789 abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 FIRST_TAIL\n"
+		"```\n\n"
+		"```c\n"
+		"SECOND_HEAD 0123456789 abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 SECOND_TAIL\n"
+		"```";
+	Rid label, scroll;
+	float short_h, long_h, wide_h;
+	float x, y, w, h;
+
+	/* 1. Overflowing code block reserves space for a horizontal scrollbar; disappears when window widens */
+	label = markdown_label("```c\nint a = 1;\n```");
+	short_h = height_of(label);
+	label = markdown_label(long_md);
+	long_h = height_of(label);
+	CHECK(long_h > short_h + 4.0f);
+	Rwindow_set_size(g_window, 1400, 300);
+	Rdraw_frame();
+	wide_h = height_of(label);
+	CHECK_NEAR(wide_h, short_h);
+	Rwindow_set_size(g_window, 400, 300);
+	Rdraw_frame();
+	CHECK_NEAR(height_of(label), long_h);
+
+	/* 2. Track click and thumb drag scroll horizontally and keep selection & copy button working */
+	Rlabel_set_selectable(label, R_TRUE);
+	Rdraw_frame();
+	Rwidget_get_rect(label, &x, &y, &w, &h);
+	/* before scrolling: visible text starts at HEAD_START and does not show TAIL_END */
+	drag_select_line(g_window, x + 8.0f, x + w - 40.0f, y + 14.0f);
+	CHECK(strstr(Rlabel_get_selected_text(label), "HEAD_START") != NULL);
+	CHECK(strstr(Rlabel_get_selected_text(label), "TAIL_END") == NULL);
+
+	/* click right end of scrollbar track: scrolls right without starting a text selection */
+	Rlabel_clear_selection(label);
+	test_click_at(g_window, x + w - 12.0f, y + h - 6.0f);
+	Rdraw_frame();
+	CHECK_STR(Rlabel_get_selected_text(label), "");
+	/* selecting across visible area now hits TAIL_END (scrolled into view) */
+	drag_select_line(g_window, x + 10.0f, x + w - 34.0f, y + 14.0f);
+	CHECK(strstr(Rlabel_get_selected_text(label), "TAIL_END") != NULL);
+	CHECK(strstr(Rlabel_get_selected_text(label), "HEAD_START") == NULL);
+
+	/* copy button on 1-line overflowing block stays clickable above the scrollbar and copies full code */
+	Rclipboard_set_text("before");
+	test_click_at(g_window, x + w - 16.0f, y + 14.0f);
+	Rdraw_frame();
+	CHECK_STR(Rclipboard_get_text(), long_code);
+
+	/* drag thumb back to the left end: HEAD_START returns into view */
+	Rwindow_inject_mouse_move(g_window, x + w - 16.0f, y + h - 6.0f);
+	Rwindow_inject_mouse_button(g_window, R_MOUSE_LEFT, R_TRUE);
+	Rwindow_inject_mouse_move(g_window, x + 8.0f, y + h - 6.0f);
+	Rwindow_inject_mouse_button(g_window, R_MOUSE_LEFT, R_FALSE);
+	Rdraw_frame();
+	drag_select_line(g_window, x + 8.0f, x + w - 40.0f, y + 14.0f);
+	CHECK(strstr(Rlabel_get_selected_text(label), "HEAD_START") != NULL);
+	CHECK(strstr(Rlabel_get_selected_text(label), "TAIL_END") == NULL);
+
+	/* 3. Vertical wheel bubbles to outer ScrollBox; horizontal wheel & Shift+wheel scroll code block */
+	{
+		Rid filler = Rlabel_create("a\n\nb\n\nc\n\nd\n\ne\n\nf\n\ng\n\nh\n\ni\n\nj\n\nk\n\nl\n\nm\n\nn\n\no");
+		float sx = 0.0f, sy = 0.0f;
+		scroll = Rwidget_create(R_WIDGET_SCROLL_BOX);
+		label = Rlabel_create(long_md);
+		Rlabel_set_markdown(label, R_TRUE);
+		Rlabel_set_selectable(label, R_TRUE);
+		Rwidget_add_child(scroll, label);
+		Rwidget_add_child(scroll, filler);
+		Rwindow_set_content(g_window, scroll);
+		Rdraw_frame();
+		Rwidget_get_rect(label, &x, &y, &w, &h);
+
+		/* plain vertical wheel scrolls outer ScrollBox, not the code block */
+		Rwindow_inject_mouse_move(g_window, x + 40.0f, y + 14.0f);
+		Rwindow_inject_mouse_wheel(g_window, 0.0f, -2.0f);
+		Rdraw_frame();
+		Rscroll_box_get_offset(scroll, &sx, &sy);
+		CHECK(sy > 0.0f);
+
+		/* reset outer scroll, then horizontal wheel scrolls code block right without scrolling outer box */
+		Rscroll_box_set_offset(scroll, 0.0f, 0.0f);
+		Rdraw_frame();
+		Rwidget_get_rect(label, &x, &y, &w, &h);
+		Rwindow_inject_mouse_move(g_window, x + 40.0f, y + 14.0f);
+		Rwindow_inject_mouse_wheel(g_window, -20.0f, 0.0f);
+		Rdraw_frame();
+		Rscroll_box_get_offset(scroll, &sx, &sy);
+		CHECK_NEAR(sy, 0.0f);
+		drag_select_line(g_window, x + 10.0f, x + w - 34.0f, y + 14.0f);
+		CHECK(strstr(Rlabel_get_selected_text(label), "TAIL_END") != NULL);
+		CHECK(strstr(Rlabel_get_selected_text(label), "HEAD_START") == NULL);
+
+		/* Shift + wheel scrolls code block back left */
+		Rwindow_inject_mouse_move(g_window, x + 40.0f, y + 14.0f);
+		Rwindow_inject_key(g_window, R_KEY_LEFT_SHIFT, R_TRUE, R_MOD_SHIFT);
+		Rwindow_inject_mouse_wheel(g_window, 0.0f, 20.0f);
+		Rwindow_inject_key(g_window, R_KEY_LEFT_SHIFT, R_FALSE, 0);
+		Rdraw_frame();
+		drag_select_line(g_window, x + 8.0f, x + w - 40.0f, y + 14.0f);
+		CHECK(strstr(Rlabel_get_selected_text(label), "HEAD_START") != NULL);
+		CHECK(strstr(Rlabel_get_selected_text(label), "TAIL_END") == NULL);
+	}
+
+	/* 4. Multiple code blocks scroll independently and render across all themes */
+	{
+		static const RTheme themes[] = { R_THEME_DARK, R_THEME_LIGHT, R_THEME_GLASS_DARK, R_THEME_GLASS_LIGHT };
+		size_t t;
+		label = markdown_label(two_blocks_md);
+		Rlabel_set_selectable(label, R_TRUE);
+		Rdraw_frame();
+		Rwidget_get_rect(label, &x, &y, &w, &h);
+		/* scroll only the first code block via horizontal wheel near its top */
+		Rwindow_inject_mouse_move(g_window, x + 40.0f, y + 14.0f);
+		Rwindow_inject_mouse_wheel(g_window, -20.0f, 0.0f);
+		Rdraw_frame();
+		/* first block scrolled to FIRST_TAIL; second block stays at SECOND_HEAD */
+		drag_select_line(g_window, x + 10.0f, x + w - 34.0f, y + 14.0f);
+		CHECK(strstr(Rlabel_get_selected_text(label), "FIRST_TAIL") != NULL);
+		CHECK(strstr(Rlabel_get_selected_text(label), "FIRST_HEAD") == NULL);
+		drag_select_line(g_window, x + 8.0f, x + w - 40.0f, y + h - 28.0f);
+		CHECK(strstr(Rlabel_get_selected_text(label), "SECOND_HEAD") != NULL);
+		CHECK(strstr(Rlabel_get_selected_text(label), "SECOND_TAIL") == NULL);
+		for (t = 0; t < sizeof(themes) / sizeof(themes[0]); t++) {
+			Rtheme_apply(themes[t]);
+			Rdraw_frame();
+		}
+		Rtheme_apply(R_THEME_DARK);
+	}
 }
 
 int main(void) {
@@ -464,6 +620,7 @@ int main(void) {
 	RUN(test_editor);
 	RUN(test_unclosed_marks);
 	RUN(test_code_selection_and_copy);
+	RUN(test_code_horizontal_scroll);
 	Rwindow_destroy(g_window);
 	Rshutdown();
 	return test_report("test_markdown");

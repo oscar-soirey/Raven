@@ -403,8 +403,8 @@ typedef struct rvn_md_paint_t {
 	int copied_block;
 } rvn_md_paint_t;
 
-/** Draws what the last layout placed, from (x, y) in the widget (boxes, selection, text runs, code copy buttons). */
-void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* painter, float x, float y, rvn_color_t color, const rvn_md_paint_t* state);
+/** Draws what the last layout placed, from (x, y) in the widget (boxes, selection, text runs, code scrollbars, copy buttons). */
+void rvn_md_paint(rvn_md_t* md, const rvn_widget_t* widget, RPainter* painter, float x, float y, rvn_color_t color, const rvn_md_paint_t* state);
 /** Link at a point of the laid out text, or -1. */
 int rvn_md_link_at(const rvn_md_t* md, float x, float y);
 /** Address of a link, or NULL. */
@@ -422,6 +422,16 @@ int rvn_md_code_block_count(const rvn_md_t* md);
 int rvn_md_code_copy_at(const rvn_md_t* md, float x, float y);
 /** Raw text of code block `block_index` (not NUL-terminated), or NULL. */
 const char* rvn_md_code_text(const rvn_md_t* md, int block_index, size_t* length);
+/** R_TRUE when at least one laid-out code block needs a horizontal scrollbar. */
+int rvn_md_has_code_scroll(const rvn_md_t* md);
+/** Code block view whose horizontal scrollbar track contains (x, y) in md coordinates, or -1. */
+int rvn_md_code_scroll_at(const rvn_md_t* md, float x, float y);
+/** Mouse down/move/up for code block horizontal scrollbars (`ox`: md horizontal origin in widget coordinates). */
+int rvn_md_code_scroll_event(rvn_md_t* md, rvn_widget_t* widget, const REvent* event, float ox, int* active, int* changed);
+/** Cancels any active code block scrollbar drag. */
+void rvn_md_code_scroll_cancel(rvn_md_t* md, rvn_widget_t* widget, int* active);
+/** Scrolls the code block containing (x, y) horizontally by `delta` logical units. */
+int rvn_md_code_scroll_wheel(rvn_md_t* md, float x, float y, float delta, int* hit);
 /** How many diagrams the last layout placed. */
 int rvn_md_diagram_count(const rvn_md_t* md);
 /** How many diagrams a Markdown label shows (tests). */

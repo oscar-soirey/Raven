@@ -72,7 +72,21 @@ typedef struct rvn_md_block_t {
 	int16_t link;
 	/** Code in Mermaid: its diagram in rvn_md_t::diagrams, or -1. */
 	int diagram;
+	/** Fenced code block: its horizontal scroll state in rvn_md_t::code_views, or -1. */
+	int code_view;
 } rvn_md_block_t;
+
+/** Horizontal scroll state and layout geometry for one fenced code block. */
+typedef struct rvn_md_code_view_t {
+	uint32_t block;
+	rvn_scrollbar_t hbar;
+	/** Drawn horizontal scroll offset from the last paint (whole pixels). */
+	float drawn_scroll;
+	/** Outer code box, text clip rect, and horizontal scrollbar track in md coordinates. */
+	rvn_rect_t box;
+	rvn_rect_t clip;
+	rvn_rect_t track;
+} rvn_md_code_view_t;
 
 /** A diagram of a ```mermaid block, read once, laid out again when the font changes. */
 typedef struct rvn_md_diagram_t {
@@ -108,8 +122,8 @@ typedef struct rvn_md_run_t {
 	uint8_t color;
 	uint8_t flags;
 	int16_t link;
-	/** Code: nothing is drawn past this x (0 = no limit). */
-	float clip_right;
+	/** Code block view in rvn_md_t::code_views (for horizontal scroll and clipping), or -1. */
+	int32_t code_view;
 } rvn_md_run_t;
 
 enum {
@@ -148,6 +162,8 @@ struct rvn_md_t {
 	uint32_t link_count, link_cap;
 	rvn_md_diagram_t* diagrams;
 	uint32_t diagram_count, diagram_cap;
+	rvn_md_code_view_t* code_views;
+	uint32_t code_view_count, code_view_cap;
 	/** The ```mermaid blocks are drawn as diagrams (Rlabel_set_mermaid). */
 	int mermaid;
 	/** Fenced code blocks show a copy button (Rlabel_set_code_copy). */
@@ -617,6 +633,7 @@ static rvn_md_block_t* rvn_md_add_block(rvn_md_t* md, int type) {
 	block->type = (uint8_t)type;
 	block->link = -1;
 	block->diagram = -1;
+	block->code_view = -1;
 	return block;
 }
 
@@ -1104,13 +1121,20 @@ rvn_md_t* rvn_md_parse(const char* source) {
 	md->parsed_length = md->text.length;
 	md->mermaid = R_TRUE;
 	md->code_copy = R_TRUE;
-	/* the blocks of Mermaid are read now (that is quick): the summary of each is known before it is drawn */
+	/* code views (horizontal scroll state) and Mermaid diagrams for fenced code blocks */
 	{
 		uint32_t b;
 		for (b = 0; b < md->block_count; b++) {
 			rvn_md_block_t* block = &md->blocks[b];
+			rvn_md_code_view_t* cv;
 			rvn_md_diagram_t* diagram;
-			if (block->type != RVN_MD_CODE_BLOCK || block->language_length != 7 ||
+			if (block->type != RVN_MD_CODE_BLOCK) continue;
+			RVN_ARRAY_RESERVE(md->code_views, md->code_view_cap, md->code_view_count + 1);
+			cv = &md->code_views[md->code_view_count];
+			memset(cv, 0, sizeof(*cv));
+			cv->block = b;
+			block->code_view = (int)md->code_view_count++;
+			if (block->language_length != 7 ||
 				rvn_strnicmp(md->text.data + block->language_start, "mermaid", 7) != 0) continue;
 			RVN_ARRAY_RESERVE(md->diagrams, md->diagram_cap, md->diagram_count + 1);
 			diagram = &md->diagrams[md->diagram_count];
@@ -1161,6 +1185,7 @@ void rvn_md_free(rvn_md_t* md) {
 	rvn_free(md->links);
 	for (i = 0; i < md->diagram_count; i++) rvn_mm_free(md->diagrams[i].mm);
 	rvn_free(md->diagrams);
+	rvn_free(md->code_views);
 	rvn_free(md->text.data);
 	rvn_free(md->spans);
 	rvn_free(md->blocks);
@@ -1222,6 +1247,7 @@ static rvn_md_run_t* rvn_md_add_run(rvn_md_t* md) {
 	run = &md->runs[md->run_count++];
 	memset(run, 0, sizeof(*run));
 	run->link = -1;
+	run->code_view = -1;
 	return run;
 }
 
@@ -1366,9 +1392,11 @@ static float rvn_md_code_block(rvn_md_layout_t* layout, const rvn_md_block_t* bl
 	const char* text = md->text.data;
 	rvn_md_font_t mono;
 	const rvn_language_t* language = NULL;
+	rvn_md_code_view_t* cv = block->code_view >= 0 && (uint32_t)block->code_view < md->code_view_count
+		? &md->code_views[block->code_view] : NULL;
 	char name[32];
 	float pad_x = floorf(layout->size * 0.8f), pad_y = floorf(layout->size * 0.6f);
-	float top = y, widest = 0.0f, line_height;
+	float top = y, widest = 0.0f, line_height, text_bottom;
 	uint32_t at = block->code_start, stop = block->code_start + block->code_length;
 	uint32_t box_index = md->box_count;
 	uint8_t state = 0;
@@ -1410,8 +1438,7 @@ static float rvn_md_code_block(rvn_md_layout_t* layout, const rvn_md_block_t* bl
 				run->size = mono.size;
 				run->w = rvn_text_width(mono.font, mono.size, text + at + a, b - a);
 				run->color = (uint8_t)(k == 0 || i >= span_count ? RVN_MD_COLOR_TEXT : RVN_MD_COLOR_TOKEN + spans[i].token);
-				/* (set once the width of the block is known) */
-				run->clip_right = -1.0f;
+				run->code_view = block->code_view;
 				pen += run->w;
 			}
 			cursor = piece_end;
@@ -1421,16 +1448,42 @@ static float rvn_md_code_block(rvn_md_layout_t* layout, const rvn_md_block_t* bl
 		if (line_end >= stop) break;
 		at = line_end + 1;
 	}
-	y += pad_y;
+	text_bottom = y;
 	{
 		/* as wide as the text around it; without wrapping, as wide as its longest line (plus room for the copy button) */
 		float box_width = width > 0.0f ? width : widest + pad_x * 2.0f + (md->code_copy ? 28.0f : 0.0f);
-		uint32_t i;
+		float content_w = widest + pad_x * 2.0f;
+		float bar_size = layout->widget ? rvn_widget_metric(layout->widget, R_METRIC_SCROLLBAR_SIZE) : 10.0f;
+		int has_hbar = R_FALSE;
+		if (bar_size < 6.0f) bar_size = 10.0f;
+		if (content_w > box_width + 0.5f && md->code_copy) content_w += 24.0f;
+		if (cv) {
+			float before = cv->hbar.offset;
+			cv->hbar.content = content_w;
+			cv->hbar.viewport = box_width;
+			rvn_scrollbar_clamp(&cv->hbar);
+			if (cv->hbar.offset < before && cv->hbar.shown.started && cv->hbar.shown.value > cv->hbar.offset) {
+				rvn_spring_set(&cv->hbar.shown, cv->hbar.offset);
+			}
+			has_hbar = rvn_scrollbar_needed(&cv->hbar) && box_width >= 24.0f;
+		}
+		if (has_hbar) {
+			float gap_y = floorf(pad_y * 0.5f);
+			float inset_x = rvn_minf(5.0f, floorf(box_width * 0.1f));
+			cv->track = rvn_rect(x0 + inset_x, text_bottom + gap_y, box_width - inset_x * 2.0f, bar_size);
+			y = cv->track.y + cv->track.h + 2.0f;
+		} else {
+			y = text_bottom + pad_y;
+		}
 		md->boxes[box_index].w = box_width;
 		md->boxes[box_index].h = y - top;
 		md->boxes[box_index].texture = (Rid)(block - md->blocks);
-		for (i = 0; i < md->run_count; i++) {
-			if (md->runs[i].clip_right < 0.0f) md->runs[i].clip_right = x0 + box_width - pad_x * 0.5f;
+		if (cv) {
+			float clip_l = x0 + pad_x * 0.5f;
+			float clip_r = x0 + box_width - pad_x * 0.5f;
+			if (clip_r < clip_l) clip_r = clip_l;
+			cv->box = rvn_rect(x0, top, box_width, y - top);
+			cv->clip = rvn_rect(clip_l, top, clip_r - clip_l, (has_hbar ? cv->track.y : y) - top);
 		}
 		layout->widest = rvn_maxf(layout->widest, x0 + box_width);
 	}
@@ -1534,6 +1587,14 @@ rvn_vec2_t rvn_md_layout(rvn_md_t* md, const rvn_widget_t* widget, Rid font, flo
 	md->run_count = 0;
 	md->box_count = 0;
 	md->text.length = md->parsed_length;
+	for (b = 0; b < md->code_view_count; b++) {
+		rvn_md_code_view_t* cv = &md->code_views[b];
+		cv->hbar.content = 0.0f;
+		cv->hbar.viewport = 0.0f;
+		cv->box = rvn_rect(0.0f, 0.0f, 0.0f, 0.0f);
+		cv->clip = rvn_rect(0.0f, 0.0f, 0.0f, 0.0f);
+		cv->track = rvn_rect(0.0f, 0.0f, 0.0f, 0.0f);
+	}
 	layout.md = md;
 	layout.widget = widget;
 	layout.font = font;
@@ -1656,12 +1717,18 @@ rvn_vec2_t rvn_md_layout(rvn_md_t* md, const rvn_widget_t* widget, Rid font, flo
 		y += height;
 	}
 
-	/* rules asked to span the text: now that its width is known */
+	/* rules asked to span the text: now that its width is known; clamp any inactive code views (e.g. Mermaid) */
 	{
 		uint32_t i;
 		float full = width > 0.0f ? width : layout.widest;
 		for (i = 0; i < md->box_count; i++) {
 			if (md->boxes[i].kind == RVN_MD_BOX_RULE && md->boxes[i].w < 0.0f) md->boxes[i].w = rvn_maxf(full - md->boxes[i].x, 0.0f);
+		}
+		for (i = 0; i < md->code_view_count; i++) {
+			if (md->code_views[i].box.w <= 0.0f) {
+				rvn_scrollbar_clamp(&md->code_views[i].hbar);
+				md->code_views[i].drawn_scroll = 0.0f;
+			}
 		}
 	}
 	md->size = rvn_vec2(ceilf(layout.widest), ceilf(y));
@@ -1677,12 +1744,19 @@ rvn_vec2_t rvn_md_layout(rvn_md_t* md, const rvn_widget_t* widget, Rid font, flo
  *  Painting and pointing
  * ------------------------------------------------------------------------- */
 
-static int rvn_md_code_copy_rect(const rvn_md_box_t* box, rvn_rect_t* out) {
-	float btn, margin = 6.0f, y;
+static int rvn_md_code_copy_rect(const rvn_md_t* md, const rvn_md_box_t* box, rvn_rect_t* out) {
+	float btn, margin = 6.0f, y, area_h;
 	if (box->kind != RVN_MD_BOX_CODE) return R_FALSE;
-	btn = rvn_minf(24.0f, rvn_maxf(16.0f, box->h - 6.0f));
-	if (box->w < btn + 8.0f || box->h < btn + 2.0f) return R_FALSE;
-	y = box->h < btn + margin * 2.0f ? floorf((box->h - btn) * 0.5f) : margin;
+	area_h = box->h;
+	if (md && (uint32_t)box->texture < md->block_count) {
+		int cv_idx = md->blocks[(uint32_t)box->texture].code_view;
+		if (cv_idx >= 0 && (uint32_t)cv_idx < md->code_view_count && md->code_views[cv_idx].track.h > 0.0f) {
+			area_h = rvn_maxf(0.0f, md->code_views[cv_idx].track.y - box->y);
+		}
+	}
+	btn = rvn_minf(24.0f, rvn_maxf(16.0f, area_h - 6.0f));
+	if (box->w < btn + 8.0f || area_h < btn + 2.0f) return R_FALSE;
+	y = area_h < btn + margin * 2.0f ? floorf((area_h - btn) * 0.5f) : margin;
 	if (out) *out = rvn_rect(box->x + box->w - btn - margin, box->y + y, btn, btn);
 	return R_TRUE;
 }
@@ -1730,7 +1804,7 @@ static void rvn_md_paint_copy_button(const rvn_widget_t* widget, RPainter* paint
 	}
 }
 
-void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* painter, float ox, float oy, rvn_color_t color, const rvn_md_paint_t* state) {
+void rvn_md_paint(rvn_md_t* md, const rvn_widget_t* widget, RPainter* painter, float ox, float oy, rvn_color_t color, const rvn_md_paint_t* state) {
 	const rvn_theme_t* theme = rvn_widget_theme(widget);
 	rvn_color_t link = painter->enabled ? rvn_widget_color(widget, R_COLOR_LINK) : color;
 	rvn_color_t dim = rvn_color_fade(color, 0.72f);
@@ -1740,6 +1814,17 @@ void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* pain
 	rvn_color_t diagram_colors[RVN_MM_C_COUNT_];
 	int hot_link = state ? state->hot_link : -1;
 	uint32_t i;
+
+	for (i = 0; i < md->code_view_count; i++) {
+		rvn_md_code_view_t* cv = &md->code_views[i];
+		if (cv->track.w > 0.0f && rvn_scrollbar_needed(&cv->hbar)) {
+			float sx = rvn_scrollbar_shown(&cv->hbar, painter);
+			cv->drawn_scroll = floorf(sx * painter->scale + 0.5f) / painter->scale;
+		} else {
+			rvn_spring_set(&cv->hbar.shown, 0.0f);
+			cv->drawn_scroll = 0.0f;
+		}
+	}
 
 	for (i = 0; i < md->box_count; i++) {
 		const rvn_md_box_t* box = &md->boxes[i];
@@ -1798,22 +1883,42 @@ void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* pain
 	for (i = 0; i < md->run_count; i++) {
 		const rvn_md_run_t* run = &md->runs[i];
 		rvn_color_t run_color = color;
-		int clipped = run->clip_right > 0.0f;
+		float rx = run->x;
+		int clipped = R_FALSE;
+		rvn_rect_t clip_rect = { 0 };
 		if (run->color == RVN_MD_COLOR_LINK) run_color = link;
 		else if (run->color == RVN_MD_COLOR_QUOTE) run_color = dim;
 		else if (run->color >= RVN_MD_COLOR_TOKEN) run_color = rvn_syntax_color(theme, (rvn_token_t)(run->color - RVN_MD_COLOR_TOKEN), color);
-		if (clipped) {
-			if (run->x >= run->clip_right) continue;
-			rvn_paint_push_clip(painter, rvn_rect(ox + run->x - 2.0f, oy + run->line_y, run->clip_right - run->x + 2.0f, run->line_h));
+		if (run->code_view >= 0 && (uint32_t)run->code_view < md->code_view_count) {
+			const rvn_md_code_view_t* cv = &md->code_views[run->code_view];
+			rx -= cv->drawn_scroll;
+			if (rx >= cv->clip.x + cv->clip.w + 2.0f || rx + run->w <= cv->clip.x - 2.0f) continue;
+			clipped = R_TRUE;
+			clip_rect = rvn_rect(ox + cv->clip.x, oy + run->line_y, cv->clip.w, run->line_h);
 		}
-		rvn_paint_text(painter, run->font, run->size, ox + run->x, oy + run->y, md->text.data + run->start, (int)run->length, run_color);
+		if (clipped) rvn_paint_push_clip(painter, clip_rect);
+		rvn_paint_text(painter, run->font, run->size, ox + rx, oy + run->y, md->text.data + run->start, (int)run->length, run_color);
 		if (clipped) rvn_paint_pop_clip(painter);
 		if (run->flags & RVN_MD_STRIKE) {
-			rvn_paint_rect(painter, rvn_rect(ox + run->x, oy + run->line_y + floorf(run->line_h * 0.54f), run->w, 1.0f), run_color);
+			rvn_paint_rect(painter, rvn_rect(ox + rx, oy + run->line_y + floorf(run->line_h * 0.54f), run->w, 1.0f), run_color);
 		}
 		/* the link under the pointer is underlined, and what was written <u>so</u> */
 		if ((run->link >= 0 && run->link == hot_link) || (run->flags & RVN_MD_UNDERLINE)) {
-			rvn_paint_rect(painter, rvn_rect(ox + run->x, oy + run->line_y + run->line_h - floorf(run->line_h * 0.2f), run->w, 1.0f), run_color);
+			rvn_paint_rect(painter, rvn_rect(ox + rx, oy + run->line_y + run->line_h - floorf(run->line_h * 0.2f), run->w, 1.0f), run_color);
+		}
+	}
+
+	/* horizontal scrollbars for overflowing fenced code blocks */
+	if (md->code_view_count > 0 && widget) {
+		rvn_vec2_t origin = rvn_widget_origin(widget);
+		float mouse_x = widget->window ? widget->window->mouse_x - origin.x : -1.0f;
+		float mouse_y = widget->window ? widget->window->mouse_y - origin.y : -1.0f;
+		for (i = 0; i < md->code_view_count; i++) {
+			rvn_md_code_view_t* cv = &md->code_views[i];
+			if (cv->track.w <= 0.0f || cv->track.h <= 0.0f || !rvn_scrollbar_needed(&cv->hbar)) continue;
+			rvn_scrollbar_paint(&cv->hbar, widget, painter,
+				rvn_rect(ox + cv->track.x, oy + cv->track.y, cv->track.w, cv->track.h),
+				R_FALSE, mouse_x, mouse_y);
 		}
 	}
 
@@ -1823,7 +1928,7 @@ void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* pain
 			const rvn_md_box_t* box = &md->boxes[i];
 			rvn_rect_t btn;
 			int block_index, is_hot, is_pressed, is_copied;
-			if (!rvn_md_code_copy_rect(box, &btn)) continue;
+			if (!rvn_md_code_copy_rect(md, box, &btn)) continue;
 			block_index = (int)box->texture;
 			is_hot = painter->enabled && state->hot_copy == block_index;
 			is_pressed = is_hot && state->pressed_copy == block_index;
@@ -1839,10 +1944,87 @@ int rvn_md_code_copy_at(const rvn_md_t* md, float x, float y) {
 	if (!md || !md->code_copy) return -1;
 	for (i = 0; i < md->box_count; i++) {
 		rvn_rect_t btn;
-		if (!rvn_md_code_copy_rect(&md->boxes[i], &btn)) continue;
+		if (!rvn_md_code_copy_rect(md, &md->boxes[i], &btn)) continue;
 		if (x >= btn.x && x < btn.x + btn.w && y >= btn.y && y < btn.y + btn.h) return (int)md->boxes[i].texture;
 	}
 	return -1;
+}
+
+int rvn_md_has_code_scroll(const rvn_md_t* md) {
+	uint32_t i;
+	if (!md) return R_FALSE;
+	for (i = 0; i < md->code_view_count; i++) {
+		if (md->code_views[i].track.w > 0.0f && rvn_scrollbar_needed(&md->code_views[i].hbar)) return R_TRUE;
+	}
+	return R_FALSE;
+}
+
+int rvn_md_code_scroll_at(const rvn_md_t* md, float x, float y) {
+	uint32_t i;
+	if (!md) return -1;
+	for (i = 0; i < md->code_view_count; i++) {
+		const rvn_md_code_view_t* cv = &md->code_views[i];
+		if (cv->track.w <= 0.0f || cv->track.h <= 0.0f || !rvn_scrollbar_needed(&cv->hbar)) continue;
+		if (rvn_rect_contains(cv->track, x, y)) return (int)i;
+	}
+	return -1;
+}
+
+int rvn_md_code_scroll_event(rvn_md_t* md, rvn_widget_t* widget, const REvent* event, float ox, int* active, int* changed) {
+	*changed = R_FALSE;
+	if (!md || !active) return R_FALSE;
+	if (*active >= 0) {
+		rvn_md_code_view_t* cv;
+		rvn_rect_t track;
+		int used;
+		if ((uint32_t)*active >= md->code_view_count) {
+			*active = -1;
+			rvn_widget_release_mouse(widget);
+			return R_FALSE;
+		}
+		cv = &md->code_views[*active];
+		track = rvn_rect(ox + cv->track.x, cv->track.y, cv->track.w, cv->track.h);
+		used = rvn_scrollbar_event(&cv->hbar, widget, event, track, R_FALSE, changed);
+		if (!cv->hbar.dragging) *active = -1;
+		return used;
+	}
+	if (event->type == R_EVENT_MOUSE_DOWN && event->button == R_MOUSE_LEFT) {
+		uint32_t i;
+		for (i = 0; i < md->code_view_count; i++) {
+			rvn_md_code_view_t* cv = &md->code_views[i];
+			rvn_rect_t track;
+			if (cv->track.w <= 0.0f || cv->track.h <= 0.0f || !rvn_scrollbar_needed(&cv->hbar)) continue;
+			track = rvn_rect(ox + cv->track.x, cv->track.y, cv->track.w, cv->track.h);
+			if (rvn_scrollbar_event(&cv->hbar, widget, event, track, R_FALSE, changed)) {
+				if (cv->hbar.dragging) *active = (int)i;
+				return R_TRUE;
+			}
+		}
+	}
+	return R_FALSE;
+}
+
+void rvn_md_code_scroll_cancel(rvn_md_t* md, rvn_widget_t* widget, int* active) {
+	if (!active || *active < 0) return;
+	if (md && (uint32_t)*active < md->code_view_count) {
+		md->code_views[*active].hbar.dragging = R_FALSE;
+	}
+	*active = -1;
+	if (widget) rvn_widget_release_mouse(widget);
+}
+
+int rvn_md_code_scroll_wheel(rvn_md_t* md, float x, float y, float delta, int* hit) {
+	uint32_t i;
+	if (hit) *hit = R_FALSE;
+	if (!md || delta == 0.0f) return R_FALSE;
+	for (i = 0; i < md->code_view_count; i++) {
+		rvn_md_code_view_t* cv = &md->code_views[i];
+		if (cv->track.w <= 0.0f || !rvn_scrollbar_needed(&cv->hbar)) continue;
+		if (!rvn_rect_contains(cv->box, x, y)) continue;
+		if (hit) *hit = R_TRUE;
+		return rvn_scrollbar_wheel(&cv->hbar, delta);
+	}
+	return R_FALSE;
 }
 
 const char* rvn_md_code_text(const rvn_md_t* md, int block_index, size_t* length) {
@@ -1918,6 +2100,10 @@ int rvn_md_offset_at(const rvn_md_t* md, float x, float y) {
 		}
 	}
 	if (!line) return 0;
+	/* scrolled code block: convert visual x into layout coordinates */
+	if (line->code_view >= 0 && (uint32_t)line->code_view < md->code_view_count) {
+		x += md->code_views[line->code_view].hbar.offset;
+	}
 	/* on it, the run under the point, else the nearest one */
 	best = 1e30f;
 	for (i = 0; i < md->run_count; i++) {
@@ -1967,9 +2153,15 @@ void rvn_md_paint_selection(const rvn_md_t* md, RPainter* painter, float ox, flo
 		if (start >= end) continue;
 		x0 = rvn_md_run_x(md, run, start);
 		x1 = rvn_md_run_x(md, run, end);
-		if (run->clip_right > 0.0f) {
-			if (x0 >= run->clip_right) continue;
-			if (x1 > run->clip_right) x1 = run->clip_right;
+		if (run->code_view >= 0 && (uint32_t)run->code_view < md->code_view_count) {
+			const rvn_md_code_view_t* cv = &md->code_views[run->code_view];
+			float clip_l = cv->clip.x;
+			float clip_r = cv->clip.x + cv->clip.w;
+			x0 -= cv->drawn_scroll;
+			x1 -= cv->drawn_scroll;
+			if (x1 <= clip_l || x0 >= clip_r) continue;
+			if (x0 < clip_l) x0 = clip_l;
+			if (x1 > clip_r) x1 = clip_r;
 		}
 		rvn_paint_rect(painter, rvn_rect(ox + x0, oy + run->line_y, x1 - x0, run->line_h), color);
 	}
